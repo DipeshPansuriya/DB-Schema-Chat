@@ -164,6 +164,9 @@ function sqlCopy(text) {
   return node;
 }
 
+// Said wherever SQL is shown.
+const readOnlyAdvice = () => el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.');
+
 function answerCard(context, userText, answer) {
   const { id, workspace, cloud, known, chat, question, send, askAgain, isFirst } = context;
   // Without a connection there is nothing to run SQL on.
@@ -240,7 +243,7 @@ function answerCard(context, userText, answer) {
     };
     const links = el('div', { className: 'links' }, sqlCopy(() => editor.value), toggle, !noRun && run);
     return { node: el('section', { className: 'sql' }, el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links,
-      el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.'), status)), editor, onCard, go };
+      readOnlyAdvice(), status)), editor, onCard, go };
   };
 
   const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
@@ -336,7 +339,8 @@ function answerCard(context, userText, answer) {
         : el('p', { className: 'muted' }, 'A saved answer does not change. To get a new one, delete it under Saved and ask again.')));
       redraw = () => { draw(); redrawMeaning?.(); };
 
-      if (block.onCard) reply.append(block.onCard);
+      // A draft that is not run: the advice stands right under its SQL.
+      if (block.onCard) reply.append(block.onCard, readOnlyAdvice());
       // Saved conversations keep no rows and no refusal reason.
       if (answer.status === 'not_run') {
         reply.append(el('p', { className: 'muted small' }, noRun

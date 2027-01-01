@@ -123,7 +123,7 @@ fn nc_sql_that_is_not_run_has_no_run_no_result_and_no_save() {
         // No Run button without a connection; the SQL is on the card and can be copied.
         "const noRun = !workspace.hasConnection;",
         "sqlCopy(() => editor.value), toggle, !noRun && run",
-        "if (block.onCard) reply.append(block.onCard);",
+        "if (block.onCard) reply.append(block.onCard, readOnlyAdvice());",
         "const onCard = answer.status === 'not_run' ? el('pre', {}, highlight(shown)) : null;",
     ]);
     // The result table needs columns, and a not run answer has none; so has the save.
@@ -319,14 +319,17 @@ fn a_question_saved_from_this_page_is_not_offered_to_save_again() {
 #[test]
 fn the_sql_is_folded_under_show_sql() {
     let block = part("const sqlBlock = ", "const chooseTables = ");
-    assert!(
-        block.contains("el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)")
-    );
+    assert!(block.contains("el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links,"));
     assert!(!block.contains("showsql.open"));
 }
 
 #[test]
 fn the_shown_sql_says_in_sight_to_run_it_with_an_account_that_can_only_read() {
-    has(&["el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.'), status)"]);
+    has(&[
+        "const readOnlyAdvice = () => el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.');",
+        // Inside "Show SQL", and right under the SQL that a draft that is not run shows on the card.
+        "readOnlyAdvice(), status)",
+        "if (block.onCard) reply.append(block.onCard, readOnlyAdvice());",
+    ]);
     assert!(!APP_JS.contains("info('Check the SQL, then run it"));
 }
