@@ -1053,3 +1053,17 @@ fn a_draft_says_that_the_row_limit_is_added_when_it_runs() {
     // The checked text has no limit of its own: the app stops reading at the row limit of the workspace.
     has(&["'The row limit is applied when the app runs the SQL. It is not part of this text.'"]);
 }
+
+#[test]
+fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
+    // "Read from" names the tables of the answer's own SQL, and the answer of a run does not name them.
+    let show = part("const show = (userText", "const status = el(");
+    assert!(show.contains("const lead = text && el('p', { className: 'lead' }, text);"));
+    assert!(show.contains("const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };"));
+    assert!(show.contains("sqlBlock(answer, after, first, () => redraw(), ran)"));
+    // Told before the request, so that the old line is not left over an error or the new rows.
+    let block = part("const sqlBlock = ", "const show = ");
+    assert!(block.contains("const asShown = editor.value;"));
+    let told = block.find("ran(editor.value !== asShown);").expect("told");
+    assert!(told < block.find("await api('POST', `/workspaces/${id}/run`").expect("the run"));
+}

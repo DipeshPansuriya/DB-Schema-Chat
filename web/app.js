@@ -1785,12 +1785,13 @@ async function ask(view, id) {
   const bubble = text => el('p', { className: 'you' }, text);
   // Without a connection there is nothing to run SQL on.
   const noRun = !workspace.hasConnection;
-  const sqlBlock = (answer, after, first, reread) => {
+  const sqlBlock = (answer, after, first, reread, ran) => {
     // A draft that is not run shows the text the check printed, which is what the app would send to a database.
     // Older answers have only the model's own text.
     const shown = answer.checkedSql ?? answer.sql;
     const view = el('pre', {}, highlight(shown));
     const editor = el('textarea', { rows: 6, value: shown, ariaLabel: 'SQL', hidden: true, spellcheck: false });
+    const asShown = editor.value; // a text box turns every line end into one kind
     const toggle = button('Edit', 'ghost small', 'edit', () => {
       editor.hidden = !editor.hidden;
       view.hidden = !editor.hidden;
@@ -1810,6 +1811,7 @@ async function ask(view, id) {
       after.scrollIntoView({ block: 'nearest' });
       try {
         const sql = editor.value;
+        ran(editor.value !== asShown);
         const result = await api('POST', `/workspaces/${id}/run`, { messageId: answer.messageId, sql }, cancel.signal);
         after.replaceChildren(outcome(result), correct(id, result, first, sql) ?? '');
       } catch (error) {
@@ -1847,7 +1849,8 @@ async function ask(view, id) {
         el('p', { className: 'muted' }, 'Pick one, or type your own answer.'));
     } else {
       const text = answer.explanation || (answer.status === 'cannot_answer' ? 'This cannot be answered from the schema.' : '');
-      if (text) reply.append(el('p', { className: 'lead' }, text));
+      const lead = text && el('p', { className: 'lead' }, text);
+      if (lead) reply.append(lead);
       if (answer.assumptions?.length) {
         // On a saved answer the lines are about the saved query: nothing was assumed.
         reply.append(el('div', { className: 'assumed' }, free && el('strong', {}, 'Assumed'),
@@ -1866,7 +1869,9 @@ async function ask(view, id) {
             : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
         }
         let redraw;
-        const block = sqlBlock(answer, after, first, () => redraw());
+        // "Read from" names the tables of this SQL only, and the answer of a run does not name them: the list under it does.
+        const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };
+        const block = sqlBlock(answer, after, first, () => redraw(), ran);
         const editor = block.querySelector('textarea');
         const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
           ? button('Ask again', 'small', null, () => askAgain(asked))
