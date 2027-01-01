@@ -1,0 +1,52 @@
+use std::collections::{HashMap, HashSet};
+
+use dbsc_core::{ColumnInfo, KnowledgeModel, TableInfo};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct MergeSummary {
+    pub added: usize,
+    pub removed: usize,
+    pub tables: usize,
+    pub joins: usize,
+}
+
+/// Structure comes from the live database; what people wrote about it is kept (PLAN.md D9).
+pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeModel, MergeSummary) {
+    let mut old: HashMap<String, TableInfo> =
+        existing.tables.into_iter().map(|t| (format!("{}.{}", t.schema, t.name), t)).collect();
+    let mut added = 0;
+    for table in &mut live.tables {
+        let Some(before) = old.remove(&format!("{}.{}", table.schema, table.name)) else {
+            added += 1;
+            continue;
+        };
+        if !before.meaning.is_empty() {
+            (table.meaning, table.origin) = (before.meaning, before.origin);
+        }
+        table.usage = before.usage;
+        table.excluded = before.excluded;
+        let mut columns: HashMap<String, ColumnInfo> = before.columns.into_iter().map(|c| (c.name.clone(), c)).collect();
+        for column in &mut table.columns {
+            let Some(was) = columns.remove(&column.name) else { continue };
+            if !was.meaning.is_empty() {
+                (column.meaning, column.origin) = (was.meaning, was.origin);
+            }
+            column.values = was.values;
+            column.excluded = was.excluded;
+        }
+    }
+
+    let names: HashSet<String> =
+        live.tables.iter().flat_map(|t| t.columns.iter().map(move |c| format!("{}.{}.{}", t.schema, t.name, c.name))).collect();
+    let mut joins: Vec<_> =
+        existing.joins.into_iter().filter(|j| names.contains(&j.from) && names.contains(&j.to) && j.origin != "fk").collect();
+    let known: HashSet<(String, String)> = joins.iter().map(|j| (j.from.clone(), j.to.clone())).collect();
+    joins.extend(live.joins.into_iter().filter(|j| !known.contains(&(j.from.clone(), j.to.clone()))));
+    live.joins = joins;
+    live.description = existing.description;
+    live.glossary = existing.glossary;
+    live.views = existing.views;
+    let summary = MergeSummary { added, removed: old.len(), tables: live.tables.len(), joins: live.joins.len() };
+    (live, summary)
+}

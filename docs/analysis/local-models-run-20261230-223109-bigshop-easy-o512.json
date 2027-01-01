@@ -1,0 +1,1245 @@
+{
+ "started": "2026-12-30 22:31",
+ "commit": "a70882a",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "bigshop-easy",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column should I use to determine if a customer is currently active? Please choose one of the following options: 'crt_dt' (date added), 'last_update_date', or 'current_date'.",
+     "options": [
+      "Use `crt_dt` (date added) to see how many customers were added in each segment as of today.",
+      "Use `last_update_date` to see how many customers are still active based on their last update.",
+      "Use `current_date` (2026-12-30) to see the current snapshot of all customers."
+     ],
+     "outcome": "asked",
+     "seconds": 32.7,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of customers per segment, I need to join the `cust_mst` table with the `cust_seg_lkp` table on customer ID and filter for active customers (where `is_del` is 'N'). However, you did not specify which date column should be used to determine if a customer is currently active. Please clarify whether you want the count based on the current date (2026-12-30), their last update date (`crt_dt`), or another date field.",
+     "assumptions": [
+      "The `is_del` flag indicates deleted records and should be ignored."
+     ],
+     "details": {
+      "promptChars": 17966,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 32734,
+      "promptTokens": 5339,
+      "outputTokens": 304,
+      "loadMs": 1,
+      "promptMs": 26892,
+      "outputMs": 5832
+     },
+     "prompt_tokens_per_call": 5339
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Please confirm the exact date format used for employee termination dates in your database. Are you looking for employees whose leaving date is in the future (which would make them appear active), or do you want to exclude anyone with a leaving date that has already passed?",
+     "options": [
+      "Include all employees, even those who have left but haven't been removed from the system yet.",
+      "Exclude any employee whose leaving date is in the past.",
+      "Only count employees who are currently on active leave (if such a flag exists)."
+     ],
+     "outcome": "asked",
+     "seconds": 11.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the current number of active employees, I need to know which date column represents 'today' in your database and whether you want to include employees whose leaving dates are in the future (which would make them appear active). Please specify the exact date format used for employee termination dates and confirm if future leaving dates should be treated as active or excluded.",
+     "assumptions": [
+      "The `emp_dt` column in the `emp_mst` table represents the current date of the database, which is 2026-12-30.",
+      "Employees with a `term_dt` (leaving date) that is greater than today are considered active and should be counted."
+     ],
+     "details": {
+      "promptChars": 17960,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11415,
+      "promptTokens": 5339,
+      "outputTokens": 301,
+      "loadMs": 0,
+      "promptMs": 5562,
+      "outputMs": 5850
+     },
+     "prompt_tokens_per_call": 5339
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you sure you want to ignore any brands that have no products assigned to them? Or do you want to include brands with zero products in the total count?",
+     "options": [
+      "Ignore brands with zero products",
+      "Include brands with zero products"
+     ],
+     "outcome": "asked",
+     "seconds": 9.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of products per brand, I need to join the product table with the brands table and filter out any products that do not have a brand assigned.",
+     "assumptions": [
+      "The 'brands' table contains all brands currently in use. If there are brands without active products, they should be ignored as requested.",
+      "Products without a brand_id (NULL) should be excluded from the final count."
+     ],
+     "details": {
+      "promptChars": 17963,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 9167,
+      "promptTokens": 5338,
+      "outputTokens": 193,
+      "loadMs": 0,
+      "promptMs": 5532,
+      "outputMs": 3631
+     },
+     "prompt_tokens_per_call": 5338
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you asking for warehouses that have no active status (is_actv != 'Y'), or do you also want to see the inactive ones? Please confirm if 'active' means is_actv = 'Y' or if there is another flag determining activity.",
+     "options": [
+      "Only show warehouses where is_actv is not 'Y'.",
+      "Show both active and non-active warehouses (is_actv != 'Y').",
+      "Include only warehouses with is_actv = 'Y' as the default, but also show those with other values.",
+      "Exclude all warehouses regardless of their is_actv status."
+     ],
+     "outcome": "asked",
+     "seconds": 11.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To determine which warehouses are not active, I need to know if you want to include only warehouses that have no active status set, or if you also want to see the inactive ones. Additionally, please confirm whether 'active' means a warehouse is currently operational (is_actv = 'Y') or if it refers to a specific flag within the warehouse master table.",
+     "assumptions": [
+      "Assumption: We are looking for warehouses where the is_actv flag is not set to 'Y'.",
+      "Assumption: The 'active' status of a warehouse is determined solely by the is_actv column in the whs_mst table."
+     ],
+     "details": {
+      "promptChars": 17945,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11268,
+      "promptTokens": 5335,
+      "outputTokens": 309,
+      "loadMs": 0,
+      "promptMs": 5449,
+      "outputMs": 5815
+     },
+     "prompt_tokens_per_call": 5335
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you looking for a count of all active orders (status C or S) in 2026, or only those with status 'Confirmed' (C)?",
+     "options": [
+      "All active orders (C and S)",
+      "Only Confirmed orders (C)"
+     ],
+     "outcome": "asked",
+     "seconds": 10.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of sales orders per month for 2026, I need to filter for active orders (status 'C' or 'S'), ensure the order date is in 2026, and then group by the month. However, since you did not specify which status columns ('C' or 'S') represent 'sales', nor whether cancelled orders should be included, please clarify if you want to count only confirmed/shipped orders or all active orders.",
+     "assumptions": [
+      "Assuming 'Confirmed' (C) and 'Delivered' (S) statuses are the ones representing completed sales."
+     ],
+     "details": {
+      "promptChars": 17990,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10916,
+      "promptTokens": 5350,
+      "outputTokens": 267,
+      "loadMs": 0,
+      "promptMs": 5664,
+      "outputMs": 5248
+     },
+     "prompt_tokens_per_call": 5350
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 15.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E7",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2025, of any status, came in through each sales channel? Show the channel name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 15.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E8",
+     "type": "filter",
+     "question": "How many leave requests are still pending?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are the 'from' and 'to' dates in the leave requests meant to be the request period (start to end), or is there a separate column indicating the deadline? If they are the request period, how do you determine if a request is still pending on 2026-12-30?",
+     "options": [
+      "The 'from' and 'to' dates represent the request period (start to end). A request is pending if it has not ended yet.",
+      "There is a separate column for the deadline. Pending means the deadline is in the future.",
+      "The 'from' and 'to' dates are the deadline, and pending means the deadline is in the future.",
+      "I need to know which date column represents the deadline."
+     ],
+     "outcome": "asked",
+     "seconds": 12.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of pending leave requests, I need to know which date column represents the 'due' or 'expiry' date for these requests. The table `lv_req` has a `frm_dt` (from) and `to_dt` (to) field, but it is unclear if this refers to the request start/end dates or the deadline. Please specify whether you want the count of requests where the deadline is in the future (2026-12-30) or if you mean requests that have already passed their deadline.",
+     "assumptions": [
+      "The `frm_dt` and `to_dt` columns in table `lv_req` represent the request start and end dates, not the deadline."
+     ],
+     "details": {
+      "promptChars": 17930,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11942,
+      "promptTokens": 5331,
+      "outputTokens": 352,
+      "loadMs": 0,
+      "promptMs": 5453,
+      "outputMs": 6485
+     },
+     "prompt_tokens_per_call": 5331
+    },
+    {
+     "id": "E9",
+     "type": "sum",
+     "question": "For approved leave that starts in 2026, how many days were taken in total for each type of leave?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Could you please confirm which date column (frm_dt or to_dt) marks the start of the leave, and whether the status 'A' means approved? Also, should I include only records where the leave was approved?",
+     "options": [
+      "Use frm_dt as the start date; 'A' means approved.",
+      "Use to_dt as the start date; 'A' means approved.",
+      "Include all leave requests regardless of status."
+     ],
+     "outcome": "asked",
+     "seconds": 10.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the total days taken for each leave type starting in 2026, I need to join the employee table with the leave requests table. However, the user did not specify which date column (frm_dt or to_dt) represents the start date of the leave request, nor did they clarify if 'approved' means status 'A'. Please confirm: 1) Which date column indicates when the leave started? 2) Does 'approved' mean the status is 'A'? 3) Should I include only records where the leave was approved?",
+     "assumptions": [
+      "The 'frm_dt' column represents the start date of the leave request.",
+      "'A' in the status column indicates an approved leave."
+     ],
+     "details": {
+      "promptChars": 17985,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10798,
+      "promptTokens": 5348,
+      "outputTokens": 290,
+      "loadMs": 0,
+      "promptMs": 5423,
+      "outputMs": 5370
+     },
+     "prompt_tokens_per_call": 5348
+    },
+    {
+     "id": "E10",
+     "type": "top-n",
+     "question": "Who are the 5 highest paid people working for us today? Show the name and the current annual salary.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column in the `emp_sal_hist` table represents 'today' (2026-12-30), and should we include employees whose leaving date (`term_dt`) is before today's date?",
+     "options": [
+      "Use `eff_to` as the cutoff, but exclude anyone with a leaving date before 2026-12-30.",
+      "Use `eff_to` as the cutoff, and include everyone regardless of their leaving date.",
+      "Use `term_dt` as the cutoff, but exclude anyone whose leaving date is before 2026-12-30.",
+      "Use `eff_to` as the cutoff, and include everyone regardless of their leaving date."
+     ],
+     "outcome": "asked",
+     "seconds": 10.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To provide the correct list of top 5 earners, I need to confirm which date column in the `emp_sal_hist` table represents 'today' (2026-12-30) and whether you want only active employees or if you should include those with a leaving date.",
+     "assumptions": [
+      "The `eff_to` date in `emp_sal_hist` is used to determine the current salary for an employee."
+     ],
+     "details": {
+      "promptChars": 17988,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10920,
+      "promptTokens": 5345,
+      "outputTokens": 294,
+      "loadMs": 0,
+      "promptMs": 5409,
+      "outputMs": 5508
+     },
+     "prompt_tokens_per_call": 5345
+    },
+    {
+     "id": "E11",
+     "type": "join",
+     "question": "How many people working for us today belong directly to each department? Show the department name; leave out departments with nobody.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you know the exact date of today's report? If so, please provide it. Otherwise, I will assume today's date is 2026-12-30 as specified in your message, but this might not be accurate if the system clock differs from yours.",
+     "options": [
+      "Use the current system date (which you can verify by checking the database)",
+      "Use the date provided in your message (2026-12-30)",
+      "Use a fixed date of 2025-01-01",
+      "Ask for the specific date from the user"
+     ],
+     "outcome": "asked",
+     "seconds": 11.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of employees in each department, I need to join the `emp_mst` table (which holds employee details) with the `dept_mst` table (which maps departments). However, the user asked for 'today's' count, but the database does not have a current date column. The `hire_dt` and `term_dt` columns only show when an employee joined or left, not their current status relative to today.",
+     "assumptions": [
+      "The term_dt (leaving date) is null for all employees currently working today."
+     ],
+     "details": {
+      "promptChars": 18021,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11035,
+      "promptTokens": 5347,
+      "outputTokens": 299,
+      "loadMs": 0,
+      "promptMs": 5475,
+      "outputMs": 5555
+     },
+     "prompt_tokens_per_call": 5347
+    },
+    {
+     "id": "E12",
+     "type": "top-n",
+     "question": "Which 10 products have the most units on hand across all warehouses? Show the product name and the number of units; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column should be used to determine the current stock levels for the warehouse product table? Additionally, does the 'on_hand' value include units that are currently reserved for orders, or only the available quantity?",
+     "options": [
+      "Use `stk_bal` on hand includes reserved units.",
+      "Use `stk_bal` on hand excludes reserved units."
+     ],
+     "outcome": "asked",
+     "seconds": 9.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To provide an accurate result, I need to confirm which date column should be used for determining 'on hand' quantities and whether the current stock includes reserved units or only available units.",
+     "assumptions": [
+      "The 'on_hand' value in `stk_bal` represents the total quantity on hand (including reserved) as of today, 2026-12-30."
+     ],
+     "details": {
+      "promptChars": 18053,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 9768,
+      "promptTokens": 5360,
+      "outputTokens": 217,
+      "loadMs": 0,
+      "promptMs": 5521,
+      "outputMs": 4243
+     },
+     "prompt_tokens_per_call": 5360
+    },
+    {
+     "id": "E13",
+     "type": "code-name",
+     "question": "How many stock movements dated in 2026 were receipts, how many were issues and how many were adjustments? One row per kind, with its name.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you want the total number of stock movements in 2026 regardless of type, or do you need separate counts for receipts, issues, and adjustments? Also, are you looking at movements that occurred before today (2026-12-30) or on/after today?",
+     "options": [
+      "Total count only (all types combined)",
+      "Separate counts per type",
+      "Movements before 2026-12-30",
+      "Movements on or after 2026-12-30"
+     ],
+     "outcome": "asked",
+     "seconds": 11.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To provide an accurate count of stock movements for 2026, I need to know if you want the total number of movements regardless of their type (receipts, issues, adjustments), or if you specifically want separate counts for each type. Additionally, since the current date is 2026-12-30 and the 'movements' table has a `mv_dt` column, I need to confirm whether you are looking at movements that occurred *before* today (historical data) or movements that happened *on or after* today. Please specify which of these scenarios applies.",
+     "assumptions": [
+      "You want separate counts for each movement type (receipts, issues, adjustments)."
+     ],
+     "details": {
+      "promptChars": 18026,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11268,
+      "promptTokens": 5356,
+      "outputTokens": 314,
+      "loadMs": 0,
+      "promptMs": 5399,
+      "outputMs": 5865
+     },
+     "prompt_tokens_per_call": 5356
+    },
+    {
+     "id": "E14",
+     "type": "count",
+     "question": "How many support tickets were opened in 2026 at each priority?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you looking for the total count of all support tickets opened in 2026, or do you need a breakdown by priority level? Also, please confirm if the 'opened' date corresponds to the `opn_at` timestamp in the `tkt_hdr` table.",
+     "options": [
+      "Total count only (ignore priority).",
+      "Breakdown by priority level (e.g., High, Medium, Low).",
+      "Count of tickets opened before a specific date in 2026.",
+      "Exclude cancelled tickets from the count."
+     ],
+     "outcome": "asked",
+     "seconds": 11.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of support tickets opened in 2026 by priority, I need to know which date column represents the 'opened' date and whether you want the total count or a breakdown per priority level.",
+     "assumptions": [
+      "The `tkt_hdr` table contains the ticket data. The `opn_at` timestamp is used to determine when a ticket was opened.",
+      "You are interested in the total number of tickets, not a specific time range within 2026 (e.g., Q1 vs Q4).",
+      "The priority level is stored in the `prty_cd` column."
+     ],
+     "details": {
+      "promptChars": 17950,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11143,
+      "promptTokens": 5339,
+      "outputTokens": 306,
+      "loadMs": 0,
+      "promptMs": 5461,
+      "outputMs": 5678
+     },
+     "prompt_tokens_per_call": 5339
+    },
+    {
+     "id": "E15",
+     "type": "code-name",
+     "question": "How many support tickets are not closed yet, in each status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "cannot_answer",
+     "seconds": 10.5,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query cannot be generated because the `tkt_sts_hist` table contains only change history (timestamps and status changes), not a final count per status. Additionally, the `tkt_hdr` table lacks a column to directly filter by the current date '2026-12-30' without joining with external data or using a window function that requires a reference date which is not present in the schema.",
+     "assumptions": [
+      "The user wants to know the number of tickets currently open, waiting for customer response, or closed but not yet processed by the system as per the 'Closed' status definition."
+     ],
+     "details": {
+      "promptChars": 17977,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10468,
+      "promptTokens": 5343,
+      "outputTokens": 270,
+      "loadMs": 0,
+      "promptMs": 5353,
+      "outputMs": 5111
+     },
+     "prompt_tokens_per_call": 5343
+    },
+    {
+     "id": "E16",
+     "type": "average",
+     "question": "For each customer segment, what is the average credit limit of the customers who have a limit set? Show the segment name and the average to 2 decimals.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Should I include customers with an empty credit limit (`cr_lmt` = '') in the average calculation, or should I exclude them? Also, do you want me to filter out deleted records (where `is_del` = 'Y') from this specific calculation?",
+     "options": [
+      "Include all customers regardless of deletion status.",
+      "Exclude deleted customers only.",
+      "Exclude both deleted and empty credit limit customers.",
+      "Include only active customers with a non-empty credit limit."
+     ],
+     "outcome": "asked",
+     "seconds": 10.5,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the average credit limit per customer segment, I need to join the `cust_mst` table (which holds customer segments) with the `cust_mst` table again to filter for customers who have a credit limit set (`cr_lmt` is not empty). Since you asked for the average, I will use an aggregate function. Please confirm if you want me to include only active customers or if deleted records should be included in this calculation.",
+     "assumptions": [
+      "The `cr_lmt` column contains a valid numeric value when a limit is set; empty strings indicate no limit."
+     ],
+     "details": {
+      "promptChars": 18039,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10528,
+      "promptTokens": 5355,
+      "outputTokens": 273,
+      "loadMs": 0,
+      "promptMs": 5401,
+      "outputMs": 5123
+     },
+     "prompt_tokens_per_call": 5355
+    },
+    {
+     "id": "E17",
+     "type": "filter",
+     "question": "How many customers have a credit limit above 1500000 rupees?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 14.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E18",
+     "type": "join",
+     "question": "How many suppliers do we have in each country? Show the country name.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Should I count only the suppliers marked as 'active' in the system, or include all suppliers regardless of their status? Also, should I use a specific date from your database to determine which records are considered 'current', or will you provide me with today's date?",
+     "options": [
+      "Count only active suppliers (is_del='N')",
+      "Count all suppliers including deleted ones",
+      "Use the current system date for filtering"
+     ],
+     "outcome": "asked",
+     "seconds": 10.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of suppliers per country, I need to join the supplier master table with the country master table. However, the user did not specify which date column should be used for determining the current state (e.g., 'current', 'active', or historical). Please clarify if you want the count based on records where the supplier is active today, or if you prefer a specific date from your database.",
+     "assumptions": [
+      "Assuming we need to count suppliers that are currently active as of today (2026-12-30), unless specified otherwise."
+     ],
+     "details": {
+      "promptChars": 17957,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10327,
+      "promptTokens": 5338,
+      "outputTokens": 262,
+      "loadMs": 0,
+      "promptMs": 5462,
+      "outputMs": 4861
+     },
+     "prompt_tokens_per_call": 5338
+    },
+    {
+     "id": "E19",
+     "type": "date-group",
+     "question": "How many purchase orders, of any status, are dated in each quarter of 2026? Show the quarter as a number from 1 to 4.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which column should I use to determine if a purchase order is dated in 2026? Is it the `po_dt` field, or should I consider orders from before 2026-12-30 as 'dated in'?",
+     "options": [
+      "Use the `po_dt` column to group by quarter.",
+      "Exclude any orders dated before 2026-12-30 (i.e., only count orders from Q1, Q2, Q3, and Q4 of 2026).",
+      "Include all records in the `po_hdr` table regardless of date, then filter manually.",
+      "Use a combination of `po_dt` and the current system date to define 'dated in'."
+     ],
+     "outcome": "asked",
+     "seconds": 11.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of purchase orders per quarter for 2026, I need to know which date column in the `po_hdr` table represents the actual order date. The table has a field named `po_dt`, but is this the date the user wants to group by, or do you want me to use the current system date (2026-12-30) as the cutoff for 'dated in'?",
+     "assumptions": [],
+     "details": {
+      "promptChars": 18005,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11151,
+      "promptTokens": 5357,
+      "outputTokens": 300,
+      "loadMs": 0,
+      "promptMs": 5454,
+      "outputMs": 5693
+     },
+     "prompt_tokens_per_call": 5357
+    },
+    {
+     "id": "E20",
+     "type": "code-name",
+     "question": "Looking only at money received in Indian rupees during 2026, what is the total amount for each payment method? Show the method's name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 15.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E21",
+     "type": "sum",
+     "question": "Across all goods received in 2026, what is the total quantity received and the total quantity rejected?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you want to include both received ('rcv_qty') and rejected ('rej_qty') quantities, or only received quantities? Also, should I exclude any records with missing dates?",
+     "options": [
+      "Include both rcv_qty and rej_qty; exclude null/empty dates.",
+      "Include only rcv_qty; exclude null/empty dates.",
+      "Include both rcv_qty and rej_qty; include all dates (including nulls)."
+     ],
+     "outcome": "asked",
+     "seconds": 10.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the total quantity received and rejected across all goods receipts in 2026, I need to know if you want to include only the 'rcv_qty' field or also the 'rej_qty' field from the goods receipt lines. Additionally, please confirm whether you want to exclude any records where the 'rcv_dt' is null or empty.",
+     "assumptions": [
+      "We will sum 'rcv_qty' and 'rej_qty' from the 'grn_ln' table for all rows where 'rcv_dt' is not null and not empty."
+     ],
+     "details": {
+      "promptChars": 17991,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 10167,
+      "promptTokens": 5346,
+      "outputTokens": 257,
+      "loadMs": 0,
+      "promptMs": 5418,
+      "outputMs": 4746
+     },
+     "prompt_tokens_per_call": 5346
+    },
+    {
+     "id": "E22",
+     "type": "top-n",
+     "question": "Which 5 customers have the most sales orders dated in 2026, counting every status? Show the customer name and the number of orders; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 15.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "bigshop-easy",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 33.5,
+     "sql": "SELECT COUNT(DISTINCT T1.cust_id) AS num_customers, T2.seg_nm FROM public.cust_mst AS T1 INNER JOIN public.cust_seg_lkp AS T2 ON T1.seg_cd = T2.seg_cd GROUP BY T2.seg_nm ORDER BY num_customers DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "We start by counting the distinct customer IDs in the `cust_mst` table, which gives us the total number of customers. We then join this count with the `cust_seg_lkp` table on the `seg_cd` column to get the segment names. We group the results by segment name and order them in descending order by the number of customers.",
+     "assumptions": [
+      "The `cust_mst` table contains the customer IDs and the `cust_seg_lkp` table contains the segment names and the segment codes."
+     ],
+     "details": {
+      "promptChars": 17966,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 33458,
+      "dbMs": 34,
+      "promptTokens": 5166,
+      "outputTokens": 256,
+      "loadMs": 0,
+      "promptMs": 27820,
+      "outputMs": 5633
+     },
+     "prompt_tokens_per_call": 5166
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 11.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 11.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 4.0,
+     "sql": "SELECT whs_nm FROM whs_mst WHERE is_actv = 'N' ORDER BY whs_nm",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query selects the names of warehouses that are not active from the whs_mst table. The WHERE clause filters the rows where is_actv is 'N', and the ORDER BY clause sorts the results alphabetically by whs_nm.",
+     "assumptions": [
+      "The warehouse names are unique and stored in the whs_nm column of the whs_mst table."
+     ],
+     "details": {
+      "promptChars": 17945,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 3957,
+      "dbMs": 25,
+      "promptTokens": 5162,
+      "outputTokens": 167,
+      "loadMs": 0,
+      "promptMs": 274,
+      "outputMs": 3678
+     },
+     "prompt_tokens_per_call": 5162
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 11.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E7",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2025, of any status, came in through each sales channel? Show the channel name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 7.0,
+     "sql": "SELECT chnl_nm FROM public.chnl_lkp WHERE chnl_cd IN ( SELECT chnl_cd FROM public.ord_hdr WHERE o_dt BETWEEN '2025-01-01' AND '2025-12-31' ) GROUP BY chnl_nm ORDER BY chnl_nm",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query selects the channel names from the public.chnl_lkp table where the channel code is present in the public.ord_hdr table for orders dated between '2025-01-01' and '2025-12-31'. It groups the results by channel name and orders them alphabetically. This gives the number of sales orders from each channel in 2025.",
+     "assumptions": [
+      "The channel codes in the public.ord_hdr table are unique and correspond to the channel names in the public.chnl_lkp table."
+     ],
+     "details": {
+      "promptChars": 17998,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 6999,
+      "dbMs": 21,
+      "promptTokens": 5178,
+      "outputTokens": 293,
+      "loadMs": 0,
+      "promptMs": 388,
+      "outputMs": 6606
+     },
+     "prompt_tokens_per_call": 5178
+    },
+    {
+     "id": "E8",
+     "type": "filter",
+     "question": "How many leave requests are still pending?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 3.9,
+     "sql": "SELECT COUNT(*) FROM lv_req WHERE sts_cd = 'P'",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query counts the number of leave requests that are still pending (status 'P'). This is done by selecting the count of all rows from the lv_req table where the status is 'P'. The result is returned as the response.",
+     "assumptions": [
+      "The leave requests table contains a column named 'sts_cd' with the possible values 'A' (Approved), 'P' (Pending), and 'R' (Rejected)"
+     ],
+     "details": {
+      "promptChars": 17930,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 3851,
+      "dbMs": 38,
+      "promptTokens": 5158,
+      "outputTokens": 165,
+      "loadMs": 0,
+      "promptMs": 187,
+      "outputMs": 3659
+     },
+     "prompt_tokens_per_call": 5158
+    },
+    {
+     "id": "E9",
+     "type": "sum",
+     "question": "For approved leave that starts in 2026, how many days were taken in total for each type of leave?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "wrong",
+     "seconds": 5.5,
+     "sql": "SELECT lv_typ, SUM(days_cnt) AS total_days FROM lv_req WHERE sts_cd = 'A' AND frm_dt <= '2026-12-30' GROUP BY lv_typ",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To find the total number of days taken for each type of approved leave that starts in 2026, we use a SELECT statement with a WHERE clause to filter the leave requests by status and start date. We then use the SUM function to calculate the total days for each leave type. The GROUP BY clause is used to group the results by leave type.",
+     "assumptions": [
+      "The leave requests are stored in the lv_req table with columns lv_typ, sts_cd, frm_dt, and days_cnt."
+     ],
+     "details": {
+      "promptChars": 17985,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 5450,
+      "dbMs": 36,
+      "promptTokens": 5175,
+      "outputTokens": 222,
+      "loadMs": 0,
+      "promptMs": 486,
+      "outputMs": 4959
+     },
+     "prompt_tokens_per_call": 5175
+    },
+    {
+     "id": "E10",
+     "type": "top-n",
+     "question": "Who are the 5 highest paid people working for us today? Show the name and the current annual salary.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 11.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E11",
+     "type": "join",
+     "question": "How many people working for us today belong directly to each department? Show the department name; leave out departments with nobody.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      14,
+      14
+     ],
+     "outcome": "wrong",
+     "seconds": 6.9,
+     "sql": "SELECT d.dept_nm, COUNT(e.emp_id) AS emp_count FROM dept_mst d JOIN emp_mst e ON d.dept_id = e.dept_id WHERE e.hire_dt <= '2026-12-30' AND e.term_dt IS NULL GROUP BY d.dept_nm HAVING COUNT(e.emp_id) > 0",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "We start by joining the dept_mst table with the emp_mst table on the dept_id column. We then filter the employees to include only those who are still active (hire_dt <= '2026-12-30' AND term_dt IS NULL). We group the results by department name using the GROUP BY clause. Finally, we use the HAVING clause to filter out departments with nobody by checking if the count of employees is greater than 0.",
+     "assumptions": [
+      "The hire_dt and term_dt columns in the emp_mst table represent the start and end dates of an employee's employment, respectively."
+     ],
+     "details": {
+      "promptChars": 18021,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 6882,
+      "dbMs": 34,
+      "promptTokens": 5174,
+      "outputTokens": 285,
+      "loadMs": 0,
+      "promptMs": 450,
+      "outputMs": 6427
+     },
+     "prompt_tokens_per_call": 5174
+    },
+    {
+     "id": "E12",
+     "type": "top-n",
+     "question": "Which 10 products have the most units on hand across all warehouses? Show the product name and the number of units; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.1,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E13",
+     "type": "code-name",
+     "question": "How many stock movements dated in 2026 were receipts, how many were issues and how many were adjustments? One row per kind, with its name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.1,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E14",
+     "type": "count",
+     "question": "How many support tickets were opened in 2026 at each priority?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 11.7,
+     "sql": "SELECT T1.prty_cd, COUNT(T1.tkt_id) AS num_tickets FROM tkt_hdr AS T1 INNER JOIN sla_pol AS T2 ON T1.prty_cd = T2.prty_cd WHERE T1.opn_at >= '2026-01-01' AND T1.opn_at <= '2026-12-30' GROUP BY T1.prty_cd",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "This query joins the ticket header table (T1) with the service level agreement policy table (T2) on the priority code (prty_cd). It then filters the tickets to only include those opened in the year 2026 using the WHERE clause. The COUNT function is used to count the number of tickets for each priority, and the GROUP BY clause groups the results by priority code. The result is a list of ticket priorities and the number of tickets opened for each priority in 2026.",
+     "assumptions": [
+      "The ticket header table (T1) contains the ticket ID (tkt_id) and the opening date (opn_at) for each ticket.",
+      "The service level agreement policy table (T2) contains the priority code (prty_cd) and the service level agreement policy (rsp_hrs) for each priority.",
+      "The ticket header table (T1) and the service level agreement policy table (T2) are joined on the priority code (prty_cd).",
+      "The ticket header table (T1) and the service level agreement policy table (T2) are filtered to only include tickets opened in the year 2026.",
+      "The ticket header table (T1) and the service level agreement policy table (T2) are grouped by the priority code (prty_cd).",
+      "The ticket header table (T1) and the service level agreement policy table (T2) are used to count the number of tickets for each priority, and the result is a list of ticket priorities and the number of tickets opened for each priority in 2026."
+     ],
+     "details": {
+      "promptChars": 17950,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11643,
+      "dbMs": 34,
+      "promptTokens": 5166,
+      "outputTokens": 501,
+      "loadMs": 0,
+      "promptMs": 311,
+      "outputMs": 11327
+     },
+     "prompt_tokens_per_call": 5166
+    },
+    {
+     "id": "E15",
+     "type": "code-name",
+     "question": "How many support tickets are not closed yet, in each status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      0,
+      2
+     ],
+     "outcome": "wrong",
+     "seconds": 6.7,
+     "sql": "SELECT t1.sts_cd, COUNT(*) FROM tkt_hdr AS t1 INNER JOIN tkt_sts_hist AS t2 ON t1.tkt_id = t2.tkt_id WHERE t2.chg_at > '2026-12-30' AND t1.is_del = 'N' GROUP BY t1.sts_cd",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "We need to count the number of support tickets that are not closed yet. We join the ticket header table (t1) with the ticket status history table (t2) on the ticket ID to get the status of each ticket. We filter the tickets to only include those that are not closed (t2.chg_at > '2026-12-30') and are not deleted (t1.is_del = 'N'). We group the results by status to get the count of tickets for each status.",
+     "assumptions": [
+      "The status history table contains the date of the last change to the ticket status."
+     ],
+     "details": {
+      "promptChars": 17977,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 6640,
+      "dbMs": 37,
+      "promptTokens": 5170,
+      "outputTokens": 287,
+      "loadMs": 0,
+      "promptMs": 337,
+      "outputMs": 6298
+     },
+     "prompt_tokens_per_call": 5170
+    },
+    {
+     "id": "E16",
+     "type": "average",
+     "question": "For each customer segment, what is the average credit limit of the customers who have a limit set? Show the segment name and the average to 2 decimals.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.1,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E17",
+     "type": "filter",
+     "question": "How many customers have a credit limit above 1500000 rupees?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 5.6,
+     "sql": "SELECT COUNT(DISTINCT cust_id) FROM cust_mst WHERE cr_lmt > 1500000 AND is_del = 'N'",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query counts the number of unique customer IDs in the cust_mst table where the credit limit is greater than 1500000 rupees and the customer is not deleted. This gives the number of customers with a credit limit above 1500000 rupees.",
+     "assumptions": [
+      "The credit limit is stored in the cr_lmt column of the cust_mst table.",
+      "The is_del column indicates whether the customer is deleted or not.",
+      "The query assumes that the credit limit is not null and that the customer is not deleted."
+     ],
+     "details": {
+      "promptChars": 17948,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 5572,
+      "dbMs": 32,
+      "promptTokens": 5169,
+      "outputTokens": 234,
+      "loadMs": 0,
+      "promptMs": 376,
+      "outputMs": 5191
+     },
+     "prompt_tokens_per_call": 5169
+    },
+    {
+     "id": "E18",
+     "type": "join",
+     "question": "How many suppliers do we have in each country? Show the country name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 11.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E19",
+     "type": "date-group",
+     "question": "How many purchase orders, of any status, are dated in each quarter of 2026? Show the quarter as a number from 1 to 4.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.1,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E20",
+     "type": "code-name",
+     "question": "Looking only at money received in Indian rupees during 2026, what is the total amount for each payment method? Show the method's name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E21",
+     "type": "sum",
+     "question": "Across all goods received in 2026, what is the total quantity received and the total quantity rejected?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E22",
+     "type": "top-n",
+     "question": "Which 5 customers have the most sales orders dated in 2026, counting every status? Show the customer name and the number of orders; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 12.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [],
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 512,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": 1,
+  "data_sharing": "on",
+  "limit": "none"
+ }
+}

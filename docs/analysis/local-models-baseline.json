@@ -1,0 +1,568 @@
+{
+ "note": "Shortened baseline: shop (all) and bigshop-easy E1-E6; bigshop-hard not run. See local-models-baseline.md.",
+ "runs": [
+  {
+   "started": "2026-12-30 13:59",
+   "commit": "29d2e2c",
+   "ollama": "ollama version is 0.40.26",
+   "settings": {
+    "threads": 4,
+    "gpu_layers": 0,
+    "think": false,
+    "num_ctx": 8192,
+    "max_output": 2048,
+    "time_limit_s": 180,
+    "temperature": 0,
+    "max_repairs": "app default (1)",
+    "data_sharing": "off",
+    "limit": "none"
+   },
+   "notes": [
+    "Models already loaded in Ollama at the start: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ],
+   "sets": [
+    {
+     "set": "shop",
+     "model": "qwen3.5:2b-q4_K_M",
+     "digest": "1e2d21a4f03a",
+     "records": [
+      {
+       "id": "Q1",
+       "outcome": "asked",
+       "seconds": 18.6,
+       "prompt_tokens_per_call": 755,
+       "details": {
+        "promptChars": 2823,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 18586,
+        "promptTokens": 755,
+        "outputTokens": 178,
+        "loadMs": 3062,
+        "promptMs": 6567,
+        "outputMs": 8922
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q2",
+       "outcome": "cannot_answer",
+       "seconds": 12.3,
+       "prompt_tokens_per_call": 760,
+       "details": {
+        "promptChars": 2844,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 12316,
+        "promptTokens": 760,
+        "outputTokens": 137,
+        "loadMs": 0,
+        "promptMs": 6490,
+        "outputMs": 5814
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q3",
+       "outcome": "asked",
+       "seconds": 13.5,
+       "prompt_tokens_per_call": 755,
+       "details": {
+        "promptChars": 2826,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 13526,
+        "promptTokens": 755,
+        "outputTokens": 166,
+        "loadMs": 0,
+        "promptMs": 6187,
+        "outputMs": 7334
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q4",
+       "outcome": "asked",
+       "seconds": 21.2,
+       "prompt_tokens_per_call": 762,
+       "details": {
+        "promptChars": 2836,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 21171,
+        "promptTokens": 762,
+        "outputTokens": 329,
+        "loadMs": 0,
+        "promptMs": 6207,
+        "outputMs": 14957
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q5",
+       "outcome": "asked",
+       "seconds": 15.5,
+       "prompt_tokens_per_call": 757,
+       "details": {
+        "promptChars": 2833,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 15448,
+        "promptTokens": 757,
+        "outputTokens": 293,
+        "loadMs": 0,
+        "promptMs": 5847,
+        "outputMs": 9596
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q6",
+       "outcome": "asked",
+       "seconds": 9.8,
+       "prompt_tokens_per_call": 753,
+       "details": {
+        "promptChars": 2819,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 9792,
+        "promptTokens": 753,
+        "outputTokens": 170,
+        "loadMs": 0,
+        "promptMs": 5379,
+        "outputMs": 4408
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q7",
+       "outcome": "asked",
+       "seconds": 9.3,
+       "prompt_tokens_per_call": 767,
+       "details": {
+        "promptChars": 2863,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 9257,
+        "promptTokens": 767,
+        "outputTokens": 196,
+        "loadMs": 0,
+        "promptMs": 4787,
+        "outputMs": 4467
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q8",
+       "outcome": "asked",
+       "seconds": 8.0,
+       "prompt_tokens_per_call": 771,
+       "details": {
+        "promptChars": 2898,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 7957,
+        "promptTokens": 771,
+        "outputTokens": 179,
+        "loadMs": 0,
+        "promptMs": 4402,
+        "outputMs": 3551
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q9",
+       "outcome": "asked",
+       "seconds": 7.9,
+       "prompt_tokens_per_call": 757,
+       "details": {
+        "promptChars": 2832,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 7850,
+        "promptTokens": 757,
+        "outputTokens": 181,
+        "loadMs": 0,
+        "promptMs": 4136,
+        "outputMs": 3711
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q10",
+       "outcome": "asked",
+       "seconds": 20.4,
+       "prompt_tokens_per_call": 797,
+       "details": {
+        "promptChars": 2979,
+        "tableCount": 6,
+        "modelCalls": 2,
+        "modelMs": 20434,
+        "promptTokens": 1549,
+        "outputTokens": 523,
+        "loadMs": 0,
+        "promptMs": 8791,
+        "outputMs": 11635
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q11",
+       "outcome": "asked",
+       "seconds": 17.5,
+       "prompt_tokens_per_call": 807,
+       "details": {
+        "promptChars": 3018,
+        "tableCount": 6,
+        "modelCalls": 2,
+        "modelMs": 17533,
+        "promptTokens": 1559,
+        "outputTokens": 429,
+        "loadMs": 0,
+        "promptMs": 8633,
+        "outputMs": 8893
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q12",
+       "outcome": "asked",
+       "seconds": 10.7,
+       "prompt_tokens_per_call": 754,
+       "details": {
+        "promptChars": 2818,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 10704,
+        "promptTokens": 754,
+        "outputTokens": 315,
+        "loadMs": 0,
+        "promptMs": 4414,
+        "outputMs": 6287
+       },
+       "scope": "promised"
+      }
+     ]
+    },
+    {
+     "set": "shop",
+     "model": "qwen2.5-coder:1.5b",
+     "digest": "d7372fd82851",
+     "records": [
+      {
+       "id": "Q1",
+       "outcome": "correct",
+       "seconds": 3.4,
+       "prompt_tokens_per_call": 723,
+       "details": {
+        "promptChars": 2823,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 3326,
+        "dbMs": 15,
+        "promptTokens": 723,
+        "outputTokens": 158,
+        "loadMs": 0,
+        "promptMs": 167,
+        "outputMs": 3148
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q2",
+       "outcome": "unusable",
+       "seconds": 40.0,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q3",
+       "outcome": "correct",
+       "seconds": 3.1,
+       "prompt_tokens_per_call": 723,
+       "details": {
+        "promptChars": 2826,
+        "tableCount": 6,
+        "modelCalls": 1,
+        "modelMs": 3045,
+        "dbMs": 6,
+        "promptTokens": 723,
+        "outputTokens": 160,
+        "loadMs": 0,
+        "promptMs": 113,
+        "outputMs": 2923
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "Q4",
+       "outcome": "unusable",
+       "seconds": 49.9,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q5",
+       "outcome": "unusable",
+       "seconds": 69.7,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q6",
+       "outcome": "unusable",
+       "seconds": 54.0,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q7",
+       "outcome": "unusable",
+       "seconds": 40.7,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q8",
+       "outcome": "unusable",
+       "seconds": 36.1,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q9",
+       "outcome": "unusable",
+       "seconds": 34.2,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q10",
+       "outcome": "unusable",
+       "seconds": 34.9,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q11",
+       "outcome": "unusable",
+       "seconds": 34.9,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "Q12",
+       "outcome": "unusable",
+       "seconds": 35.1,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "started": "2026-12-30 14:09",
+   "commit": "d484211",
+   "ollama": "ollama version is 0.40.26",
+   "settings": {
+    "threads": 4,
+    "gpu_layers": 0,
+    "think": false,
+    "num_ctx": 8192,
+    "max_output": 2048,
+    "time_limit_s": 180,
+    "temperature": 0,
+    "max_repairs": "app default (1)",
+    "data_sharing": "off",
+    "limit": 6
+   },
+   "notes": [
+    "Models already loaded in Ollama at the start: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now; qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 2 minutes from now"
+   ],
+   "sets": [
+    {
+     "set": "bigshop-easy",
+     "model": "qwen3.5:2b-q4_K_M",
+     "digest": "1e2d21a4f03a",
+     "records": [
+      {
+       "id": "E1",
+       "outcome": "asked",
+       "seconds": 36.0,
+       "prompt_tokens_per_call": 5339,
+       "details": {
+        "promptChars": 17966,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 35977,
+        "promptTokens": 5339,
+        "outputTokens": 304,
+        "loadMs": 1,
+        "promptMs": 29676,
+        "outputMs": 6256
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E2",
+       "outcome": "asked",
+       "seconds": 13.6,
+       "prompt_tokens_per_call": 5339,
+       "details": {
+        "promptChars": 17960,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 13581,
+        "promptTokens": 5339,
+        "outputTokens": 301,
+        "loadMs": 0,
+        "promptMs": 6260,
+        "outputMs": 7310
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E3",
+       "outcome": "asked",
+       "seconds": 11.6,
+       "prompt_tokens_per_call": 5338,
+       "details": {
+        "promptChars": 17963,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 11560,
+        "promptTokens": 5338,
+        "outputTokens": 193,
+        "loadMs": 0,
+        "promptMs": 6116,
+        "outputMs": 5437
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E4",
+       "outcome": "asked",
+       "seconds": 17.4,
+       "prompt_tokens_per_call": 5335,
+       "details": {
+        "promptChars": 17945,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 17411,
+        "promptTokens": 5335,
+        "outputTokens": 309,
+        "loadMs": 0,
+        "promptMs": 7286,
+        "outputMs": 10119
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E5",
+       "outcome": "asked",
+       "seconds": 18.3,
+       "prompt_tokens_per_call": 5350,
+       "details": {
+        "promptChars": 17990,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 18295,
+        "promptTokens": 5350,
+        "outputTokens": 267,
+        "loadMs": 0,
+        "promptMs": 9395,
+        "outputMs": 8892
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E6",
+       "outcome": "unusable",
+       "seconds": 80.6,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      }
+     ]
+    },
+    {
+     "set": "bigshop-easy",
+     "model": "qwen2.5-coder:1.5b",
+     "digest": "d7372fd82851",
+     "records": [
+      {
+       "id": "E1",
+       "outcome": "unusable",
+       "seconds": 151.4,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "E2",
+       "outcome": "unusable",
+       "seconds": 155.0,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "E3",
+       "outcome": "unusable",
+       "seconds": 164.4,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "E4",
+       "outcome": "correct",
+       "seconds": 13.7,
+       "prompt_tokens_per_call": 5162,
+       "details": {
+        "promptChars": 17945,
+        "tableCount": 69,
+        "modelCalls": 1,
+        "modelMs": 13568,
+        "dbMs": 55,
+        "promptTokens": 5162,
+        "outputTokens": 167,
+        "loadMs": 6,
+        "promptMs": 647,
+        "outputMs": 12886
+       },
+       "scope": "promised"
+      },
+      {
+       "id": "E5",
+       "outcome": "unusable",
+       "seconds": 114.6,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      },
+      {
+       "id": "E6",
+       "outcome": "unusable",
+       "seconds": 77.3,
+       "prompt_tokens_per_call": null,
+       "details": null,
+       "scope": "promised"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

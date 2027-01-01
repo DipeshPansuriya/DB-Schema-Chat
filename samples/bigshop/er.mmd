@@ -1,0 +1,40 @@
+erDiagram
+  cntry_mst ||--o{ rgn_mst : has
+  rgn_mst ||--o{ cust_mst : "located in"
+  cust_seg_lkp ||--o{ cust_mst : groups
+  cust_mst ||--o{ cust_addr : has
+  cust_mst ||--o{ cust_tag : tagged
+  tag_mst ||--o{ cust_tag : used
+  cust_mst ||--o{ ord_hdr : places
+  chnl_lkp ||--o{ ord_hdr : via
+  ord_hdr ||--o{ ord_ln : contains
+  prd_mst ||--o{ ord_ln : "sold as"
+  ord_hdr ||--o{ ord_promo : uses
+  promo_mst ||--o{ ord_promo : applied
+  ord_hdr ||--o{ ord_sts_hist : history
+  ord_hdr ||--o{ shp_hdr : shipped
+  whs_mst ||--o{ shp_hdr : from
+  carr_mst ||--o{ shp_hdr : by
+  ord_hdr ||--o{ rtn_hdr : returned
+  rtn_hdr ||--o{ rtn_ln : contains
+  ord_hdr ||--o{ inv_hdr : billed
+  inv_hdr ||--o{ pay_alloc : settled
+  pay_rcpt ||--o{ pay_alloc : split
+  inv_hdr ||--o{ cr_note : credited
+  cat_mst ||--o{ prd_mst : classifies
+  brnd_mst ||--o{ prd_mst : brands
+  prd_mst ||--o{ prd_prc_hist : priced
+  prd_mst ||--o{ prd_supp : sourced
+  supp_mst ||--o{ prd_supp : offers
+  supp_mst ||--o{ po_hdr : receives
+  po_hdr ||--o{ po_ln : contains
+  po_hdr ||--o{ grn_hdr : delivered
+  grn_hdr ||--o{ grn_ln : contains
+  whs_mst ||--o{ stk_bal : holds
+  prd_mst ||--o{ stk_bal : stocked
+  dept_mst ||--o{ emp_mst : employs
+  emp_mst ||--o{ emp_sal_hist : paid
+  emp_mst ||--o{ lv_req : requests
+  cust_mst ||--o{ tkt_hdr : raises
+  tkt_hdr ||--o{ tkt_cmt : has
+  tkt_hdr ||--o| csat_rsp : rated

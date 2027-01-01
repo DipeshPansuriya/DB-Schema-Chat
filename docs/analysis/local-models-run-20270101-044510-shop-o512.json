@@ -1,0 +1,413 @@
+{
+ "started": "2027-01-01 04:45",
+ "commit": "baebadc",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "shop",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 12,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0,
+    "views": 1
+   },
+   "records": [
+    {
+     "id": "Q1",
+     "type": "shop",
+     "question": "How many customers are there in each city?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      6,
+      6
+     ],
+     "outcome": "correct",
+     "seconds": 2.5,
+     "sql": "SELECT c_city, COUNT(*) AS customer_count\nFROM public.cust_mst\nGROUP BY c_city\nORDER BY customer_count DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2190,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2388,
+      "dbMs": 36,
+      "promptTokens": 604,
+      "outputTokens": 33,
+      "loadMs": 0,
+      "promptMs": 2046,
+      "outputMs": 337
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 604
+    },
+    {
+     "id": "Q2",
+     "type": "shop",
+     "question": "How many orders are there in each status? Show the status name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 0.5,
+     "sql": "SELECT sts, COUNT(*) AS order_count\nFROM public.ord_hdr\nGROUP BY sts\nORDER BY order_count DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2211,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 429,
+      "dbMs": 35,
+      "promptTokens": 609,
+      "outputTokens": 30,
+      "loadMs": 0,
+      "promptMs": 105,
+      "outputMs": 322
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 609
+    },
+    {
+     "id": "Q3",
+     "type": "shop",
+     "question": "How many products are there in each category?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "correct",
+     "seconds": 0.4,
+     "sql": "SELECT p_cat, COUNT(p_id) AS num_products\nFROM public.prd_mst\nGROUP BY p_cat",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.prd_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2193,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 372,
+      "dbMs": 37,
+      "promptTokens": 604,
+      "outputTokens": 29,
+      "loadMs": 0,
+      "promptMs": 75,
+      "outputMs": 296
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 604
+    },
+    {
+     "id": "Q4",
+     "type": "shop",
+     "question": "What is the total sales value for orders dated in 2026?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.7,
+     "sql": "SELECT SUM(o.total) AS total_sales\nFROM public.ord_hdr o\nWHERE o.o_dt >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 year')\n  AND o.o_dt < DATE_TRUNC('month', CURRENT_DATE)",
+     "repairs": 0,
+     "reason": "o.total is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2203,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 719,
+      "promptTokens": 611,
+      "outputTokens": 53,
+      "loadMs": 0,
+      "promptMs": 157,
+      "outputMs": 559
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 611
+    },
+    {
+     "id": "Q5",
+     "type": "shop",
+     "question": "Which 5 products have the highest total sales value?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 1.2,
+     "sql": "SELECT p.p_nm, SUM(o.qty * o.rate * (1 - o.disc_pct)) AS total_sales\nFROM public.ord_hdr o\nJOIN public.ord_ln ol ON o.o_id = ol.o_id\nJOIN public.prd_mst p ON ol.p_id = p.p_id\nWHERE o.o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY p.p_id, p.p_nm\nORDER BY total_sales DESC\nLIMIT 5",
+     "repairs": 0,
+     "reason": "o.qty is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2200,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 1223,
+      "promptTokens": 606,
+      "outputTokens": 105,
+      "loadMs": 0,
+      "promptMs": 100,
+      "outputMs": 1121
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 606
+    },
+    {
+     "id": "Q6",
+     "type": "shop",
+     "question": "Total sales value by customer segment.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 1.3,
+     "sql": "SELECT \n    c_seg, \n    SUM(o_qty * o_rate * (1 - o_disc_pct)) AS total_sales\nFROM \n    public.ord_hdr o\nJOIN \n    public.ord_ln ol ON o.o_id = ol.o_id\nJOIN \n    public.cust_mst cm ON o.c_id = cm.c_id\nWHERE \n    o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY \n    c_seg\nORDER BY \n    total_sales DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"o_qty\" does not exist",
+     "explanation": "Read from: public.ord_hdr, public.ord_ln, public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2186,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 1299,
+      "dbMs": 27,
+      "promptTokens": 602,
+      "outputTokens": 115,
+      "loadMs": 0,
+      "promptMs": 70,
+      "outputMs": 1227
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 602
+    },
+    {
+     "id": "Q7",
+     "type": "shop",
+     "question": "How many orders were placed in March 2026? Count every order, whatever its status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 0.7,
+     "sql": "SELECT COUNT(*) AS num_orders\nFROM public.ord_hdr\nWHERE EXTRACT(MONTH FROM o_dt) = 3 AND EXTRACT(YEAR FROM o_dt) = 2026",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2230,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 642,
+      "dbMs": 34,
+      "promptTokens": 616,
+      "outputTokens": 47,
+      "loadMs": 0,
+      "promptMs": 142,
+      "outputMs": 497
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 616
+    },
+    {
+     "id": "Q8",
+     "type": "shop",
+     "question": "For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.9,
+     "sql": "SELECT AVG(DATEDIFF(day, o_dt, ship_dt)) AS avg_days\nFROM public.ord_hdr\nWHERE sts = 'S'\nAND o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nAND ship_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')",
+     "repairs": 0,
+     "reason": "Function datediff is not allowed.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2265,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 909,
+      "promptTokens": 620,
+      "outputTokens": 70,
+      "loadMs": 0,
+      "promptMs": 149,
+      "outputMs": 758
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 620
+    },
+    {
+     "id": "Q9",
+     "type": "shop",
+     "question": "What is the total amount paid by each payment mode?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 0.5,
+     "sql": "SELECT pay_mode, SUM(amt) AS total_paid\nFROM pay_txn\nGROUP BY pay_mode\nORDER BY total_paid DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2199,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 433,
+      "dbMs": 33,
+      "promptTokens": 606,
+      "outputTokens": 32,
+      "loadMs": 0,
+      "promptMs": 95,
+      "outputMs": 336
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 606
+    },
+    {
+     "id": "Q10",
+     "type": "shop",
+     "question": "Show total sales last month.",
+     "expect": "clarify",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 1.1,
+     "sql": "SELECT SUM(o.l.qty * o.l.rate * (1 - o.l.disc_pct)) AS total_sales\nFROM public.ord_hdr o\nJOIN public.ord_ln o_l ON o.o_id = o_l.o_id\nWHERE o.o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n  AND o.o_dt < CURRENT_DATE\n  AND o.sts IN ('S', 'R')",
+     "repairs": 0,
+     "reason": "o.l.qty is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2197,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 1125,
+      "promptTokens": 615,
+      "outputTokens": 91,
+      "loadMs": 0,
+      "promptMs": 144,
+      "outputMs": 979
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 615
+    },
+    {
+     "id": "Q11",
+     "type": "shop",
+     "question": "Who are our best customers?",
+     "expect": "clarify",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 1.0,
+     "sql": "SELECT c_nm\nFROM public.cust_mst\nWHERE c_id IN (\n    SELECT c_id\n    FROM public.ord_hdr\n    WHERE o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n      AND sts NOT IN ('C', 'R')\n)\nORDER BY total DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"total\" does not exist",
+     "explanation": "Read from: public.cust_mst, public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2175,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 901,
+      "dbMs": 36,
+      "promptTokens": 601,
+      "outputTokens": 74,
+      "loadMs": 0,
+      "promptMs": 87,
+      "outputMs": 812
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 601
+    },
+    {
+     "id": "Q12",
+     "type": "shop",
+     "question": "What is the profit margin by product?",
+     "expect": "cannot_answer",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 1.3,
+     "sql": "SELECT \n    p.p_nm AS product_name,\n    (o.total - (o.total * p.price * disc_pct / 100)) / p.price AS profit_margin\nFROM \n    public.ord_hdr o\nJOIN \n    public.ord_ln ol ON o.o_id = ol.o_id\nJOIN \n    public.prd_mst p ON ol.p_id = p.p_id\nWHERE \n    o.o_dt >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY \n    p.p_nm",
+     "repairs": 0,
+     "reason": "o.total is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2185,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 1331,
+      "promptTokens": 603,
+      "outputTokens": 115,
+      "loadMs": 0,
+      "promptMs": 85,
+      "outputMs": 1243
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 603
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.5 GB 97%/3% CPU/GPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [],
+ "views": {
+  "shop": {
+   "sha256": "bd740eb4df06adf888ac01f9b5765d2991ea1f950d72f4c887ffd1c7fe0e1a3c",
+   "names": [
+    "v_sales_lines"
+   ],
+   "check_seconds": {
+    "v_sales_lines": 0.03
+   }
+  }
+ },
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 512,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": 0,
+  "data_sharing": "on",
+  "views": "on",
+  "limit": "none"
+ }
+}

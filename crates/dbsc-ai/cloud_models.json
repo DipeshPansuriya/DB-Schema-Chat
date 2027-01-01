@@ -1,0 +1,8 @@
+[
+ {"provider":"openrouter","model":"qwen/qwen3-coder-30b-a3b-instruct","name":"Qwen3 Coder 30B","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false},
+ {"provider":"openrouter","model":"qwen/qwen3-coder","name":"Qwen3 Coder 480B","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false},
+ {"provider":"openrouter","model":"anthropic/claude-sonnet-4.6","name":"Claude Sonnet 4.6","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false},
+ {"provider":"ollama-cloud","model":"gpt-oss:20b","name":"gpt-oss 20B","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false},
+ {"provider":"ollama-cloud","model":"gpt-oss:120b","name":"gpt-oss 120B","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false},
+ {"provider":"ollama-cloud","model":"glm-5.3","name":"GLM 5.3","profile":"sql-block","sendTables":"wide","sendViews":false,"offered":false}
+]

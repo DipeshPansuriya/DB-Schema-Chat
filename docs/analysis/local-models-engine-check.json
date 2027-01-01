@@ -1,0 +1,119 @@
+{
+ "started": "2026-12-30 15:16",
+ "commit": "d26fabc",
+ "kind": "dotnet",
+ "ollama": "0.40.26",
+ "settings": {
+  "contextTokens": 8192,
+  "maxOutputTokens": 2048,
+  "keepAlive": "10m",
+  "think": false,
+  "gpuLayers": 0,
+  "threads": 4,
+  "modelTimeoutSeconds": 180,
+  "maxRepairs": 1,
+  "enginePort": 11434
+ },
+ "models": {
+  "qwen35-2b": {
+   "tag": "qwen3.5:2b-q4_K_M",
+   "items": [
+    {
+     "item": "engine reachable",
+     "result": "pass",
+     "evidence": "GET /ai engine ollama running 0.40.26; Ollama says 0.40.26"
+    },
+    {
+     "item": "model shown ready",
+     "result": "pass",
+     "evidence": "GET /ai model qwen35-2b (Standard) state ready "
+    },
+    {
+     "item": "select loads it once",
+     "result": "pass",
+     "evidence": "ollama ps: qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now (loaded in 1.4s, new runner processes: 1)"
+    },
+    {
+     "item": "next question no reload",
+     "result": "pass",
+     "evidence": "same engine processes before and after: True; loadMs 0; question took 5.8s"
+    },
+    {
+     "item": "simple question usable",
+     "result": "pass",
+     "evidence": "\"How many products are there in each category?\" status clarify in 2.6s, rows correct: False; Do you want the total count of products in each category, or only the count of products that have been ordered?"
+    },
+    {
+     "item": "cancel stops the engine",
+     "result": "pass",
+     "evidence": "cancelled at 146 chars; engine CPU 2.1s in 0.5s before, 0.00s in 3s after; app still running: False; first character 3.4s, next question 0.1s"
+    },
+    {
+     "item": "model time limit",
+     "result": "pass",
+     "evidence": "after 10.0s: 502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The AI did not finish within 10 seconds. Raise the AI time limit; engine idle after 6s; next question clarify in 7.4s"
+    },
+    {
+     "item": "unload with keep-alive 0",
+     "result": "pass",
+     "evidence": "question clarify in 2.8s; ollama ps after: empty"
+    },
+    {
+     "item": "unreachable engine port",
+     "result": "pass",
+     "evidence": "GET /ai engine_not_running \"The AI engine is not running.\"; ask: 502 {\"error\":{\"code\":\"ENGINE_NOT_RUNNING\",\"message\":\"The AI engine is not running. Start Ollama, then try again.\"}}; port restored: running"
+    }
+   ]
+  },
+  "qwen25coder-15b": {
+   "tag": "qwen2.5-coder:1.5b",
+   "items": [
+    {
+     "item": "engine reachable",
+     "result": "pass",
+     "evidence": "GET /ai engine ollama running 0.40.26; Ollama says 0.40.26"
+    },
+    {
+     "item": "model shown ready",
+     "result": "pass",
+     "evidence": "GET /ai model qwen25coder-15b (Light) state ready "
+    },
+    {
+     "item": "select loads it once",
+     "result": "pass",
+     "evidence": "ollama ps: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now (loaded in 1.2s, new runner processes: 1)"
+    },
+    {
+     "item": "next question no reload",
+     "result": "pass",
+     "evidence": "same engine processes before and after: True; loadMs 1; question took 5.2s"
+    },
+    {
+     "item": "simple question usable",
+     "result": "fail",
+     "evidence": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}"
+    },
+    {
+     "item": "cancel stops the engine",
+     "result": "pass",
+     "evidence": "cancelled at 127 chars; engine CPU 2.1s in 0.5s before, 0.00s in 3s after; app still running: False; first character 0.1s, next question 0.1s"
+    },
+    {
+     "item": "model time limit",
+     "result": "pass",
+     "evidence": "after 10.0s: 502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The AI did not finish within 10 seconds. Raise the AI time limit; engine idle after 4s; next question answered in 5.7s"
+    },
+    {
+     "item": "unload with keep-alive 0",
+     "result": "pass",
+     "evidence": "question reply cut off in 28.4s; ollama ps after: empty"
+    },
+    {
+     "item": "unreachable engine port",
+     "result": "pass",
+     "evidence": "GET /ai engine_not_running \"The AI engine is not running.\"; ask: 502 {\"error\":{\"code\":\"ENGINE_NOT_RUNNING\",\"message\":\"The AI engine is not running. Start Ollama, then try again.\"}}; port restored: running"
+    }
+   ]
+  }
+ }
+}

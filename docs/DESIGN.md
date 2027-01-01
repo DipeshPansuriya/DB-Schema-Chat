@@ -1,0 +1,145 @@
+# DB-Schema-Chat - Screens
+
+The files are in `web/` and are built into the program. Plain HTML, one CSS file, two JS files (`app.js` with hash routes, `theme.js`), one SVG favicon. No framework, web font, icon library or CDN. One main action per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2). The one badge of a saved answer (`0a4af0e`) is covered by those tests only (UNVERIFIED on screen).
+
+## Look
+
+Calm and spacious. Tokens are CSS variables at the top of `app.css`: one accent (indigo), surface and line colours, good/warn/bad, spacing scale `--s1..--s7`, type scale `--fs-s..--fs-xxl`, system font stack. Colours use `light-dark()`: the theme follows the system, and the Auto/Light/Dark switch sets `data-theme` (saved in `localStorage` as `dbsc-theme`). Focus is always visible; motion stops under `prefers-reduced-motion`. Icons are a few line paths drawn in `app.js`.
+
+## Shell
+
+Left sidebar: workspace switcher, Chat, Schema knowledge, Files, Connection, History, Settings, Saved; then Admin, which shows with no workspace chosen too; theme switch, email and Sign out at the bottom. AI setup is not in the sidebar; Settings links to it ("Open AI setup"). While the cloud is on, a line under the workspace switcher says where questions go (see "Cloud model screens"). Below 48rem it becomes a top bar. Until a workspace has its first conversation, the setup screens show the steps Connect, Upload, Review, Ask.
+
+| Screen | Shows | Main action |
+|---|---|---|
+| Sign in | product line and three safety facts beside an email and password card; the create-account tick shows only while an account can be made (the first account, or `AllowRegistration=true`), else "New accounts are closed on this computer." | Continue |
+| Workspaces | cards: name, table count, "Connected", "Connected, schema not read" or "Not connected" (connected and read opens Chat, else Connection) | Create workspace |
+| Connection | type, host, port, database, user, password, TLS options; success note, or a red note with the write rights found; with a saved connection, "Read the schema again" (no password asked) | Test and save |
+| Files | drop area, list of files with what each added or skipped; note that says who reads the uploads (see "Cloud model screens") | Upload |
+| Schema knowledge | description; searchable table cards with meaning, usage, columns, "Do not use" tick; joins with "Unconfirmed guess"; glossary; sticky save. No screen for virtual views | Save changes |
+| Chat (home) | conversation, pinned composer, under it "{model name} AI, on this computer" (or "AI not set up", "AI engine not running"). Under a shown result of the first turn: "This is correct", then the button reads "Saved" and stays off, with "Saved. The same question is now answered without the AI." (or "Saved. It replaced an older saved question.") and the link "See saved questions", which gets the focus; on a later turn "To save a question, ask it in a new chat." A free answer (one the AI wrote) is a draft: its badge is "Draft" in place of "Answered", and under its SQL and result: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers." When its question holds compare, growth, running, rank, never or without as a whole word, also a warning: "Questions like this are usually answered wrongly here. Ask someone who knows the data." (after a question back, the first question counts too). A saved answer that ran has one badge, "Saved answer" (green), no "Assumed" heading over its line about the saved query, and none of these texts | Ask |
+| Settings | built-in model list with state and Download, row and query-time sliders; collapsed Advanced: sharing switch, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line, "Reset to defaults". Only the first account can change the AI settings and the models | Save |
+| History | audit entries, newest first: verdict badge ("Ran", "Blocked", "Error", "Stopped", or "No result" with "Still running, or the app stopped before it finished."), time, model, reason, coloured SQL, Copy | - |
+| Saved | the questions marked correct; under the heading "To change one, delete it and ask again in a new chat."; "Works for any month" or "Works for any year"; "Saved 12 Mar 2026. Runs the query exactly as saved." or "... Only the dates of the month (year) change."; "No longer works: reason" with "If you hid this table or column in Schema knowledge, show it again. Else delete this question and ask again."; SQL collapsed, under a pattern's "{from}, {to} and {next} are filled with the dates of the period you ask about."; "Nothing saved yet." when empty | Delete (asks once; accessible name "Delete saved question: {question}") |
+| Admin (`#/admin`) | "My workspaces" (name, number of tables, "Delete"); "Deleted workspaces" (name, or "Workspace 7" when none was kept; date; number of queries; "Show queries" opens `#/admin/deleted/{id}`, the lines as on History, with "Back to Admin"); "My password" (current, new). For the installer only, "People who can sign in" and "Server"; another account's page neither draws them nor asks their routes | Change |
+
+## Admin, the installer's sections
+
+- **People who can sign in:** a table with email, since when, number of workspaces and state ("Can sign in" or "Turned off"), and "Turn off" or "Turn on" per row; the installer's row is marked "Installer" and has no button. Below 48rem each person is one block (email, "Since:", "Workspaces:", state, button) with no header row, so the email stays beside the button. Below it "Add a person" (email) and "Give a new password" (choose a person; hidden while there is nobody but the installer).
+- A new password shows once, with "Copy" and "Give it to the person. They can change it under Admin." It is kept nowhere: leaving the screen drops it.
+- **Server:** "New accounts from the sign-in screen": "Closed", or the warning "Open: anyone on this computer can make an account"; and the data folder path. Below 48rem each value stands under its label. Nothing here is edited.
+- A turned-off account reads "This account is turned off." on the sign-in screen (the server's message).
+
+## Delete a workspace
+
+"Delete" on a row of "My workspaces" opens a box (a modal `dialog`):
+
+- **Deleted:** the saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations and messages, saved questions.
+- **Kept:** the history lines, and the name of the workspace and the date. "Your database is not touched. This cannot be undone."
+- The button "Delete workspace" stays off until the workspace's name is typed. Enter deletes only then; Escape and "Cancel" close the box, and the focus returns to "Delete".
+- While a question runs: "A question is still running. Wait until it has ended, then delete."
+- After the delete the screen is drawn again (picker and lists), with "The workspace {name} was deleted." A workspace with queries shows under "Deleted workspaces".
+
+## Chat screen
+
+```
+Chat                                          [conversation v] [+ New chat]
+                                                      ( show sales last month )
+[Needs your input]  Which date should "last month" use?
+                    ( Order date )  ( Ship date )
+                                                                 ( order date )
+[Draft]     Total sales for November 2026, cancelled orders left out.
+            Assumed: sales = qty x rate less discount
+            > Show SQL   (coloured SQL)  [Run this SQL] [Edit] [Copy]
+            [ result table: sticky header, numbers right ]   6 rows in 4 ms
+
+[ Ask a question about your data...                                   (^) ]
+Light AI, on this computer - Enter to ask, Shift+Enter for a new line
+```
+
+States: empty (the line "Saved questions give checked answers. A new question gets a draft that you must check."; then, above the question box, up to 3 saved questions that still work, newest first, under the heading "Checked questions", else three example questions from table names with no heading; they fill the box, they do not send), working (spinner and skeleton, Cancel, and "Starting...", then "Waiting: the AI is answering another question... 4 s", "Reading your question... 4 s", "Writing the query... 4 s, 120 characters so far", "Trying another way... 4 s" for a second attempt, or "Running the query... 4 s"; "Usually about 9 s on this computer." under it when the app knows the usual time, until the counted seconds pass it), running your own SQL ("Run this SQL": spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (accent border, quick replies), cannot answer, blocked and failed (red border, reason in plain words), model or database unreachable (message above the composer, the typed question is kept; with the engine stopped the error adds "Ollama is the program that runs the AI on this computer. Your saved questions still work."). Saved conversations hold no rows, so the answer card offers to run the SQL again. SQL is collapsed by default. A collapsed "Details" shows prompt size, tables sent, tokens and timings. A cut result says "Cut at N rows.".
+
+# Local model screens (PLAN.md 9 and 11)
+
+No screen takes an address or a model name. The only keys are those of the card "Cloud AI". Context size is only under Settings, Advanced; token counts only under an answer's "Details". No dashboard.
+
+## AI setup (first step)
+
+Setup steps are **AI, Connect, Upload, Review, Ask**. AI is for the whole computer: a new workspace opens it until a model is chosen; the same list is a card in Settings.
+
+```
+Set up the AI
+The AI runs on this computer. This app sends your data to no other computer. Ollama, the program that runs the AI, makes its own internet connections.
+
+( o ) Light      Qwen 2.5 Coder, 1.5B   For smaller computers.      1.0 GB    Ready
+(   ) Standard   Qwen 3.5, 2B   Better at following instructions.   1.9 GB    [Download]
+
+This computer: 8 GB memory, 4 cores. Good.
+                                                                    [Continue]
+```
+
+| State | What the card shows |
+|---|---|
+| not installed | size, licence link, Download |
+| downloading | bar, "640 of 1,900 MB", Stop. Leaving the screen does not stop it |
+| verifying | "Checking the file..." |
+| ready | "Ready", selectable |
+| too little memory | greyed: "Needs 8 GB of memory; this computer has 4 GB." (Light 8 GB; Standard 12 GB) |
+| not enough disk | "Needs 3 GB free; 1 GB is free." |
+| engine not running | one banner above the cards: "The AI engine is not running." [Try again] and one line how to start it (stage 1: "Start Ollama") |
+| failed | plain reason, Try again |
+
+## Settings
+
+Three parts (a fourth, first, while the cloud is on: see below): **AI** (the same list as above), **Limits** (max rows, query timeout), **Advanced** (collapsed: share data values, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line). Number fields show their default. "Reset to defaults" fills the fields; Save keeps them.
+
+## Waiting
+
+```
+( total sales by month )
+(o) Writing the query... 12 s, 120 characters so far
+    Usually about 9 s on this computer.
+    [Cancel]
+```
+
+Stages: "Starting..." -> "Waiting: the AI is answering another question..." -> "Reading your question..." -> "Writing the query..." -> "Running the query...". A second attempt shows "Trying another way...". The "Usually about" line needs 3 stored answers and hides once the counted seconds pass its number, so the app does not look stuck. Cancel works in every stage; the question stays in the box. "Run this SQL" has the same Cancel: the call is dropped, the screen says "Cancelled." and no late answer is drawn. After either Cancel the keyboard focus goes to the question box. A second question of the same user, while one runs, is refused: "Wait for the previous question to finish."
+
+## Asking and answering
+
+- Answer card: the explanation and assumptions; SQL collapsed under "Show SQL"; **This is correct** saves the query; a saved answer is labelled "Saved answer" and needs no wait.
+- A call that gets no answer shows "The app is not running. Start it, then try again." (a cancelled call does not). Sign out does not show it: it drops the key and goes to the sign-in screen.
+- A free answer has the badge "Draft"; under it: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers."
+- For compare, growth, running, rank, never, without: "Questions like this are usually answered wrongly here. Ask someone who knows the data."
+- Empty state: "Saved questions give checked answers. A new question gets a draft that you must check.", then the saved questions under "Checked questions".
+
+# Cloud model screens (ADR 0002)
+
+As installed every screen reads as above. The words depend on the workspace on screen: **Local** (cloud off, or the workspace kept on this computer), **Cloud**, or **Cloud with values** (both value boxes ticked). The exact sentences are in ADR 0002, sections 1, 2 and 11, and `ui_assets.rs` holds them.
+
+## Card "Cloud AI" (AI setup)
+
+From top to bottom: the problem line the server reports (warning); "Off. Every question is answered on this computer." or "On: {model} at {Provider}."; "Turn off"; "Cloud model" (the tested models) with "Turn on" or "Use this model", disabled with "Save a key for {Provider} first."; with no tested model only "No cloud model has been tested yet."; for OpenRouter and Ollama Cloud "Key stored" or "No key", a password box with "Save key" (emptied before the key is sent), "Remove key" and the advice to revoke it at the provider; "Cloud questions today: n of limit", tokens and reported cost of the last 30 days. "Working..." shows while an action runs. An account that is not the first one gets no button and no box.
+
+"Turn on" opens a modal `dialog` with the text of section 1. **Keep on this computer** has the focus, so Enter keeps; Escape is the same; the focus returns to the button. When the box is taller than the window (a phone), it opens at its top with the focus on the title, so it is read from the start; Tab then goes to the buttons. The same holds for the other two-button boxes (the first paragraph takes the focus where there is no title).
+
+## Settings
+
+The card "Cloud AI" of AI setup says under today's usage: "The daily limit is shared by all accounts." A question to a cloud model waits in its own line, not in the line of the model on this computer.
+
+While the cloud is on, a first card "Where questions are answered": "Answer this database on this computer only" (ticked unless the owner of the workspace unticked it) with its sentence under it, "Share data values with the AI" (moved here from Advanced) and "Also send sample values to the cloud model" (disabled while the first is ticked). Unticking the first, or ticking the last, asks first in the same kind of dialog ("Keep on this computer" or "Allow"). It counts after Save. "Reset to defaults" ticks the first and clears the last. Save sends the notice version and the stored switches the screen showed (`notice` and `shown` in `PUT /workspaces/{wid}/settings`), and the server refuses to let a database or sample values out when the service, the notice or one of those switches changed since (for example, closed in another tab): "The cloud settings changed. Reload this page, then save." Nothing on the screen is updated then, and nothing is saved: the workspace settings are sent first, and the AI options only after they are accepted. If the settings are accepted and the AI options then fail, the screen says "The workspace settings were saved. The AI options were not." with the server's error under it. Under the message a "Reload" button reads the stored settings and draws the screen with them.
+
+## Chat and answers
+
+- Under the question box: "{model} at {Provider}. Your question leaves this computer." (or "... question and sample values leave ..."). The app does not load the local model for such a workspace.
+- The question carries the notice version, the model and whether sample values go, as the line said them, only then. On a refusal because the state changed, the error has a "Reload" button.
+- Waiting: "Usually about {n} s."
+- When the local model runs out of time or its reply is cut off, the first account reads which setting to raise; any other account reads "Ask the person who installed the app to raise ...". The same for a question that does not fit the context size, and for the time limit while the model is loaded or asked how it is. After an answer that cannot be used, another account reads "... or ask the person who installed the app to choose the other model." The same for the memory advice, for a cloud error that needs the key, the provider account or another model, and for the cloud problem on the AI setup screen: another account reads "Ask the person who installed the app to ...".
+- Under an answer a cloud model wrote: "Written by {model} at {Provider}. Check the SQL and the numbers before using them." and "Sent to {Provider}, {model}: {in} tokens in, {out} out" with the cost when reported. A local answer keeps the "Draft from a small AI" line.
+- A workspace kept here with no local model ready: "This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings." with links to both.
+- With the cloud on, "Continue" and a new workspace need no local model.
+
+The cloud screens were checked in Chromium on the fake cloud, at desktop and 360 px width ([report](analysis/e2e-cloud.md), at `b1433ed`; the two failures pass in its re-check at `0bc1177`). Not proven on screen (UNVERIFIED): the tokens and cost line with real figures and a provider's error text (both only with made-up values in the browser), the advice another account reads after a provider error, the "workspace changed while the question was being answered" message of Chat, the dark theme of the cloud screens, Safari, Firefox, a real phone and real providers.
+
+## Not built
+
+Asking back by rule before the model is called (PLAN.md 11.3, step 3), a Review section **Suggestions**, and a screen for virtual views. Views are saved through the API only (`API.md`), and no model is offered them today.

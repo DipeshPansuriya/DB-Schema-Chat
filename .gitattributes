@@ -1,0 +1,3 @@
+# cmd wants CRLF in batch files; sh wants LF, also when Git on Windows converts line endings.
+*.bat text eol=crlf
+*.command text eol=lf

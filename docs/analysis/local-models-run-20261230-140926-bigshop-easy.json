@@ -1,0 +1,361 @@
+{
+ "started": "2026-12-30 14:09",
+ "commit": "d484211",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "bigshop-easy",
+   "model": "qwen3.5:2b-q4_K_M",
+   "digest": "1e2d21a4f03a",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column should I use to determine if a customer is currently active? Please choose one of the following options: 'crt_dt' (date added), 'last_update_date', or 'current_date'.",
+     "options": [
+      "Use `crt_dt` (date added) to see how many customers were added in each segment as of today.",
+      "Use `last_update_date` to see how many customers are still active based on their last update.",
+      "Use `current_date` (2026-12-30) to see the current snapshot of all customers."
+     ],
+     "outcome": "asked",
+     "seconds": 36.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of customers per segment, I need to join the `cust_mst` table with the `cust_seg_lkp` table on customer ID and filter for active customers (where `is_del` is 'N'). However, you did not specify which date column should be used to determine if a customer is currently active. Please clarify whether you want the count based on the current date (2026-12-30), their last update date (`crt_dt`), or another date field.",
+     "assumptions": [
+      "The `is_del` flag indicates deleted records and should be ignored."
+     ],
+     "details": {
+      "promptChars": 17966,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 35977,
+      "promptTokens": 5339,
+      "outputTokens": 304,
+      "loadMs": 1,
+      "promptMs": 29676,
+      "outputMs": 6256
+     },
+     "prompt_tokens_per_call": 5339
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Please confirm the exact date format used for employee termination dates in your database. Are you looking for employees whose leaving date is in the future (which would make them appear active), or do you want to exclude anyone with a leaving date that has already passed?",
+     "options": [
+      "Include all employees, even those who have left but haven't been removed from the system yet.",
+      "Exclude any employee whose leaving date is in the past.",
+      "Only count employees who are currently on active leave (if such a flag exists)."
+     ],
+     "outcome": "asked",
+     "seconds": 13.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the current number of active employees, I need to know which date column represents 'today' in your database and whether you want to include employees whose leaving dates are in the future (which would make them appear active). Please specify the exact date format used for employee termination dates and confirm if future leaving dates should be treated as active or excluded.",
+     "assumptions": [
+      "The `emp_dt` column in the `emp_mst` table represents the current date of the database, which is 2026-12-30.",
+      "Employees with a `term_dt` (leaving date) that is greater than today are considered active and should be counted."
+     ],
+     "details": {
+      "promptChars": 17960,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 13581,
+      "promptTokens": 5339,
+      "outputTokens": 301,
+      "loadMs": 0,
+      "promptMs": 6260,
+      "outputMs": 7310
+     },
+     "prompt_tokens_per_call": 5339
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you sure you want to ignore any brands that have no products assigned to them? Or do you want to include brands with zero products in the total count?",
+     "options": [
+      "Ignore brands with zero products",
+      "Include brands with zero products"
+     ],
+     "outcome": "asked",
+     "seconds": 11.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of products per brand, I need to join the product table with the brands table and filter out any products that do not have a brand assigned.",
+     "assumptions": [
+      "The 'brands' table contains all brands currently in use. If there are brands without active products, they should be ignored as requested.",
+      "Products without a brand_id (NULL) should be excluded from the final count."
+     ],
+     "details": {
+      "promptChars": 17963,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 11560,
+      "promptTokens": 5338,
+      "outputTokens": 193,
+      "loadMs": 0,
+      "promptMs": 6116,
+      "outputMs": 5437
+     },
+     "prompt_tokens_per_call": 5338
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you asking for warehouses that have no active status (is_actv != 'Y'), or do you also want to see the inactive ones? Please confirm if 'active' means is_actv = 'Y' or if there is another flag determining activity.",
+     "options": [
+      "Only show warehouses where is_actv is not 'Y'.",
+      "Show both active and non-active warehouses (is_actv != 'Y').",
+      "Include only warehouses with is_actv = 'Y' as the default, but also show those with other values.",
+      "Exclude all warehouses regardless of their is_actv status."
+     ],
+     "outcome": "asked",
+     "seconds": 17.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To determine which warehouses are not active, I need to know if you want to include only warehouses that have no active status set, or if you also want to see the inactive ones. Additionally, please confirm whether 'active' means a warehouse is currently operational (is_actv = 'Y') or if it refers to a specific flag within the warehouse master table.",
+     "assumptions": [
+      "Assumption: We are looking for warehouses where the is_actv flag is not set to 'Y'.",
+      "Assumption: The 'active' status of a warehouse is determined solely by the is_actv column in the whs_mst table."
+     ],
+     "details": {
+      "promptChars": 17945,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 17411,
+      "promptTokens": 5335,
+      "outputTokens": 309,
+      "loadMs": 0,
+      "promptMs": 7286,
+      "outputMs": 10119
+     },
+     "prompt_tokens_per_call": 5335
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Are you looking for a count of all active orders (status C or S) in 2026, or only those with status 'Confirmed' (C)?",
+     "options": [
+      "All active orders (C and S)",
+      "Only Confirmed orders (C)"
+     ],
+     "outcome": "asked",
+     "seconds": 18.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the number of sales orders per month for 2026, I need to filter for active orders (status 'C' or 'S'), ensure the order date is in 2026, and then group by the month. However, since you did not specify which status columns ('C' or 'S') represent 'sales', nor whether cancelled orders should be included, please clarify if you want to count only confirmed/shipped orders or all active orders.",
+     "assumptions": [
+      "Assuming 'Confirmed' (C) and 'Delivered' (S) statuses are the ones representing completed sales."
+     ],
+     "details": {
+      "promptChars": 17990,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 18295,
+      "promptTokens": 5350,
+      "outputTokens": 267,
+      "loadMs": 0,
+      "promptMs": 9395,
+      "outputMs": 8892
+     },
+     "prompt_tokens_per_call": 5350
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 80.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "bigshop-easy",
+   "model": "qwen2.5-coder:1.5b",
+   "digest": "d7372fd82851",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 151.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 155.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 164.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 13.7,
+     "sql": "SELECT whs_nm FROM whs_mst WHERE is_actv = 'N' ORDER BY whs_nm",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query selects the names of warehouses that are not active from the whs_mst table. The WHERE clause filters the rows where is_actv is 'N', and the ORDER BY clause sorts the results alphabetically by whs_nm.",
+     "assumptions": [
+      "The warehouse names are unique and stored in the whs_nm column of the whs_mst table."
+     ],
+     "details": {
+      "promptChars": 17945,
+      "tableCount": 69,
+      "modelCalls": 1,
+      "modelMs": 13568,
+      "dbMs": 55,
+      "promptTokens": 5162,
+      "outputTokens": 167,
+      "loadMs": 6,
+      "promptMs": 647,
+      "outputMs": 12886
+     },
+     "prompt_tokens_per_call": 5162
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 114.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Model settings (Advanced).\"}}",
+     "outcome": "unusable",
+     "seconds": 77.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [
+  "Models already loaded in Ollama at the start: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now; qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 2 minutes from now"
+ ],
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 2048,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": "app default (1)",
+  "data_sharing": "off",
+  "limit": 6
+ }
+}

@@ -1,0 +1,2698 @@
+{
+ "started": "2026-12-31 03:03",
+ "commit": "ff4b9de",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "shop",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 12,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0,
+    "views": 1
+   },
+   "records": [
+    {
+     "id": "Q1",
+     "type": "shop",
+     "question": "How many customers are there in each city?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      6,
+      6
+     ],
+     "outcome": "wrong",
+     "seconds": 3.1,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT customer_city, COUNT(*) AS num_customers FROM v_sales_lines GROUP BY customer_city ORDER BY num_customers DESC LIMIT 100;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2208,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3001,
+      "dbMs": 37,
+      "promptTokens": 548,
+      "outputTokens": 38,
+      "loadMs": 1,
+      "promptMs": 2434,
+      "outputMs": 562
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_city, COUNT(*) AS num_customers FROM v_sales_lines GROUP BY customer_city ORDER BY num_customers DESC LIMIT 100;",
+     "prompt_tokens_per_call": 548
+    },
+    {
+     "id": "Q2",
+     "type": "shop",
+     "question": "How many orders are there in each status? Show the status name.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 2.9,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT v_order_status, COUNT(*) AS num_orders FROM v_sales_lines GROUP BY v_order_status;",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"v_order_status\" does not exist",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2229,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2896,
+      "dbMs": 30,
+      "promptTokens": 553,
+      "outputTokens": 28,
+      "loadMs": 0,
+      "promptMs": 2491,
+      "outputMs": 403
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_order_status, COUNT(*) AS num_orders FROM v_sales_lines GROUP BY v_order_status;",
+     "prompt_tokens_per_call": 553
+    },
+    {
+     "id": "Q3",
+     "type": "shop",
+     "question": "How many products are there in each category?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 2.9,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT product_category, COUNT(*) AS num_products FROM v_sales_lines GROUP BY product_category",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2211,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2841,
+      "dbMs": 36,
+      "promptTokens": 548,
+      "outputTokens": 25,
+      "loadMs": 0,
+      "promptMs": 2481,
+      "outputMs": 358
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT product_category, COUNT(*) AS num_products FROM v_sales_lines GROUP BY product_category",
+     "prompt_tokens_per_call": 548
+    },
+    {
+     "id": "Q4",
+     "type": "shop",
+     "question": "What is the total sales value for orders dated in 2026?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 3.4,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT SUM(sales_value) AS total_sales_value FROM v_sales_lines WHERE order_date >= DATE '2026-01-01' AND order_date <= DATE '2026-12-31';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2221,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3368,
+      "dbMs": 27,
+      "promptTokens": 555,
+      "outputTokens": 56,
+      "loadMs": 0,
+      "promptMs": 2483,
+      "outputMs": 883
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT SUM(sales_value) AS total_sales_value FROM v_sales_lines WHERE order_date >= DATE '2026-01-01' AND order_date <= DATE '2026-12-31';",
+     "prompt_tokens_per_call": 555
+    },
+    {
+     "id": "Q5",
+     "type": "shop",
+     "question": "Which 5 products have the highest total sales value?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 3.1,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT product_id, SUM(sales_value) AS total_sales_value FROM v_sales_lines GROUP BY product_id ORDER BY total_sales_value DESC LIMIT 5",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2218,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3013,
+      "dbMs": 38,
+      "promptTokens": 550,
+      "outputTokens": 38,
+      "loadMs": 0,
+      "promptMs": 2455,
+      "outputMs": 556
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT product_id, SUM(sales_value) AS total_sales_value FROM v_sales_lines GROUP BY product_id ORDER BY total_sales_value DESC LIMIT 5",
+     "prompt_tokens_per_call": 550
+    },
+    {
+     "id": "Q6",
+     "type": "shop",
+     "question": "Total sales value by customer segment.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 3.0,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT v.customer_segment, SUM(v.sales_value) AS total_sales_value FROM v_sales_lines v GROUP BY v.customer_segment;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2204,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2977,
+      "dbMs": 38,
+      "promptTokens": 546,
+      "outputTokens": 33,
+      "loadMs": 0,
+      "promptMs": 2498,
+      "outputMs": 477
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v.customer_segment, SUM(v.sales_value) AS total_sales_value FROM v_sales_lines v GROUP BY v.customer_segment;",
+     "prompt_tokens_per_call": 546
+    },
+    {
+     "id": "Q7",
+     "type": "shop",
+     "question": "How many orders were placed in March 2026? Count every order, whatever its status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 3.3,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT COUNT(*) AS total_orders FROM v_sales_lines WHERE order_date >= DATE '2026-03-01' AND order_date <= DATE '2026-03-31';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2248,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3268,
+      "dbMs": 35,
+      "promptTokens": 560,
+      "outputTokens": 52,
+      "loadMs": 0,
+      "promptMs": 2510,
+      "outputMs": 757
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT COUNT(*) AS total_orders FROM v_sales_lines WHERE order_date >= DATE '2026-03-01' AND order_date <= DATE '2026-03-31';",
+     "prompt_tokens_per_call": 560
+    },
+    {
+     "id": "Q8",
+     "type": "shop",
+     "question": "For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 3.2,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT ROUND(AVG(order_date - ship_date)::numeric(12,2), 2) AS avg_days_between FROM v_sales_lines WHERE order_status = 'Shipped';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2283,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3145,
+      "dbMs": 34,
+      "promptTokens": 564,
+      "outputTokens": 44,
+      "loadMs": 0,
+      "promptMs": 2482,
+      "outputMs": 660
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT ROUND(AVG(order_date - ship_date)::numeric(12,2), 2) AS avg_days_between FROM v_sales_lines WHERE order_status = 'Shipped';",
+     "prompt_tokens_per_call": 564
+    },
+    {
+     "id": "Q9",
+     "type": "shop",
+     "question": "What is the total amount paid by each payment mode?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 3.2,
+     "sql": "SELECT pay_mode, SUM(amt) AS total_paid FROM public.pay_txn GROUP BY pay_mode;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2209,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 3192,
+      "dbMs": 30,
+      "promptTokens": 636,
+      "outputTokens": 28,
+      "loadMs": 0,
+      "promptMs": 2787,
+      "outputMs": 401
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 636
+    },
+    {
+     "id": "Q10",
+     "type": "shop",
+     "question": "Show total sales last month.",
+     "expect": "clarify",
+     "asked": false,
+     "matches_intended": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "no-clarify",
+     "seconds": 3.4,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT SUM(sales_value) AS Total_Sales_Last_Month FROM v_sales_lines WHERE order_date >= DATE '2025-12-01' AND order_date <= DATE '2026-12-31';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2215,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3325,
+      "dbMs": 23,
+      "promptTokens": 560,
+      "outputTokens": 59,
+      "loadMs": 0,
+      "promptMs": 2464,
+      "outputMs": 856
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT SUM(sales_value) AS Total_Sales_Last_Month FROM v_sales_lines WHERE order_date >= DATE '2025-12-01' AND order_date <= DATE '2026-12-31';",
+     "prompt_tokens_per_call": 560
+    },
+    {
+     "id": "Q11",
+     "type": "shop",
+     "question": "Who are our best customers?",
+     "expect": "clarify",
+     "asked": false,
+     "matches_intended": false,
+     "rows": [
+      10,
+      5
+     ],
+     "outcome": "no-clarify",
+     "seconds": 3.2,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT customer_name, customer_city, customer_segment FROM v_sales_lines WHERE order_date >= DATE '2024-12-31' AND ship_date IS NULL ORDER BY sales_value DESC LIMIT 10;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2193,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3167,
+      "dbMs": 37,
+      "promptTokens": 545,
+      "outputTokens": 53,
+      "loadMs": 0,
+      "promptMs": 2400,
+      "outputMs": 765
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_name, customer_city, customer_segment FROM v_sales_lines WHERE order_date >= DATE '2024-12-31' AND ship_date IS NULL ORDER BY sales_value DESC LIMIT 10;",
+     "prompt_tokens_per_call": 545
+    },
+    {
+     "id": "Q12",
+     "type": "shop",
+     "question": "What is the profit margin by product?",
+     "expect": "cannot_answer",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 2.9,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT v_product_name, SUM(v_sales_value) AS total_value FROM v_sales_lines GROUP BY v_product_name;",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"v_product_name\" does not exist",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2203,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2835,
+      "dbMs": 19,
+      "promptTokens": 547,
+      "outputTokens": 31,
+      "loadMs": 0,
+      "promptMs": 2393,
+      "outputMs": 440
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_product_name, SUM(v_sales_value) AS total_value FROM v_sales_lines GROUP BY v_product_name;",
+     "prompt_tokens_per_call": 547
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "shop",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 12,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0,
+    "views": 1
+   },
+   "records": [
+    {
+     "id": "Q1",
+     "type": "shop",
+     "question": "How many customers are there in each city?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      6,
+      6
+     ],
+     "outcome": "wrong",
+     "seconds": 2.6,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT customer_city, COUNT(*) AS customer_count\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'\nGROUP BY customer_city\nORDER BY customer_count DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2198,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2602,
+      "dbMs": 36,
+      "promptTokens": 526,
+      "outputTokens": 50,
+      "loadMs": 0,
+      "promptMs": 2049,
+      "outputMs": 551
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_city, COUNT(*) AS customer_count\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'\nGROUP BY customer_city\nORDER BY customer_count DESC",
+     "prompt_tokens_per_call": 526
+    },
+    {
+     "id": "Q2",
+     "type": "shop",
+     "question": "How many orders are there in each status? Show the status name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      2,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 0.6,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT \n    order_status AS \"Status Name\",\n    COUNT(*) AS \"Number of Orders\"\nFROM \n    v_sales_lines\nGROUP BY \n    order_status",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2219,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 511,
+      "dbMs": 34,
+      "promptTokens": 531,
+      "outputTokens": 38,
+      "loadMs": 0,
+      "promptMs": 86,
+      "outputMs": 422
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n    order_status AS \"Status Name\",\n    COUNT(*) AS \"Number of Orders\"\nFROM \n    v_sales_lines\nGROUP BY \n    order_status",
+     "prompt_tokens_per_call": 531
+    },
+    {
+     "id": "Q3",
+     "type": "shop",
+     "question": "How many products are there in each category?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 0.4,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT p.product_category, COUNT(p.product_id) AS product_count\nFROM v_sales_lines p\nGROUP BY p.product_category",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2201,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 402,
+      "dbMs": 37,
+      "promptTokens": 526,
+      "outputTokens": 31,
+      "loadMs": 0,
+      "promptMs": 59,
+      "outputMs": 340
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT p.product_category, COUNT(p.product_id) AS product_count\nFROM v_sales_lines p\nGROUP BY p.product_category",
+     "prompt_tokens_per_call": 526
+    },
+    {
+     "id": "Q4",
+     "type": "shop",
+     "question": "What is the total sales value for orders dated in 2026?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 0.6,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT SUM(v_sales_lines.sales_value) AS total_sales_value\nFROM v_sales_lines\nWHERE EXTRACT(YEAR FROM v_sales_lines.order_date) = 2026",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2211,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 581,
+      "dbMs": 26,
+      "promptTokens": 533,
+      "outputTokens": 42,
+      "loadMs": 0,
+      "promptMs": 108,
+      "outputMs": 471
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT SUM(v_sales_lines.sales_value) AS total_sales_value\nFROM v_sales_lines\nWHERE EXTRACT(YEAR FROM v_sales_lines.order_date) = 2026",
+     "prompt_tokens_per_call": 533
+    },
+    {
+     "id": "Q5",
+     "type": "shop",
+     "question": "Which 5 products have the highest total sales value?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.9,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT p.product_name, SUM(s.sales_value) AS total_sales\nFROM v_sales_lines s\nJOIN v_products p ON s.product_id = p.product_id\nWHERE s.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY p.product_name\nORDER BY total_sales DESC\nLIMIT 5",
+     "repairs": 0,
+     "reason": "Table v_products is not in this workspace.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2208,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 907,
+      "promptTokens": 528,
+      "outputTokens": 73,
+      "loadMs": 0,
+      "promptMs": 80,
+      "outputMs": 825
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT p.product_name, SUM(s.sales_value) AS total_sales\nFROM v_sales_lines s\nJOIN v_products p ON s.product_id = p.product_id\nWHERE s.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY p.product_name\nORDER BY total_sales DESC\nLIMIT 5",
+     "prompt_tokens_per_call": 528
+    },
+    {
+     "id": "Q6",
+     "type": "shop",
+     "question": "Total sales value by customer segment.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "wrong",
+     "seconds": 0.7,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT customer_segment, SUM(sales_value) AS total_sales\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY customer_segment\nORDER BY total_sales DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2194,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 674,
+      "dbMs": 38,
+      "promptTokens": 524,
+      "outputTokens": 52,
+      "loadMs": 0,
+      "promptMs": 60,
+      "outputMs": 612
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_segment, SUM(sales_value) AS total_sales\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY customer_segment\nORDER BY total_sales DESC",
+     "prompt_tokens_per_call": 524
+    },
+    {
+     "id": "Q7",
+     "type": "shop",
+     "question": "How many orders were placed in March 2026? Count every order, whatever its status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 0.7,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT COUNT(*) AS order_count\nFROM v_sales_lines\nWHERE EXTRACT(MONTH FROM order_date) = 3 AND EXTRACT(YEAR FROM order_date) = 2026",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2238,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 646,
+      "dbMs": 36,
+      "promptTokens": 538,
+      "outputTokens": 46,
+      "loadMs": 0,
+      "promptMs": 136,
+      "outputMs": 509
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT COUNT(*) AS order_count\nFROM v_sales_lines\nWHERE EXTRACT(MONTH FROM order_date) = 3 AND EXTRACT(YEAR FROM order_date) = 2026",
+     "prompt_tokens_per_call": 538
+    },
+    {
+     "id": "Q8",
+     "type": "shop",
+     "question": "For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.5,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT AVG(DATEDIFF(day, order_date, ship_date)) AS avg_days\nFROM v_sales_lines\nWHERE order_status = 'Shipped'",
+     "repairs": 0,
+     "reason": "Function datediff is not allowed.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2273,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 541,
+      "promptTokens": 542,
+      "outputTokens": 35,
+      "loadMs": 0,
+      "promptMs": 152,
+      "outputMs": 386
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT AVG(DATEDIFF(day, order_date, ship_date)) AS avg_days\nFROM v_sales_lines\nWHERE order_status = 'Shipped'",
+     "prompt_tokens_per_call": 542
+    },
+    {
+     "id": "Q9",
+     "type": "shop",
+     "question": "What is the total amount paid by each payment mode?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 2.2,
+     "sql": "SELECT pay_mode, SUM(amt) AS total_paid\nFROM pay_txn\nGROUP BY pay_mode\nORDER BY total_paid DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2199,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2157,
+      "dbMs": 28,
+      "promptTokens": 606,
+      "outputTokens": 32,
+      "loadMs": 0,
+      "promptMs": 1795,
+      "outputMs": 358
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 606
+    },
+    {
+     "id": "Q10",
+     "type": "shop",
+     "question": "Show total sales last month.",
+     "expect": "clarify",
+     "asked": false,
+     "matches_intended": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "no-clarify",
+     "seconds": 0.8,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT SUM(v_sales_lines.sales_value) AS total_sales\nFROM v_sales_lines\nWHERE v_sales_lines.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n  AND v_sales_lines.order_date < CURRENT_DATE",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2205,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 773,
+      "dbMs": 34,
+      "promptTokens": 537,
+      "outputTokens": 54,
+      "loadMs": 0,
+      "promptMs": 144,
+      "outputMs": 625
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT SUM(v_sales_lines.sales_value) AS total_sales\nFROM v_sales_lines\nWHERE v_sales_lines.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n  AND v_sales_lines.order_date < CURRENT_DATE",
+     "prompt_tokens_per_call": 537
+    },
+    {
+     "id": "Q11",
+     "type": "shop",
+     "question": "Who are our best customers?",
+     "expect": "clarify",
+     "asked": false,
+     "matches_intended": false,
+     "rows": [
+      10,
+      5
+     ],
+     "outcome": "no-clarify",
+     "seconds": 0.7,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT customer_name\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n  AND ship_date IS NOT NULL\nORDER BY sales_value DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line, with customer, product and sales value. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.prd_mst.",
+     "assumptions": [
+      "Cancelled and returned orders are left out.",
+      "Sales value = quantity x rate less the discount percent.",
+      "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+     ],
+     "details": {
+      "promptChars": 2183,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 633,
+      "dbMs": 25,
+      "promptTokens": 523,
+      "outputTokens": 51,
+      "loadMs": 0,
+      "promptMs": 67,
+      "outputMs": 564
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_name\nFROM v_sales_lines\nWHERE order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\n  AND ship_date IS NOT NULL\nORDER BY sales_value DESC\nLIMIT 10",
+     "prompt_tokens_per_call": 523
+    },
+    {
+     "id": "Q12",
+     "type": "shop",
+     "question": "What is the profit margin by product?",
+     "expect": "cannot_answer",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 1.7,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')) SELECT \n    p.product_name AS product,\n    (s.sales_value - (s.quantity * s.unit_rate * (1 - s.discount_percent / 100))) AS profit,\n    (s.sales_value / (s.quantity * s.unit_rate * (1 - s.discount_percent / 100))) * 100 AS profit_margin\nFROM \n    v_sales_lines s\nJOIN \n    v_products p ON s.product_id = p.product_id\nWHERE \n    s.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY \n    p.product_name\nORDER BY \n    profit DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "Table v_products is not in this workspace.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2193,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 1685,
+      "promptTokens": 525,
+      "outputTokens": 142,
+      "loadMs": 0,
+      "promptMs": 67,
+      "outputMs": 1616
+     },
+     "views_sent": [
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n    p.product_name AS product,\n    (s.sales_value - (s.quantity * s.unit_rate * (1 - s.discount_percent / 100))) AS profit,\n    (s.sales_value / (s.quantity * s.unit_rate * (1 - s.discount_percent / 100))) * 100 AS profit_margin\nFROM \n    v_sales_lines s\nJOIN \n    v_products p ON s.product_id = p.product_id\nWHERE \n    s.order_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')\nGROUP BY \n    p.product_name\nORDER BY \n    profit DESC\nLIMIT 10",
+     "prompt_tokens_per_call": 525
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "bigshop-easy",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0,
+    "views": 11
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 7.1,
+     "sql": "WITH v_invoice_balances AS (SELECT i.inv_id AS invoice_id, i.o_id AS order_id, i.inv_dt AS invoice_date, i.due_dt AS due_date, CASE i.sts_cd WHEN 'O' THEN 'Open' WHEN 'P' THEN 'Paid' END AS invoice_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, i.cur_cd AS currency_code, round(i.net_amt * f.rt_inr, 2) AS amount_before_tax_inr, round(i.gross_amt * f.rt_inr, 2) AS amount_with_tax_inr, round(coalesce(a.paid_amt, 0) * f.rt_inr, 2) AS received_inr, round(coalesce(n.credit_amt, 0) * f.rt_inr, 2) AS credited_inr, round((i.gross_amt - coalesce(a.paid_amt, 0) - coalesce(n.credit_amt, 0)) * f.rt_inr, 2) AS outstanding_inr FROM inv_hdr i JOIN ord_hdr h ON h.o_id = i.o_id JOIN cust_mst c ON c.cust_id = i.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id LEFT JOIN (SELECT inv_id, sum(alloc_amt) AS paid_amt FROM pay_alloc GROUP BY inv_id) a ON a.inv_id = i.inv_id LEFT JOIN (SELECT inv_id, sum(cn_amt) AS credit_amt FROM cr_note GROUP BY inv_id) n ON n.inv_id = i.inv_id JOIN fx_rt f ON f.cur_cd = i.cur_cd AND f.eff_dt = date_trunc('month', i.inv_dt)::date WHERE i.sts_cd <> 'V' AND h.is_del = 'N') SELECT v_invoice_balances.customer_segment, COUNT(*) AS customer_count FROM v_invoice_balances GROUP BY v_invoice_balances.customer_segment",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per customer invoice that is not void, with amounts received, credited and still owed. Tables: public.inv_hdr, public.ord_hdr, public.cust_mst, public.cust_seg_lkp, public.rgn_mst, public.pay_alloc, public.cr_note, public.fx_rt.",
+     "assumptions": [
+      "Void invoices and invoices of orders flagged deleted are left out.",
+      "Outstanding = total with tax, less receipts allocated to the invoice, less credit notes.",
+      "All amounts are in rupees at the rate of the invoice month, receipts and credit notes too."
+     ],
+     "details": {
+      "promptChars": 6206,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 6942,
+      "dbMs": 159,
+      "promptTokens": 1470,
+      "outputTokens": 34,
+      "loadMs": 0,
+      "promptMs": 6437,
+      "outputMs": 497
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_invoice_balances.customer_segment, COUNT(*) AS customer_count FROM v_invoice_balances GROUP BY v_invoice_balances.customer_segment",
+     "prompt_tokens_per_call": 1470
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 11.6,
+     "sql": "WITH v_employees AS (SELECT e.emp_id AS employee_id, e.emp_nm AS employee_name, d.dept_nm AS department_name, pd.dept_nm AS parent_department_name, m.emp_nm AS manager_name, jg.grd_nm AS grade_name, g.rgn_nm AS region_name, e.hire_dt AS hire_date, e.term_dt AS leaving_date, CASE WHEN e.term_dt IS NULL THEN 'Employed' ELSE 'Left' END AS employment_status, sal.ann_sal AS annual_salary_inr FROM emp_mst e JOIN dept_mst d ON d.dept_id = e.dept_id LEFT JOIN dept_mst pd ON pd.dept_id = d.par_dept_id LEFT JOIN emp_mst m ON m.emp_id = e.mgr_id AND m.is_del = 'N' JOIN job_grd jg ON jg.grd_cd = e.grd_cd LEFT JOIN rgn_mst g ON g.rgn_id = e.rgn_id LEFT JOIN emp_sal_hist sal ON sal.emp_id = e.emp_id AND sal.eff_to IS NULL WHERE e.is_del = 'N') SELECT COUNT(*) FROM v_employees WHERE employment_status = 'Employed';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per employee, with department, manager, grade, region and latest salary. Tables: public.emp_mst, public.dept_mst, public.job_grd, public.rgn_mst, public.emp_sal_hist.",
+     "assumptions": [
+      "Employees with a leaving date have left; filter employment_status for current staff.",
+      "Salary is the latest annual salary in rupees (the row with no end date).",
+      "Employees flagged deleted are left out."
+     ],
+     "details": {
+      "promptChars": 9353,
+      "tableCount": 15,
+      "modelCalls": 1,
+      "modelMs": 11528,
+      "dbMs": 38,
+      "promptTokens": 2507,
+      "outputTokens": 23,
+      "loadMs": 0,
+      "promptMs": 11166,
+      "outputMs": 351
+     },
+     "views_sent": [
+      "v_employees",
+      "v_invoice_balances",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT COUNT(*) FROM v_employees WHERE employment_status = 'Employed';",
+     "prompt_tokens_per_call": 2507
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      274,
+      12
+     ],
+     "outcome": "wrong",
+     "seconds": 4.2,
+     "sql": "WITH v_product_prices AS (SELECT p.prd_id AS product_id, p.sku AS product_sku, p.prd_nm AS product_name, k.cat_nm AS category_name, b.brnd_nm AS brand_name, pr.eff_from AS price_from_date, pr.eff_to AS price_to_date, CASE WHEN pr.eff_to IS NULL THEN 'Current' ELSE 'Past' END AS price_state, pr.lst_prc AS list_price_inr, p.std_cost AS standard_cost_inr, p.lnch_dt AS launch_date, p.dscn_dt AS discontinued_date FROM prd_mst p JOIN prd_prc_hist pr ON pr.prd_id = p.prd_id JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id WHERE p.is_del = 'N') SELECT product_name, COUNT(*) as num_products FROM v_product_prices WHERE brand_name IS NOT NULL GROUP BY product_name;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per product and list price period, with the dates the price applies. Tables: public.prd_mst, public.prd_prc_hist, public.cat_mst, public.brnd_mst.",
+     "assumptions": [
+      "For today's price keep only price_state = 'Current'. A past price applies from its from date to its to date, both included.",
+      "List price and standard cost are in rupees. Standard cost is the present one on every row.",
+      "Deleted products are left out; discontinued products are included."
+     ],
+     "details": {
+      "promptChars": 5442,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 4185,
+      "dbMs": 36,
+      "promptTokens": 1294,
+      "outputTokens": 32,
+      "loadMs": 0,
+      "promptMs": 3717,
+      "outputMs": 462
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_product_prices",
+      "v_return_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT product_name, COUNT(*) as num_products FROM v_product_prices WHERE brand_name IS NOT NULL GROUP BY product_name;",
+     "prompt_tokens_per_call": 1294
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 9.5,
+     "sql": "SELECT whs_nm FROM public.whs_mst WHERE is_actv = 'N';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.whs_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 7982,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 9496,
+      "dbMs": 29,
+      "promptTokens": 2073,
+      "outputTokens": 26,
+      "loadMs": 0,
+      "promptMs": 9110,
+      "outputMs": 382
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_shipments",
+      "v_stock_levels"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2073
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 9.7,
+     "sql": "SELECT order_date::date AS 'YYYY-MM', COUNT(*) AS 'Order Count' FROM public.ord_hdr WHERE order_date >= DATE '2026-01-01' AND order_date <= DATE '2026-12-31' GROUP BY order_date::date ORDER BY order_date::date;",
+     "repairs": 0,
+     "reason": "The SQL could not be read, so it is not allowed.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9000,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 9683,
+      "promptTokens": 2348,
+      "outputTokens": 77,
+      "loadMs": 0,
+      "promptMs": 8494,
+      "outputMs": 1183
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2348
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 5.5,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')), v_shipments AS (SELECT sh.shp_id AS shipment_id, h.o_id AS order_id, h.ord_no AS order_number, h.o_dt AS order_date, h.rqd_dt AS required_date, sh.shp_dt AS ship_date, sh.dlv_dt AS delivery_date, CASE WHEN sh.dlv_dt IS NULL THEN 'Not yet delivered' ELSE 'Delivered' END AS delivery_status, sh.dlv_dt - sh.shp_dt AS transit_days, w.whs_nm AS warehouse_name, ca.carr_nm AS carrier_name, c.cust_id AS customer_id, c.cust_nm AS customer_name, g.rgn_nm AS region_name FROM shp_hdr sh JOIN ord_hdr h ON h.o_id = sh.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN whs_mst w ON w.whs_id = sh.whs_id LEFT JOIN carr_mst ca ON ca.carr_id = sh.carr_id WHERE h.is_del = 'N') SELECT v_shipment.order_status, COUNT(*) AS num_orders FROM v_shipments JOIN v_sales_lines ON v_shipments.order_id = v_sales_lines.order_id WHERE v_shipments.order_date >= '2026-01-01' AND v_sales_lines.order_date >= '2026-01-01' GROUP BY v_shipment.order_status LIMIT 100",
+     "repairs": 0,
+     "reason": "v_shipment.order_status is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 5926,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 5519,
+      "promptTokens": 1406,
+      "outputTokens": 90,
+      "loadMs": 0,
+      "promptMs": 4192,
+      "outputMs": 1323
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_shipment.order_status, COUNT(*) AS num_orders FROM v_shipments JOIN v_sales_lines ON v_shipments.order_id = v_sales_lines.order_id WHERE v_shipments.order_date >= '2026-01-01' AND v_sales_lines.order_date >= '2026-01-01' GROUP BY v_shipment.order_status LIMIT 100",
+     "prompt_tokens_per_call": 1406
+    },
+    {
+     "id": "E7",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2025, of any status, came in through each sales channel? Show the channel name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 6.5,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')), v_shipments AS (SELECT sh.shp_id AS shipment_id, h.o_id AS order_id, h.ord_no AS order_number, h.o_dt AS order_date, h.rqd_dt AS required_date, sh.shp_dt AS ship_date, sh.dlv_dt AS delivery_date, CASE WHEN sh.dlv_dt IS NULL THEN 'Not yet delivered' ELSE 'Delivered' END AS delivery_status, sh.dlv_dt - sh.shp_dt AS transit_days, w.whs_nm AS warehouse_name, ca.carr_nm AS carrier_name, c.cust_id AS customer_id, c.cust_nm AS customer_name, g.rgn_nm AS region_name FROM shp_hdr sh JOIN ord_hdr h ON h.o_id = sh.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN whs_mst w ON w.whs_id = sh.whs_id LEFT JOIN carr_mst ca ON ca.carr_id = sh.carr_id WHERE h.is_del = 'N') SELECT v_sales_lines.sales_channel, COUNT(*) AS order_count FROM v_sales_lines JOIN v_shipments ON v_sales_lines.order_id = v_shipments.order_id WHERE v_sales_lines.order_date >= '2025-01-01' AND v_sales_lines.order_date <= '2025-12-31' GROUP BY v_sales_lines.sales_channel LIMIT 100",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line from 2024 onwards, with names and rupee amounts; One row per shipment of a customer order, with warehouse, carrier and delivery time. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.cust_seg_lkp, public.rgn_mst, public.cntry_mst, public.chnl_lkp, public.prd_mst, public.cat_mst, public.brnd_mst, public.emp_mst, public.fx_rt, public.shp_hdr, public.whs_mst, public.carr_mst.",
+     "assumptions": [
+      "Draft and cancelled orders and rows flagged deleted are left out. Orders before 2024 are in v_archived_sales_lines.",
+      "Net sales = quantity x unit price less discount, without tax, in rupees at the rate of the order month.",
+      "Returns are not deducted; see v_return_lines.",
+      "Standard cost uses the product's present standard cost, not the cost on the order date.",
+      "Shipments of orders flagged deleted are left out.",
+      "Delivery date and transit days are empty until the shipment is delivered."
+     ],
+     "details": {
+      "promptChars": 5946,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 5576,
+      "dbMs": 897,
+      "promptTokens": 1410,
+      "outputTokens": 90,
+      "loadMs": 0,
+      "promptMs": 4251,
+      "outputMs": 1322
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_sales_lines.sales_channel, COUNT(*) AS order_count FROM v_sales_lines JOIN v_shipments ON v_sales_lines.order_id = v_shipments.order_id WHERE v_sales_lines.order_date >= '2025-01-01' AND v_sales_lines.order_date <= '2025-12-31' GROUP BY v_sales_lines.sales_channel LIMIT 100",
+     "prompt_tokens_per_call": 1410
+    },
+    {
+     "id": "E8",
+     "type": "filter",
+     "question": "How many leave requests are still pending?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 6.8,
+     "sql": "SELECT COUNT(*) FROM lv_req WHERE sts_cd = 'P';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.lv_req.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 6053,
+      "tableCount": 3,
+      "modelCalls": 1,
+      "modelMs": 6772,
+      "dbMs": 23,
+      "promptTokens": 1482,
+      "outputTokens": 21,
+      "loadMs": 1,
+      "promptMs": 6451,
+      "outputMs": 303
+     },
+     "views_sent": [
+      "v_employees",
+      "v_invoice_balances",
+      "v_product_prices"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 1482
+    },
+    {
+     "id": "E9",
+     "type": "sum",
+     "question": "For approved leave that starts in 2026, how many days were taken in total for each type of leave?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "wrong",
+     "seconds": 9.8,
+     "sql": "SELECT lv_typ, COUNT(*) AS total_days FROM public.lv_req WHERE sts_cd = 'A' AND frm_dt >= DATE '2026-01-01' GROUP BY lv_typ LIMIT 100",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.lv_req.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 7837,
+      "tableCount": 9,
+      "modelCalls": 1,
+      "modelMs": 9738,
+      "dbMs": 34,
+      "promptTokens": 2029,
+      "outputTokens": 54,
+      "loadMs": 0,
+      "promptMs": 8899,
+      "outputMs": 834
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_ledger_lines",
+      "v_product_prices"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2029
+    },
+    {
+     "id": "E10",
+     "type": "top-n",
+     "question": "Who are the 5 highest paid people working for us today? Show the name and the current annual salary.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 9.5,
+     "sql": "WITH v_employees AS (SELECT e.emp_id AS employee_id, e.emp_nm AS employee_name, d.dept_nm AS department_name, pd.dept_nm AS parent_department_name, m.emp_nm AS manager_name, jg.grd_nm AS grade_name, g.rgn_nm AS region_name, e.hire_dt AS hire_date, e.term_dt AS leaving_date, CASE WHEN e.term_dt IS NULL THEN 'Employed' ELSE 'Left' END AS employment_status, sal.ann_sal AS annual_salary_inr FROM emp_mst e JOIN dept_mst d ON d.dept_id = e.dept_id LEFT JOIN dept_mst pd ON pd.dept_id = d.par_dept_id LEFT JOIN emp_mst m ON m.emp_id = e.mgr_id AND m.is_del = 'N' JOIN job_grd jg ON jg.grd_cd = e.grd_cd LEFT JOIN rgn_mst g ON g.rgn_id = e.rgn_id LEFT JOIN emp_sal_hist sal ON sal.emp_id = e.emp_id AND sal.eff_to IS NULL WHERE e.is_del = 'N') SELECT emp_name, annual_salary_inr\nFROM v_employees\nWHERE employment_status = 'Employed'\nORDER BY annual_salary_inr DESC\nLIMIT 5;",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"emp_name\" does not exist",
+     "explanation": "Read from: One row per employee, with department, manager, grade, region and latest salary. Tables: public.emp_mst, public.dept_mst, public.job_grd, public.rgn_mst, public.emp_sal_hist.",
+     "assumptions": [
+      "Employees with a leaving date have left; filter employment_status for current staff.",
+      "Salary is the latest annual salary in rupees (the row with no end date).",
+      "Employees flagged deleted are left out."
+     ],
+     "details": {
+      "promptChars": 9055,
+      "tableCount": 12,
+      "modelCalls": 1,
+      "modelMs": 9462,
+      "dbMs": 31,
+      "promptTokens": 2417,
+      "outputTokens": 43,
+      "loadMs": 0,
+      "promptMs": 8809,
+      "outputMs": 647
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_employees",
+      "v_stock_levels"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT emp_name, annual_salary_inr\nFROM v_employees\nWHERE employment_status = 'Employed'\nORDER BY annual_salary_inr DESC\nLIMIT 5;",
+     "prompt_tokens_per_call": 2417
+    },
+    {
+     "id": "E11",
+     "type": "join",
+     "question": "How many people working for us today belong directly to each department? Show the department name; leave out departments with nobody.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      14,
+      14
+     ],
+     "outcome": "wrong",
+     "seconds": 7.0,
+     "sql": "SELECT d.dept_nm, COUNT(e.emp_id) AS emp_count FROM public.dept_mst d LEFT JOIN public.emp_mst e ON d.dept_id = e.dept_id AND e.is_del = 'N' GROUP BY d.dept_id ORDER BY d.dept_nm;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.dept_mst, public.emp_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 7030,
+      "tableCount": 8,
+      "modelCalls": 1,
+      "modelMs": 6915,
+      "dbMs": 35,
+      "promptTokens": 1780,
+      "outputTokens": 67,
+      "loadMs": 0,
+      "promptMs": 5899,
+      "outputMs": 1010
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_employees",
+      "v_ledger_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 1780
+    },
+    {
+     "id": "E12",
+     "type": "top-n",
+     "question": "Which 10 products have the most units on hand across all warehouses? Show the product name and the number of units; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      10,
+      10
+     ],
+     "outcome": "wrong",
+     "seconds": 9.3,
+     "sql": "WITH v_stock_levels AS (SELECT w.whs_id AS warehouse_id, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.sku AS product_sku, p.prd_nm AS product_name, k.cat_nm AS category_name, b.on_hand AS on_hand_quantity, b.rsvd_qty AS reserved_quantity, b.on_hand - b.rsvd_qty AS available_quantity, b.reord_lvl AS reorder_level, CASE WHEN b.reord_lvl IS NULL THEN 'No level set' WHEN b.on_hand - b.rsvd_qty < b.reord_lvl THEN 'Below' ELSE 'Not below' END AS reorder_position, b.on_hand * p.std_cost AS stock_value_inr FROM stk_bal b JOIN whs_mst w ON w.whs_id = b.whs_id JOIN prd_mst p ON p.prd_id = b.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id) SELECT prd_nm, COALESCE(sst.on_hand_quantity, 0) AS units_on_hand FROM v_stock_levels sst JOIN prd_mst p ON sst.product_id = p.prd_id ORDER BY COALESCE(sst.on_hand_quantity, 0) DESC, sst.product_id LIMIT 10;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per warehouse and product with the current stock. Tables: public.stk_bal, public.whs_mst, public.prd_mst, public.cat_mst.",
+     "assumptions": [
+      "Stock as it is now; there is no history here.",
+      "Assumed: stock is low when on hand less reserved is under the reorder level.",
+      "Stock value is on hand x standard cost in rupees. Deleted products are left out."
+     ],
+     "details": {
+      "promptChars": 7383,
+      "tableCount": 8,
+      "modelCalls": 1,
+      "modelMs": 9281,
+      "dbMs": 36,
+      "promptTokens": 1856,
+      "outputTokens": 76,
+      "loadMs": 0,
+      "promptMs": 8139,
+      "outputMs": 1137
+     },
+     "views_sent": [
+      "v_product_prices",
+      "v_purchase_lines",
+      "v_stock_levels"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT prd_nm, COALESCE(sst.on_hand_quantity, 0) AS units_on_hand FROM v_stock_levels sst JOIN prd_mst p ON sst.product_id = p.prd_id ORDER BY COALESCE(sst.on_hand_quantity, 0) DESC, sst.product_id LIMIT 10;",
+     "prompt_tokens_per_call": 1856
+    },
+    {
+     "id": "E13",
+     "type": "code-name",
+     "question": "How many stock movements dated in 2026 were receipts, how many were issues and how many were adjustments? One row per kind, with its name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 8.9,
+     "sql": "SELECT 'Receipt' as movement_type, COUNT(*) as count FROM stk_mv WHERE mv_dt >= DATE '2026-01-01' AND mv_typ = 'IN' UNION ALL SELECT 'Issue', COUNT(*) FROM stk_mv WHERE mv_dt >= DATE '2026-01-01' AND mv_typ = 'OUT' UNION ALL SELECT 'Adjustment', COUNT(*) FROM stk_mv WHERE mv_dt >= DATE '2026-01-01' AND mv_typ = 'ADJ';",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.stk_mv.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 7919,
+      "tableCount": 9,
+      "modelCalls": 1,
+      "modelMs": 8858,
+      "dbMs": 33,
+      "promptTokens": 2025,
+      "outputTokens": 122,
+      "loadMs": 0,
+      "promptMs": 6998,
+      "outputMs": 1854
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_stock_levels"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2025
+    },
+    {
+     "id": "E14",
+     "type": "count",
+     "question": "How many support tickets were opened in 2026 at each priority?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 4.4,
+     "sql": "WITH v_support_tickets AS (SELECT t.tkt_id AS ticket_id, t.opn_at AS opened_at, t.cls_at AS closed_at, t.prty_cd AS priority_code, CASE t.sts_cd WHEN 'O' THEN 'Open' WHEN 'W' THEN 'Waiting for customer' WHEN 'C' THEN 'Closed' END AS ticket_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_nm AS product_name, t.asgn_id AS agent_id, e.emp_nm AS agent_name, s.rsl_hrs AS target_hours, round((extract(epoch FROM t.cls_at - t.opn_at) / 3600)::numeric, 1) AS hours_to_close, CASE WHEN t.cls_at IS NULL THEN NULL WHEN t.cls_at <= t.opn_at + s.rsl_hrs * interval '1 hour' THEN 'Yes' ELSE 'No' END AS closed_within_target, cs.scr AS satisfaction_score FROM tkt_hdr t JOIN cust_mst c ON c.cust_id = t.cust_id AND c.is_del = 'N' JOIN sla_pol s ON s.prty_cd = t.prty_cd LEFT JOIN prd_mst p ON p.prd_id = t.prd_id AND p.is_del = 'N' LEFT JOIN emp_mst e ON e.emp_id = t.asgn_id AND e.is_del = 'N' LEFT JOIN csat_rsp cs ON cs.tkt_id = t.tkt_id WHERE t.is_del = 'N') SELECT priority_code, COUNT(*) AS ticket_count FROM v_support_tickets WHERE opened_at >= '2026-01-01' AND closed_at IS NULL GROUP BY priority_code ORDER BY priority_code;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per support ticket, with customer, agent, time to close, target and score. Tables: public.tkt_hdr, public.cust_mst, public.sla_pol, public.prd_mst, public.emp_mst, public.csat_rsp.",
+     "assumptions": [
+      "Tickets flagged deleted are left out.",
+      "Target hours are clock hours from opening, by priority.",
+      "Tickets not yet closed have no hours to close and no target result."
+     ],
+     "details": {
+      "promptChars": 3417,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 4305,
+      "dbMs": 46,
+      "promptTokens": 832,
+      "outputTokens": 51,
+      "loadMs": 0,
+      "promptMs": 3570,
+      "outputMs": 730
+     },
+     "views_sent": [
+      "v_support_tickets"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT priority_code, COUNT(*) AS ticket_count FROM v_support_tickets WHERE opened_at >= '2026-01-01' AND closed_at IS NULL GROUP BY priority_code ORDER BY priority_code;",
+     "prompt_tokens_per_call": 832
+    },
+    {
+     "id": "E15",
+     "type": "code-name",
+     "question": "How many support tickets are not closed yet, in each status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      172,
+      2
+     ],
+     "outcome": "wrong",
+     "seconds": 6.3,
+     "sql": "WITH v_support_tickets AS (SELECT t.tkt_id AS ticket_id, t.opn_at AS opened_at, t.cls_at AS closed_at, t.prty_cd AS priority_code, CASE t.sts_cd WHEN 'O' THEN 'Open' WHEN 'W' THEN 'Waiting for customer' WHEN 'C' THEN 'Closed' END AS ticket_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_nm AS product_name, t.asgn_id AS agent_id, e.emp_nm AS agent_name, s.rsl_hrs AS target_hours, round((extract(epoch FROM t.cls_at - t.opn_at) / 3600)::numeric, 1) AS hours_to_close, CASE WHEN t.cls_at IS NULL THEN NULL WHEN t.cls_at <= t.opn_at + s.rsl_hrs * interval '1 hour' THEN 'Yes' ELSE 'No' END AS closed_within_target, cs.scr AS satisfaction_score FROM tkt_hdr t JOIN cust_mst c ON c.cust_id = t.cust_id AND c.is_del = 'N' JOIN sla_pol s ON s.prty_cd = t.prty_cd LEFT JOIN prd_mst p ON p.prd_id = t.prd_id AND p.is_del = 'N' LEFT JOIN emp_mst e ON e.emp_id = t.asgn_id AND e.is_del = 'N' LEFT JOIN csat_rsp cs ON cs.tkt_id = t.tkt_id WHERE t.is_del = 'N') SELECT customer_name, ticket_status, COUNT(*) as count FROM v_support_tickets WHERE ticket_status IN ('Open', 'Waiting for customer') AND closed_at IS NULL GROUP BY customer_name, ticket_status ORDER BY customer_name, ticket_status;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per support ticket, with customer, agent, time to close, target and score. Tables: public.tkt_hdr, public.cust_mst, public.sla_pol, public.prd_mst, public.emp_mst, public.csat_rsp.",
+     "assumptions": [
+      "Tickets flagged deleted are left out.",
+      "Target hours are clock hours from opening, by priority.",
+      "Tickets not yet closed have no hours to close and no target result."
+     ],
+     "details": {
+      "promptChars": 5436,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 6272,
+      "dbMs": 27,
+      "promptTokens": 1270,
+      "outputTokens": 55,
+      "loadMs": 0,
+      "promptMs": 5470,
+      "outputMs": 796
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_shipments",
+      "v_support_tickets"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_name, ticket_status, COUNT(*) as count FROM v_support_tickets WHERE ticket_status IN ('Open', 'Waiting for customer') AND closed_at IS NULL GROUP BY customer_name, ticket_status ORDER BY customer_name, ticket_status;",
+     "prompt_tokens_per_call": 1270
+    },
+    {
+     "id": "E16",
+     "type": "average",
+     "question": "For each customer segment, what is the average credit limit of the customers who have a limit set? Show the segment name and the average to 2 decimals.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 9.0,
+     "sql": "SELECT seg_nm, ROUND(AVG(cr_lmt), 2) AS avg_credit_limit FROM public.cust_mst WHERE cr_lmt != '' AND is_del = 'N' GROUP BY cust_id",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"seg_nm\" does not exist",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8969,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 8992,
+      "dbMs": 32,
+      "promptTokens": 2293,
+      "outputTokens": 49,
+      "loadMs": 0,
+      "promptMs": 8236,
+      "outputMs": 749
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2293
+    },
+    {
+     "id": "E17",
+     "type": "filter",
+     "question": "How many customers have a credit limit above 1500000 rupees?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 9.7,
+     "sql": "SELECT COUNT(DISTINCT cust_id) AS customer_count FROM public.cust_mst WHERE cr_lmt > 1500000",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8875,
+      "tableCount": 11,
+      "modelCalls": 1,
+      "modelMs": 9643,
+      "dbMs": 35,
+      "promptTokens": 2287,
+      "outputTokens": 38,
+      "loadMs": 0,
+      "promptMs": 9071,
+      "outputMs": 565
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_return_lines",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2287
+    },
+    {
+     "id": "E18",
+     "type": "join",
+     "question": "How many suppliers do we have in each country? Show the country name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 6.8,
+     "sql": "WITH v_purchase_lines AS (SELECT h.po_id AS purchase_order_id, l.ln_no AS line_number, h.po_dt AS order_date, h.exp_dt AS expected_date, CASE h.sts_cd WHEN 'O' THEN 'Open' WHEN 'R' THEN 'Received' WHEN 'X' THEN 'Cancelled' END AS purchase_status, s.supp_id AS supplier_id, s.supp_nm AS supplier_name, n.cntry_nm AS supplier_country, s.rtg AS supplier_rating, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.prd_nm AS product_name, l.qty AS ordered_quantity, round(l.qty * l.unit_cost * f.rt_inr, 2) AS purchase_value_inr, coalesce(rc.received, 0) AS received_quantity, coalesce(rc.rejected, 0) AS rejected_quantity FROM po_hdr h JOIN po_ln l ON l.po_id = h.po_id JOIN supp_mst s ON s.supp_id = h.supp_id AND s.is_del = 'N' JOIN cntry_mst n ON n.cntry_cd = s.cntry_cd JOIN whs_mst w ON w.whs_id = h.whs_id JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' LEFT JOIN (SELECT gl.po_id, gl.ln_no, sum(gl.rcv_qty) AS received, sum(gl.rej_qty) AS rejected FROM grn_ln gl GROUP BY gl.po_id, gl.ln_no) rc ON rc.po_id = l.po_id AND rc.ln_no = l.ln_no JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.po_dt)::date) SELECT supplier_country, COUNT(*) AS num_suppliers FROM v_purchase_lines GROUP BY supplier_country;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per purchase order line, with supplier, product, value in rupees and quantity received. Tables: public.po_hdr, public.po_ln, public.supp_mst, public.cntry_mst, public.whs_mst, public.prd_mst, public.grn_ln, public.fx_rt.",
+     "assumptions": [
+      "Cancelled purchase orders are included; filter on purchase_status to leave them out.",
+      "Value is in rupees at the rate of the purchase order month.",
+      "Rejected quantity is part of the received quantity. Deleted suppliers and products are left out."
+     ],
+     "details": {
+      "promptChars": 6211,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 6739,
+      "dbMs": 44,
+      "promptTokens": 1456,
+      "outputTokens": 27,
+      "loadMs": 0,
+      "promptMs": 6344,
+      "outputMs": 390
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_purchase_lines",
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT supplier_country, COUNT(*) AS num_suppliers FROM v_purchase_lines GROUP BY supplier_country;",
+     "prompt_tokens_per_call": 1456
+    },
+    {
+     "id": "E19",
+     "type": "date-group",
+     "question": "How many purchase orders, of any status, are dated in each quarter of 2026? Show the quarter as a number from 1 to 4.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 7.3,
+     "sql": "WITH v_purchase_lines AS (SELECT h.po_id AS purchase_order_id, l.ln_no AS line_number, h.po_dt AS order_date, h.exp_dt AS expected_date, CASE h.sts_cd WHEN 'O' THEN 'Open' WHEN 'R' THEN 'Received' WHEN 'X' THEN 'Cancelled' END AS purchase_status, s.supp_id AS supplier_id, s.supp_nm AS supplier_name, n.cntry_nm AS supplier_country, s.rtg AS supplier_rating, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.prd_nm AS product_name, l.qty AS ordered_quantity, round(l.qty * l.unit_cost * f.rt_inr, 2) AS purchase_value_inr, coalesce(rc.received, 0) AS received_quantity, coalesce(rc.rejected, 0) AS rejected_quantity FROM po_hdr h JOIN po_ln l ON l.po_id = h.po_id JOIN supp_mst s ON s.supp_id = h.supp_id AND s.is_del = 'N' JOIN cntry_mst n ON n.cntry_cd = s.cntry_cd JOIN whs_mst w ON w.whs_id = h.whs_id JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' LEFT JOIN (SELECT gl.po_id, gl.ln_no, sum(gl.rcv_qty) AS received, sum(gl.rej_qty) AS rejected FROM grn_ln gl GROUP BY gl.po_id, gl.ln_no) rc ON rc.po_id = l.po_id AND rc.ln_no = l.ln_no JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.po_dt)::date) SELECT v_purchase_lines.order_date::date AS order_date, EXTRACT(QUARTER)::integer AS quarter FROM v_purchase_lines WHERE order_date >= '2026-01-01' AND order_date <= '2026-12-31' ORDER BY quarter, order_date LIMIT 9999",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"quarter\" does not exist",
+     "explanation": "Read from: One row per purchase order line, with supplier, product, value in rupees and quantity received. Tables: public.po_hdr, public.po_ln, public.supp_mst, public.cntry_mst, public.whs_mst, public.prd_mst, public.grn_ln, public.fx_rt.",
+     "assumptions": [
+      "Cancelled purchase orders are included; filter on purchase_status to leave them out.",
+      "Value is in rupees at the rate of the purchase order month.",
+      "Rejected quantity is part of the received quantity. Deleted suppliers and products are left out."
+     ],
+     "details": {
+      "promptChars": 5964,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 7212,
+      "dbMs": 29,
+      "promptTokens": 1392,
+      "outputTokens": 78,
+      "loadMs": 0,
+      "promptMs": 6051,
+      "outputMs": 1157
+     },
+     "views_sent": [
+      "v_purchase_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT v_purchase_lines.order_date::date AS order_date, EXTRACT(QUARTER)::integer AS quarter FROM v_purchase_lines WHERE order_date >= '2026-01-01' AND order_date <= '2026-12-31' ORDER BY quarter, order_date LIMIT 9999",
+     "prompt_tokens_per_call": 1392
+    },
+    {
+     "id": "E20",
+     "type": "code-name",
+     "question": "Looking only at money received in Indian rupees during 2026, what is the total amount for each payment method? Show the method's name.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 8.7,
+     "sql": "SELECT cur_nm, SUM(amount_before_tax_inr + bnk_chg) AS total_received INR FROM public.pay_rcpt WHERE rcpt_dt >= '2026-01-01' AND cur_cd = 'INR' GROUP BY cur_nm;",
+     "repairs": 0,
+     "reason": "The SQL could not be read, so it is not allowed.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8596,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 8715,
+      "promptTokens": 2196,
+      "outputTokens": 63,
+      "loadMs": 0,
+      "promptMs": 7764,
+      "outputMs": 944
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2196
+    },
+    {
+     "id": "E21",
+     "type": "sum",
+     "question": "Across all goods received in 2026, what is the total quantity received and the total quantity rejected?",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 9.0,
+     "sql": "SELECT SUM(received_quantity) AS total_received_qty, SUM(rejected_quantity) AS total_rejected_qty FROM grn_ln WHERE rcv_dt >= '2026-01-01' AND rcv_dt <= '2026-12-31';",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"received_quantity\" does not exist",
+     "explanation": "Read from: public.grn_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8770,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 8923,
+      "dbMs": 30,
+      "promptTokens": 2220,
+      "outputTokens": 67,
+      "loadMs": 0,
+      "promptMs": 7903,
+      "outputMs": 1015
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_purchase_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2220
+    },
+    {
+     "id": "E22",
+     "type": "top-n",
+     "question": "Which 5 customers have the most sales orders dated in 2026, counting every status? Show the customer name and the number of orders; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 10.6,
+     "sql": "SELECT cust_nm, COUNT(*) AS num_orders\nFROM public.cust_mst\nWHERE is_del = 'N'\n  AND EXISTS (SELECT 1 FROM public.ord_hdr o WHERE o.cust_id = c.cust_id AND o.o_dt >= DATE '2026-01-01' AND o.o_dt <= DATE '2026-12-31')\nGROUP BY cust_nm\nORDER BY num_orders DESC, cust_nm ASC\nLIMIT 5",
+     "repairs": 0,
+     "reason": "c.cust_id is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9371,
+      "tableCount": 10,
+      "modelCalls": 1,
+      "modelMs": 10603,
+      "promptTokens": 2436,
+      "outputTokens": 112,
+      "loadMs": 0,
+      "promptMs": 8876,
+      "outputMs": 1721
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2436
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "bigshop-easy",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 22,
+   "workspace": {
+    "tables": 69,
+    "joins": 103,
+    "joins_confirmed_by_test": 0,
+    "views": 11
+   },
+   "records": [
+    {
+     "id": "E1",
+     "type": "count",
+     "question": "How many customers do we have in each customer segment? Show the segment name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 6.3,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')) SELECT customer_segment, COUNT(*) AS customer_count\nFROM v_sales_lines\nGROUP BY customer_segment\nORDER BY customer_count DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line from 2024 onwards, with names and rupee amounts. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.cust_seg_lkp, public.rgn_mst, public.cntry_mst, public.chnl_lkp, public.prd_mst, public.cat_mst, public.brnd_mst, public.emp_mst, public.fx_rt.",
+     "assumptions": [
+      "Draft and cancelled orders and rows flagged deleted are left out. Orders before 2024 are in v_archived_sales_lines.",
+      "Net sales = quantity x unit price less discount, without tax, in rupees at the rate of the order month.",
+      "Returns are not deducted; see v_return_lines.",
+      "Standard cost uses the product's present standard cost, not the cost on the order date."
+     ],
+     "details": {
+      "promptChars": 6196,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 6171,
+      "dbMs": 136,
+      "promptTokens": 1436,
+      "outputTokens": 31,
+      "loadMs": 0,
+      "promptMs": 5772,
+      "outputMs": 394
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT customer_segment, COUNT(*) AS customer_count\nFROM v_sales_lines\nGROUP BY customer_segment\nORDER BY customer_count DESC",
+     "prompt_tokens_per_call": 1436
+    },
+    {
+     "id": "E2",
+     "type": "count",
+     "question": "How many employees work for us today? Do not count people who have left.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 11.3,
+     "sql": "WITH v_employees AS (SELECT e.emp_id AS employee_id, e.emp_nm AS employee_name, d.dept_nm AS department_name, pd.dept_nm AS parent_department_name, m.emp_nm AS manager_name, jg.grd_nm AS grade_name, g.rgn_nm AS region_name, e.hire_dt AS hire_date, e.term_dt AS leaving_date, CASE WHEN e.term_dt IS NULL THEN 'Employed' ELSE 'Left' END AS employment_status, sal.ann_sal AS annual_salary_inr FROM emp_mst e JOIN dept_mst d ON d.dept_id = e.dept_id LEFT JOIN dept_mst pd ON pd.dept_id = d.par_dept_id LEFT JOIN emp_mst m ON m.emp_id = e.mgr_id AND m.is_del = 'N' JOIN job_grd jg ON jg.grd_cd = e.grd_cd LEFT JOIN rgn_mst g ON g.rgn_id = e.rgn_id LEFT JOIN emp_sal_hist sal ON sal.emp_id = e.emp_id AND sal.eff_to IS NULL WHERE e.is_del = 'N') SELECT COUNT(DISTINCT employee_id) AS num_employees\nFROM v_employees\nWHERE leaving_date IS NULL AND DATE_TRUNC('day', current_date) = DATE_TRUNC('day', leaving_date)",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per employee, with department, manager, grade, region and latest salary. Tables: public.emp_mst, public.dept_mst, public.job_grd, public.rgn_mst, public.emp_sal_hist.",
+     "assumptions": [
+      "Employees with a leaving date have left; filter employment_status for current staff.",
+      "Salary is the latest annual salary in rupees (the row with no end date).",
+      "Employees flagged deleted are left out."
+     ],
+     "details": {
+      "promptChars": 9860,
+      "tableCount": 17,
+      "modelCalls": 1,
+      "modelMs": 11277,
+      "dbMs": 35,
+      "promptTokens": 2590,
+      "outputTokens": 46,
+      "loadMs": 0,
+      "promptMs": 10565,
+      "outputMs": 701
+     },
+     "views_sent": [
+      "v_employees",
+      "v_invoice_balances",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT COUNT(DISTINCT employee_id) AS num_employees\nFROM v_employees\nWHERE leaving_date IS NULL AND DATE_TRUNC('day', current_date) = DATE_TRUNC('day', leaving_date)",
+     "prompt_tokens_per_call": 2590
+    },
+    {
+     "id": "E3",
+     "type": "count",
+     "question": "How many products does each brand have? Ignore products that have no brand.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 3.9,
+     "sql": "WITH v_product_prices AS (SELECT p.prd_id AS product_id, p.sku AS product_sku, p.prd_nm AS product_name, k.cat_nm AS category_name, b.brnd_nm AS brand_name, pr.eff_from AS price_from_date, pr.eff_to AS price_to_date, CASE WHEN pr.eff_to IS NULL THEN 'Current' ELSE 'Past' END AS price_state, pr.lst_prc AS list_price_inr, p.std_cost AS standard_cost_inr, p.lnch_dt AS launch_date, p.dscn_dt AS discontinued_date FROM prd_mst p JOIN prd_prc_hist pr ON pr.prd_id = p.prd_id JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id WHERE p.is_del = 'N') SELECT p.brand_name, COUNT(p.product_id) AS product_count\nFROM v_product_prices p\nLEFT JOIN v_product_categories pc ON p.product_id = pc.product_id\nWHERE p.brand_name IS NOT NULL\nGROUP BY p.brand_name",
+     "repairs": 0,
+     "reason": "Table v_product_categories is not in this workspace.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 5432,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3924,
+      "promptTokens": 1260,
+      "outputTokens": 54,
+      "loadMs": 0,
+      "promptMs": 3239,
+      "outputMs": 677
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_product_prices",
+      "v_return_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT p.brand_name, COUNT(p.product_id) AS product_count\nFROM v_product_prices p\nLEFT JOIN v_product_categories pc ON p.product_id = pc.product_id\nWHERE p.brand_name IS NOT NULL\nGROUP BY p.brand_name",
+     "prompt_tokens_per_call": 1260
+    },
+    {
+     "id": "E4",
+     "type": "filter",
+     "question": "Which of our warehouses are not active? Show their names.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 9.6,
+     "sql": "SELECT whs_nm FROM public.whs_mst WHERE is_actv = 'N'",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.whs_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8917,
+      "tableCount": 15,
+      "modelCalls": 1,
+      "modelMs": 9502,
+      "dbMs": 34,
+      "promptTokens": 2290,
+      "outputTokens": 23,
+      "loadMs": 0,
+      "promptMs": 9175,
+      "outputMs": 321
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_shipments",
+      "v_stock_levels"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2290
+    },
+    {
+     "id": "E5",
+     "type": "date-group",
+     "question": "How many sales orders are dated in each month of 2026? Count orders of every status. Month as YYYY-MM.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 10.6,
+     "sql": "SELECT \n  date_trunc('month', o_dt) AS month,\n  COUNT(o_id) AS sales_orders,\n  o_sts_cd AS order_status\nFROM \n  public.ord_hdr\nWHERE \n  o_dt BETWEEN '2026-01-01' AND '2026-12-31'\nGROUP BY \n  month, o_sts_cd\nORDER BY \n  month, o_sts_cd",
+     "repairs": 0,
+     "reason": "The database returned error 42703. column \"o_sts_cd\" does not exist",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9663,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 10512,
+      "dbMs": 33,
+      "promptTokens": 2484,
+      "outputTokens": 99,
+      "loadMs": 0,
+      "promptMs": 8985,
+      "outputMs": 1519
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2484
+    },
+    {
+     "id": "E6",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2026 are in each order status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 2.4,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')) SELECT \n  order_status, \n  COUNT(*) AS sales_count\nFROM \n  v_sales_lines\nWHERE \n  order_date = '2026-01-01'\nGROUP BY \n  order_status",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line from 2024 onwards, with names and rupee amounts. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.cust_seg_lkp, public.rgn_mst, public.cntry_mst, public.chnl_lkp, public.prd_mst, public.cat_mst, public.brnd_mst, public.emp_mst, public.fx_rt.",
+     "assumptions": [
+      "Draft and cancelled orders and rows flagged deleted are left out. Orders before 2024 are in v_archived_sales_lines.",
+      "Net sales = quantity x unit price less discount, without tax, in rupees at the rate of the order month.",
+      "Returns are not deducted; see v_return_lines.",
+      "Standard cost uses the product's present standard cost, not the cost on the order date."
+     ],
+     "details": {
+      "promptChars": 5916,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 2252,
+      "dbMs": 127,
+      "promptTokens": 1372,
+      "outputTokens": 51,
+      "loadMs": 0,
+      "promptMs": 1598,
+      "outputMs": 647
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n  order_status, \n  COUNT(*) AS sales_count\nFROM \n  v_sales_lines\nWHERE \n  order_date = '2026-01-01'\nGROUP BY \n  order_status",
+     "prompt_tokens_per_call": 1372
+    },
+    {
+     "id": "E7",
+     "type": "code-name",
+     "question": "How many sales orders dated in 2025, of any status, came in through each sales channel? Show the channel name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 1.1,
+     "sql": "WITH v_sales_lines AS (SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')) SELECT \n    sales_channel, \n    COUNT(*) AS sales_count\nFROM \n    v_sales_lines\nWHERE \n    order_date BETWEEN '2025-01-01' AND '2025-12-31'\nGROUP BY \n    sales_channel",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per sold order line from 2024 onwards, with names and rupee amounts. Tables: public.ord_hdr, public.ord_ln, public.cust_mst, public.cust_seg_lkp, public.rgn_mst, public.cntry_mst, public.chnl_lkp, public.prd_mst, public.cat_mst, public.brnd_mst, public.emp_mst, public.fx_rt.",
+     "assumptions": [
+      "Draft and cancelled orders and rows flagged deleted are left out. Orders before 2024 are in v_archived_sales_lines.",
+      "Net sales = quantity x unit price less discount, without tax, in rupees at the rate of the order month.",
+      "Returns are not deducted; see v_return_lines.",
+      "Standard cost uses the product's present standard cost, not the cost on the order date."
+     ],
+     "details": {
+      "promptChars": 5936,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 986,
+      "dbMs": 137,
+      "promptTokens": 1376,
+      "outputTokens": 64,
+      "loadMs": 0,
+      "promptMs": 161,
+      "outputMs": 822
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n    sales_channel, \n    COUNT(*) AS sales_count\nFROM \n    v_sales_lines\nWHERE \n    order_date BETWEEN '2025-01-01' AND '2025-12-31'\nGROUP BY \n    sales_channel",
+     "prompt_tokens_per_call": 1376
+    },
+    {
+     "id": "E8",
+     "type": "filter",
+     "question": "How many leave requests are still pending?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 9.3,
+     "sql": "SELECT COUNT(*) FROM lv_req WHERE sts_cd = 'P'",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.lv_req.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8818,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 9210,
+      "dbMs": 35,
+      "promptTokens": 2266,
+      "outputTokens": 18,
+      "loadMs": 0,
+      "promptMs": 8962,
+      "outputMs": 242
+     },
+     "views_sent": [
+      "v_employees",
+      "v_invoice_balances",
+      "v_product_prices"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2266
+    },
+    {
+     "id": "E9",
+     "type": "sum",
+     "question": "For approved leave that starts in 2026, how many days were taken in total for each type of leave?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "correct",
+     "seconds": 9.9,
+     "sql": "SELECT lv_typ, SUM(days_cnt) AS total_days\nFROM lv_req\nWHERE sts_cd = 'A' AND frm_dt >= '2026-01-01'\nGROUP BY lv_typ",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.lv_req.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8896,
+      "tableCount": 14,
+      "modelCalls": 1,
+      "modelMs": 9900,
+      "dbMs": 34,
+      "promptTokens": 2295,
+      "outputTokens": 49,
+      "loadMs": 0,
+      "promptMs": 9178,
+      "outputMs": 715
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_ledger_lines",
+      "v_product_prices"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2295
+    },
+    {
+     "id": "E10",
+     "type": "top-n",
+     "question": "Who are the 5 highest paid people working for us today? Show the name and the current annual salary.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 10.0,
+     "sql": "WITH v_employees AS (SELECT e.emp_id AS employee_id, e.emp_nm AS employee_name, d.dept_nm AS department_name, pd.dept_nm AS parent_department_name, m.emp_nm AS manager_name, jg.grd_nm AS grade_name, g.rgn_nm AS region_name, e.hire_dt AS hire_date, e.term_dt AS leaving_date, CASE WHEN e.term_dt IS NULL THEN 'Employed' ELSE 'Left' END AS employment_status, sal.ann_sal AS annual_salary_inr FROM emp_mst e JOIN dept_mst d ON d.dept_id = e.dept_id LEFT JOIN dept_mst pd ON pd.dept_id = d.par_dept_id LEFT JOIN emp_mst m ON m.emp_id = e.mgr_id AND m.is_del = 'N' JOIN job_grd jg ON jg.grd_cd = e.grd_cd LEFT JOIN rgn_mst g ON g.rgn_id = e.rgn_id LEFT JOIN emp_sal_hist sal ON sal.emp_id = e.emp_id AND sal.eff_to IS NULL WHERE e.is_del = 'N') SELECT e.emp_name, e.annual_salary_inr\nFROM v_employees e\nWHERE e.employment_status = 'Employed'\nORDER BY e.annual_salary_inr DESC\nLIMIT 5",
+     "repairs": 0,
+     "reason": "e.emp_name is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9697,
+      "tableCount": 15,
+      "modelCalls": 1,
+      "modelMs": 10008,
+      "promptTokens": 2538,
+      "outputTokens": 47,
+      "loadMs": 0,
+      "promptMs": 9310,
+      "outputMs": 690
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_employees",
+      "v_stock_levels"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT e.emp_name, e.annual_salary_inr\nFROM v_employees e\nWHERE e.employment_status = 'Employed'\nORDER BY e.annual_salary_inr DESC\nLIMIT 5",
+     "prompt_tokens_per_call": 2538
+    },
+    {
+     "id": "E11",
+     "type": "join",
+     "question": "How many people working for us today belong directly to each department? Show the department name; leave out departments with nobody.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 9.1,
+     "sql": "SELECT \n  d.dept_nm, \n  COUNT(e.emp_id) AS num_employees\nFROM \n  public.emp_mst e\nJOIN \n  public.dept_mst d ON e.dept_id = d.dept_id\nWHERE \n  e.is_del = 'N'\n  AND e.hire_date <= '2026-12-31'\nGROUP BY \n  d.dept_nm\nHAVING \n  COUNT(e.emp_id) > 0",
+     "repairs": 0,
+     "reason": "e.hire_date is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8992,
+      "tableCount": 16,
+      "modelCalls": 1,
+      "modelMs": 9086,
+      "promptTokens": 2329,
+      "outputTokens": 105,
+      "loadMs": 0,
+      "promptMs": 7538,
+      "outputMs": 1541
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_employees",
+      "v_ledger_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2329
+    },
+    {
+     "id": "E12",
+     "type": "top-n",
+     "question": "Which 10 products have the most units on hand across all warehouses? Show the product name and the number of units; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 10.0,
+     "sql": "SELECT p.product_name, SUM(s.on_hand) AS total_units\nFROM public.prd_mst p\nJOIN public.stk_bal s ON p.prd_id = s.prd_id\nGROUP BY p.product_name\nORDER BY total_units DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "p.product_name is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9010,
+      "tableCount": 14,
+      "modelCalls": 1,
+      "modelMs": 10014,
+      "promptTokens": 2286,
+      "outputTokens": 61,
+      "loadMs": 0,
+      "promptMs": 9102,
+      "outputMs": 905
+     },
+     "views_sent": [
+      "v_product_prices",
+      "v_purchase_lines",
+      "v_stock_levels"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2286
+    },
+    {
+     "id": "E13",
+     "type": "code-name",
+     "question": "How many stock movements dated in 2026 were receipts, how many were issues and how many were adjustments? One row per kind, with its name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      3,
+      3
+     ],
+     "outcome": "wrong",
+     "seconds": 10.0,
+     "sql": "SELECT \n  mv_typ AS \"Type\",\n  COUNT(*) AS \"Count\"\nFROM \n  stk_mv\nWHERE \n  mv_dt = '2026-01-01'\n  AND mv_typ IN ('ADJ', 'IN', 'OUT')\nGROUP BY \n  mv_typ",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.stk_mv.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 8980,
+      "tableCount": 14,
+      "modelCalls": 1,
+      "modelMs": 9986,
+      "dbMs": 31,
+      "promptTokens": 2275,
+      "outputTokens": 67,
+      "loadMs": 0,
+      "promptMs": 9001,
+      "outputMs": 978
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_stock_levels"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2275
+    },
+    {
+     "id": "E14",
+     "type": "count",
+     "question": "How many support tickets were opened in 2026 at each priority?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "correct",
+     "seconds": 3.1,
+     "sql": "WITH v_support_tickets AS (SELECT t.tkt_id AS ticket_id, t.opn_at AS opened_at, t.cls_at AS closed_at, t.prty_cd AS priority_code, CASE t.sts_cd WHEN 'O' THEN 'Open' WHEN 'W' THEN 'Waiting for customer' WHEN 'C' THEN 'Closed' END AS ticket_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_nm AS product_name, t.asgn_id AS agent_id, e.emp_nm AS agent_name, s.rsl_hrs AS target_hours, round((extract(epoch FROM t.cls_at - t.opn_at) / 3600)::numeric, 1) AS hours_to_close, CASE WHEN t.cls_at IS NULL THEN NULL WHEN t.cls_at <= t.opn_at + s.rsl_hrs * interval '1 hour' THEN 'Yes' ELSE 'No' END AS closed_within_target, cs.scr AS satisfaction_score FROM tkt_hdr t JOIN cust_mst c ON c.cust_id = t.cust_id AND c.is_del = 'N' JOIN sla_pol s ON s.prty_cd = t.prty_cd LEFT JOIN prd_mst p ON p.prd_id = t.prd_id AND p.is_del = 'N' LEFT JOIN emp_mst e ON e.emp_id = t.asgn_id AND e.is_del = 'N' LEFT JOIN csat_rsp cs ON cs.tkt_id = t.tkt_id WHERE t.is_del = 'N') SELECT \n  priority_code, \n  COUNT(*) AS ticket_count\nFROM \n  v_support_tickets\nWHERE \n  opened_at >= '2026-01-01' AND opened_at < '2027-01-01'\nGROUP BY \n  priority_code",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per support ticket, with customer, agent, time to close, target and score. Tables: public.tkt_hdr, public.cust_mst, public.sla_pol, public.prd_mst, public.emp_mst, public.csat_rsp.",
+     "assumptions": [
+      "Tickets flagged deleted are left out.",
+      "Target hours are clock hours from opening, by priority.",
+      "Tickets not yet closed have no hours to close and no target result."
+     ],
+     "details": {
+      "promptChars": 3407,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3087,
+      "dbMs": 49,
+      "promptTokens": 800,
+      "outputTokens": 67,
+      "loadMs": 0,
+      "promptMs": 2305,
+      "outputMs": 776
+     },
+     "views_sent": [
+      "v_support_tickets"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n  priority_code, \n  COUNT(*) AS ticket_count\nFROM \n  v_support_tickets\nWHERE \n  opened_at >= '2026-01-01' AND opened_at < '2027-01-01'\nGROUP BY \n  priority_code",
+     "prompt_tokens_per_call": 800
+    },
+    {
+     "id": "E15",
+     "type": "code-name",
+     "question": "How many support tickets are not closed yet, in each status? Show the name of the status.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      2,
+      2
+     ],
+     "outcome": "correct",
+     "seconds": 3.1,
+     "sql": "WITH v_support_tickets AS (SELECT t.tkt_id AS ticket_id, t.opn_at AS opened_at, t.cls_at AS closed_at, t.prty_cd AS priority_code, CASE t.sts_cd WHEN 'O' THEN 'Open' WHEN 'W' THEN 'Waiting for customer' WHEN 'C' THEN 'Closed' END AS ticket_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_nm AS product_name, t.asgn_id AS agent_id, e.emp_nm AS agent_name, s.rsl_hrs AS target_hours, round((extract(epoch FROM t.cls_at - t.opn_at) / 3600)::numeric, 1) AS hours_to_close, CASE WHEN t.cls_at IS NULL THEN NULL WHEN t.cls_at <= t.opn_at + s.rsl_hrs * interval '1 hour' THEN 'Yes' ELSE 'No' END AS closed_within_target, cs.scr AS satisfaction_score FROM tkt_hdr t JOIN cust_mst c ON c.cust_id = t.cust_id AND c.is_del = 'N' JOIN sla_pol s ON s.prty_cd = t.prty_cd LEFT JOIN prd_mst p ON p.prd_id = t.prd_id AND p.is_del = 'N' LEFT JOIN emp_mst e ON e.emp_id = t.asgn_id AND e.is_del = 'N' LEFT JOIN csat_rsp cs ON cs.tkt_id = t.tkt_id WHERE t.is_del = 'N') SELECT \n    ticket_status AS \"Status\",\n    COUNT(*) AS \"Number of Tickets\"\nFROM \n    v_support_tickets\nWHERE \n    closed_at IS NULL\nGROUP BY \n    ticket_status",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per support ticket, with customer, agent, time to close, target and score. Tables: public.tkt_hdr, public.cust_mst, public.sla_pol, public.prd_mst, public.emp_mst, public.csat_rsp.",
+     "assumptions": [
+      "Tickets flagged deleted are left out.",
+      "Target hours are clock hours from opening, by priority.",
+      "Tickets not yet closed have no hours to close and no target result."
+     ],
+     "details": {
+      "promptChars": 5426,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 3047,
+      "dbMs": 48,
+      "promptTokens": 1236,
+      "outputTokens": 45,
+      "loadMs": 0,
+      "promptMs": 2506,
+      "outputMs": 535
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_shipments",
+      "v_support_tickets"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n    ticket_status AS \"Status\",\n    COUNT(*) AS \"Number of Tickets\"\nFROM \n    v_support_tickets\nWHERE \n    closed_at IS NULL\nGROUP BY \n    ticket_status",
+     "prompt_tokens_per_call": 1236
+    },
+    {
+     "id": "E16",
+     "type": "average",
+     "question": "For each customer segment, what is the average credit limit of the customers who have a limit set? Show the segment name and the average to 2 decimals.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 8.9,
+     "sql": "SELECT c.seg_nm, AVG(c.cr_lmt) AS avg_cr_lmt\nFROM cust_mst c\nJOIN cust_seg_lkp cs ON c.seg_cd = cs.seg_cd\nWHERE c.cr_lmt IS NOT NULL\nGROUP BY c.seg_nm\nORDER BY avg_cr_lmt DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "c.seg_nm is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9641,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 8907,
+      "promptTokens": 2442,
+      "outputTokens": 75,
+      "loadMs": 0,
+      "promptMs": 7792,
+      "outputMs": 1107
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2442
+    },
+    {
+     "id": "E17",
+     "type": "filter",
+     "question": "How many customers have a credit limit above 1500000 rupees?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "wrong",
+     "seconds": 9.3,
+     "sql": "SELECT COUNT(DISTINCT cust_id) FROM cust_mst WHERE cr_lmt > 1500000",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9547,
+      "tableCount": 14,
+      "modelCalls": 1,
+      "modelMs": 9236,
+      "dbMs": 22,
+      "promptTokens": 2433,
+      "outputTokens": 31,
+      "loadMs": 0,
+      "promptMs": 8779,
+      "outputMs": 450
+     },
+     "views_sent": [
+      "v_invoice_balances",
+      "v_return_lines",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2433
+    },
+    {
+     "id": "E18",
+     "type": "join",
+     "question": "How many suppliers do we have in each country? Show the country name.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "wrong",
+     "seconds": 5.4,
+     "sql": "WITH v_purchase_lines AS (SELECT h.po_id AS purchase_order_id, l.ln_no AS line_number, h.po_dt AS order_date, h.exp_dt AS expected_date, CASE h.sts_cd WHEN 'O' THEN 'Open' WHEN 'R' THEN 'Received' WHEN 'X' THEN 'Cancelled' END AS purchase_status, s.supp_id AS supplier_id, s.supp_nm AS supplier_name, n.cntry_nm AS supplier_country, s.rtg AS supplier_rating, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.prd_nm AS product_name, l.qty AS ordered_quantity, round(l.qty * l.unit_cost * f.rt_inr, 2) AS purchase_value_inr, coalesce(rc.received, 0) AS received_quantity, coalesce(rc.rejected, 0) AS rejected_quantity FROM po_hdr h JOIN po_ln l ON l.po_id = h.po_id JOIN supp_mst s ON s.supp_id = h.supp_id AND s.is_del = 'N' JOIN cntry_mst n ON n.cntry_cd = s.cntry_cd JOIN whs_mst w ON w.whs_id = h.whs_id JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' LEFT JOIN (SELECT gl.po_id, gl.ln_no, sum(gl.rcv_qty) AS received, sum(gl.rej_qty) AS rejected FROM grn_ln gl GROUP BY gl.po_id, gl.ln_no) rc ON rc.po_id = l.po_id AND rc.ln_no = l.ln_no JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.po_dt)::date) SELECT supplier_country, COUNT(*) AS supplier_count\nFROM v_purchase_lines\nGROUP BY supplier_country\nORDER BY supplier_count DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per purchase order line, with supplier, product, value in rupees and quantity received. Tables: public.po_hdr, public.po_ln, public.supp_mst, public.cntry_mst, public.whs_mst, public.prd_mst, public.grn_ln, public.fx_rt.",
+     "assumptions": [
+      "Cancelled purchase orders are included; filter on purchase_status to leave them out.",
+      "Value is in rupees at the rate of the purchase order month.",
+      "Rejected quantity is part of the received quantity. Deleted suppliers and products are left out."
+     ],
+     "details": {
+      "promptChars": 6201,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 5364,
+      "dbMs": 34,
+      "promptTokens": 1422,
+      "outputTokens": 31,
+      "loadMs": 0,
+      "promptMs": 4976,
+      "outputMs": 381
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_purchase_lines",
+      "v_sales_lines"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT supplier_country, COUNT(*) AS supplier_count\nFROM v_purchase_lines\nGROUP BY supplier_country\nORDER BY supplier_count DESC",
+     "prompt_tokens_per_call": 1422
+    },
+    {
+     "id": "E19",
+     "type": "date-group",
+     "question": "How many purchase orders, of any status, are dated in each quarter of 2026? Show the quarter as a number from 1 to 4.",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      4,
+      4
+     ],
+     "outcome": "wrong",
+     "seconds": 5.7,
+     "sql": "WITH v_purchase_lines AS (SELECT h.po_id AS purchase_order_id, l.ln_no AS line_number, h.po_dt AS order_date, h.exp_dt AS expected_date, CASE h.sts_cd WHEN 'O' THEN 'Open' WHEN 'R' THEN 'Received' WHEN 'X' THEN 'Cancelled' END AS purchase_status, s.supp_id AS supplier_id, s.supp_nm AS supplier_name, n.cntry_nm AS supplier_country, s.rtg AS supplier_rating, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.prd_nm AS product_name, l.qty AS ordered_quantity, round(l.qty * l.unit_cost * f.rt_inr, 2) AS purchase_value_inr, coalesce(rc.received, 0) AS received_quantity, coalesce(rc.rejected, 0) AS rejected_quantity FROM po_hdr h JOIN po_ln l ON l.po_id = h.po_id JOIN supp_mst s ON s.supp_id = h.supp_id AND s.is_del = 'N' JOIN cntry_mst n ON n.cntry_cd = s.cntry_cd JOIN whs_mst w ON w.whs_id = h.whs_id JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' LEFT JOIN (SELECT gl.po_id, gl.ln_no, sum(gl.rcv_qty) AS received, sum(gl.rej_qty) AS rejected FROM grn_ln gl GROUP BY gl.po_id, gl.ln_no) rc ON rc.po_id = l.po_id AND rc.ln_no = l.ln_no JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.po_dt)::date) SELECT \n  EXTRACT(QUARTER FROM order_date) AS quarter,\n  COUNT(*) AS purchase_orders\nFROM \n  v_purchase_lines\nWHERE \n  EXTRACT(YEAR FROM order_date) = 2026\nGROUP BY \n  EXTRACT(QUARTER FROM order_date)\nORDER BY \n  quarter",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: One row per purchase order line, with supplier, product, value in rupees and quantity received. Tables: public.po_hdr, public.po_ln, public.supp_mst, public.cntry_mst, public.whs_mst, public.prd_mst, public.grn_ln, public.fx_rt.",
+     "assumptions": [
+      "Cancelled purchase orders are included; filter on purchase_status to leave them out.",
+      "Value is in rupees at the rate of the purchase order month.",
+      "Rejected quantity is part of the received quantity. Deleted suppliers and products are left out."
+     ],
+     "details": {
+      "promptChars": 5954,
+      "tableCount": 0,
+      "modelCalls": 1,
+      "modelMs": 5617,
+      "dbMs": 45,
+      "promptTokens": 1358,
+      "outputTokens": 73,
+      "loadMs": 0,
+      "promptMs": 4673,
+      "outputMs": 939
+     },
+     "views_sent": [
+      "v_purchase_lines",
+      "v_sales_lines",
+      "v_shipments"
+     ],
+     "through_view": true,
+     "model_sql": "SELECT \n  EXTRACT(QUARTER FROM order_date) AS quarter,\n  COUNT(*) AS purchase_orders\nFROM \n  v_purchase_lines\nWHERE \n  EXTRACT(YEAR FROM order_date) = 2026\nGROUP BY \n  EXTRACT(QUARTER FROM order_date)\nORDER BY \n  quarter",
+     "prompt_tokens_per_call": 1358
+    },
+    {
+     "id": "E20",
+     "type": "code-name",
+     "question": "Looking only at money received in Indian rupees during 2026, what is the total amount for each payment method? Show the method's name.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 6.9,
+     "sql": "SELECT p.mode_cd, SUM(p.rcpt_amt) AS total_amount\nFROM pay_alloc p\nJOIN pay_rcpt r ON p.rcpt_id = r.rcpt_id\nWHERE r.cur_cd = 'INR' AND r.rcpt_dt BETWEEN '2026-01-01' AND '2026-12-31'\nGROUP BY p.mode_cd",
+     "repairs": 0,
+     "reason": "p.mode_cd is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9172,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 6852,
+      "promptTokens": 2311,
+      "outputTokens": 87,
+      "loadMs": 0,
+      "promptMs": 5574,
+      "outputMs": 1270
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2311
+    },
+    {
+     "id": "E21",
+     "type": "sum",
+     "question": "Across all goods received in 2026, what is the total quantity received and the total quantity rejected?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      1,
+      1
+     ],
+     "outcome": "correct",
+     "seconds": 8.9,
+     "sql": "SELECT \n    SUM(grn_ln.rcv_qty) AS total_quantity_received,\n    SUM(grn_ln.rej_qty) AS total_quantity_rejected\nFROM \n    grn_hdr\nJOIN \n    grn_ln ON grn_hdr.grn_id = grn_ln.grn_id\nWHERE \n    grn_hdr.rcv_dt >= '2026-01-01'\n    AND grn_hdr.rcv_dt < '2027-01-01'",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.grn_hdr, public.grn_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 9346,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 8860,
+      "dbMs": 31,
+      "promptTokens": 2330,
+      "outputTokens": 107,
+      "loadMs": 0,
+      "promptMs": 7257,
+      "outputMs": 1596
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_purchase_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2330
+    },
+    {
+     "id": "E22",
+     "type": "top-n",
+     "question": "Which 5 customers have the most sales orders dated in 2026, counting every status? Show the customer name and the number of orders; if two are level, take the name that comes first.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 8.6,
+     "sql": "SELECT c.cust_nm, COUNT(o.order_id) AS num_orders\nFROM cust_mst c\nJOIN ord_hdr o ON c.cust_id = o.cust_id\nWHERE o.o_dt BETWEEN '2026-01-01' AND '2026-12-31'\nGROUP BY c.cust_id, c.cust_nm\nORDER BY num_orders DESC, c.cust_nm ASC\nLIMIT 5",
+     "repairs": 0,
+     "reason": "o.order_id is not a known column here. Use a column of a table in this query, or name it in the inner query.",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 10034,
+      "tableCount": 13,
+      "modelCalls": 1,
+      "modelMs": 8600,
+      "promptTokens": 2572,
+      "outputTokens": 99,
+      "loadMs": 0,
+      "promptMs": 7061,
+      "outputMs": 1531
+     },
+     "views_sent": [
+      "v_archived_sales_lines",
+      "v_invoice_balances",
+      "v_sales_lines"
+     ],
+     "through_view": false,
+     "prompt_tokens_per_call": 2572
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [
+  "Models already loaded in Ollama at the start: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+ ],
+ "views": {
+  "shop": {
+   "sha256": "bd740eb4df06adf888ac01f9b5765d2991ea1f950d72f4c887ffd1c7fe0e1a3c",
+   "names": [
+    "v_sales_lines"
+   ],
+   "check_seconds": {
+    "v_sales_lines": 0.03
+   }
+  },
+  "bigshop": {
+   "sha256": "6db5f2f5f9c52e2184aeeef6729adabadbb2f9e0e6d19c7243e0e56f27a68df0",
+   "names": [
+    "v_sales_lines",
+    "v_archived_sales_lines",
+    "v_shipments",
+    "v_return_lines",
+    "v_invoice_balances",
+    "v_purchase_lines",
+    "v_stock_levels",
+    "v_employees",
+    "v_ledger_lines",
+    "v_support_tickets",
+    "v_product_prices"
+   ],
+   "check_seconds": {
+    "v_sales_lines": 0.02,
+    "v_archived_sales_lines": 0.02,
+    "v_shipments": 0.02,
+    "v_return_lines": 0.03,
+    "v_invoice_balances": 0.03,
+    "v_purchase_lines": 0.03,
+    "v_stock_levels": 0.02,
+    "v_employees": 0.02,
+    "v_ledger_lines": 0.02,
+    "v_support_tickets": 0.02,
+    "v_product_prices": 0.02
+   }
+  }
+ },
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 512,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": 0,
+  "data_sharing": "on",
+  "views": "on",
+  "limit": "none"
+ }
+}

@@ -1,0 +1,76 @@
+{
+  "views": [
+    {
+      "name": "v_sales_lines",
+      "meaning": "One row per sold order line, with customer, product and sales value.",
+      "sql": "SELECT h.o_id AS order_id, h.o_dt AS order_date, h.ship_dt AS ship_date, CASE h.sts WHEN 'N' THEN 'New' WHEN 'S' THEN 'Shipped' END AS order_status, c.c_id AS customer_id, c.c_nm AS customer_name, c.c_city AS customer_city, c.c_seg AS customer_segment, p.p_id AS product_id, p.p_nm AS product_name, p.p_cat AS product_category, l.qty AS quantity, l.rate AS unit_rate, l.disc_pct AS discount_percent, round(l.qty * l.rate * (1 - l.disc_pct / 100), 2) AS sales_value FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.c_id = h.c_id JOIN prd_mst p ON p.p_id = l.p_id WHERE h.sts NOT IN ('C', 'R')",
+      "notes": [
+        "Cancelled and returned orders are left out.",
+        "Sales value = quantity x rate less the discount percent.",
+        "Has both order date and ship date; ask which one is meant for a period. Ship date is empty until shipped."
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "meaning": "Order key"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the order"
+        },
+        {
+          "name": "ship_date",
+          "meaning": "Date shipped, empty if not shipped"
+        },
+        {
+          "name": "order_status",
+          "meaning": "New or Shipped"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "customer_city",
+          "meaning": "City of the customer"
+        },
+        {
+          "name": "customer_segment",
+          "meaning": "Customer segment"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "product_category",
+          "meaning": "Product category"
+        },
+        {
+          "name": "quantity",
+          "meaning": "Units ordered"
+        },
+        {
+          "name": "unit_rate",
+          "meaning": "Unit price on the order"
+        },
+        {
+          "name": "discount_percent",
+          "meaning": "Discount percent on the line"
+        },
+        {
+          "name": "sales_value",
+          "meaning": "Value of the line after discount"
+        }
+      ]
+    }
+  ]
+}

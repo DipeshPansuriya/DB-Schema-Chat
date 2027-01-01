@@ -1,0 +1,82 @@
+# DB-Schema-Chat - Product Requirements
+
+**Version:** 0.4 | **Date:** 2026-12-31 | **Owner:** DipeshPansuriya | **Status:** Draft. Section 7 says what is built.
+
+## 1. Summary
+People who know the business but not SQL ask their database questions in plain language. They teach the app what the schema means (upload and review), connect a read-only user, and get SQL, explanation and results. **The app promises saved questions:** a checked question is saved and then answered again without the AI. A new question gets a draft that someone must check (PLAN.md 11.7, 11.10).
+
+## 2. Goals
+- G1: From empty workspace to first correct answer using only the screens.
+- G2: No path lets the app change data.
+- G3: Every answer shows its SQL, assumptions and model.
+- G4: The AI is local by default: a 1-2 GB model on the CPU of this computer, picked from a built-in list, with nothing to type. A cloud model is an opt-in (ADR 0002).
+
+Non-goals: a cloud model that is on by default or was not measured, a shared AI server, writing or changing data, dashboards, scheduled reports, NoSQL, cross-database joins.
+
+## 3. Users
+- **Business user:** asks questions, reads tables, may not read SQL.
+- **Data owner / developer:** uploads schema material, corrects meanings and joins, checks SQL. In the prototype one person can be both.
+
+## 4. Requirements
+
+| ID | Requirement | Acceptance | Priority |
+|---|---|---|---|
+| FR-01 | Register and sign in by email | duplicate email refused | P0 |
+| FR-02 | Workspaces, private to their owner | other users get 404 | P0 |
+| FR-03 | Save a connection (PostgreSQL, SQL Server) | writable account refused; password never shown again | P0 |
+| FR-04 | Introspect tables, columns, keys, comments | shown on Review | P0 |
+| FR-05 | Upload DDL, CSV/JSON dictionary, MD/TXT/DOCX, Mermaid, DBML | merged, with a report of what was skipped | P0 |
+| FR-06 | Upload PDF and ER image | stored, not read (no local model reads them) | dropped |
+| FR-07 | Review and edit meanings, joins, glossary; exclude tables and columns | excluded items never reach the model or a query | P0 |
+| FR-08 | Ask in plain language | SQL, explanation, assumptions, result table | P0 |
+| FR-09 | Clarifying question with options | decided by rules, no model call; max 2 rounds, then stated assumptions | P0 |
+| FR-10 | Follow-up questions | uses conversation context | P0 |
+| FR-11 | Edit SQL and re-run | same guard applies | P1 |
+| FR-12 | Mark an answer correct; it becomes an example | used in later prompts | P1 |
+| FR-13 | AI model for the computer, limits per workspace | applies to next question | P0 |
+| FR-14 | Query audit log | includes blocked attempts | P0 |
+| FR-15 | Built-in model list with download, checksum and machine check | for the local models: no provider, address or key on any screen | P0 |
+| FR-16 | Reporting views: suggested, reviewed, expanded before the guard | nothing is created in the database | P0 |
+| FR-17 | Saved queries answer repeats without the model | zero model calls | P1 |
+| FR-18 | Visible waiting stages, queue place, Cancel | cancel stops the AI | P0 |
+| FR-19 | Say what the small AI is bad at | as PLAN.md 9.6 | P0 |
+| FR-20 | Nothing leaves this computer unless the first account turns on a cloud model and the workspace's owner allows it | as installed: PLAN.md 9.9, answers with the internet off. Cloud: ADR 0002, sections 5 and 11 | P0 |
+
+## 5. Non-functional
+- Security: PLAN.md D4 to D6.
+- Performance: query timeout 30 s default; AI answers may take 20-120 s on an office PC (not measured on such a PC); memory at least 8 GB for the Light model and 12 GB for Standard (PLAN.md 11.8).
+- Privacy: result rows never sent to a model; no model or service outside this computer unless allowed as in FR-20; sample values go to a cloud model only with a second tick.
+- Accessibility: keyboard usable, labelled inputs, readable in light and dark.
+- UI: one task per screen, plain words, no dense dashboards.
+
+## 6. Success measure
+Promised question types: at least 80% correct and at most 10% wrong per set on the default local model (PLAN.md 9.7); zero successful writes from the attack corpus. (Phase 1 record with Claude Haiku: 11 of 12.)
+
+**Not met.** At the gate (PLAN.md 11.3, step 7) the two local models got 10 of 34 simple questions right and none of 36 complex ones. The owner then narrowed the promise to saved questions (section 1).
+
+## 7. State of the requirements (2026-12-31)
+
+Read from the code: at commit `936a1ab`, and for the cloud part and FR-20 at `0bc1177`. FR rows not named here are built.
+
+| ID | State |
+|---|---|
+| FR-08 | built; on a free answer the app writes "Read from: ..." and no assumptions |
+| FR-09 | **not built** (PLAN.md 11.3, step 3). The app asks only "What is this about?" when nothing in a large schema matches |
+| FR-12 | built as saved queries (FR-17). Saved questions are not put into prompts |
+| FR-16 | part: views can be saved and checked through the API and are added before the guard. No suggestions, no screen, and no model is offered a view |
+| FR-18 | built without a queue place: the screen says the AI is answering another question |
+| FR-20 | built in code; the run with the network off is still to do. No cloud model is offered yet |
+
+**The admin part is built** (PLAN.md 12), beyond the table of section 4:
+
+| What | State |
+|---|---|
+| The cookie alone does not sign in (with FR-01) | built |
+| The first account adds people, turns them off and on, gives new passwords; everyone changes their own | built |
+| Delete a workspace from the screen; read the queries of a deleted one | built |
+| Other accounts reach only database servers the first account uses | built |
+| A command resets a forgotten password | built |
+
+The admin part is closed. Security review: no Critical or High (PLAN.md 12.7), one new Low (R-1), fixed (`a337d01`) with one accepted limit, not read again. Screen checks in a real browser: 26 pass, 2 fail, 1 not run; the fails are fixed (`0a4af0e`) and pass in a browser at `b1433ed`. The model measurement after it is unchanged: 20 of 68. Still open: the cancel of a long statement on a live server (UNVERIFIED) and the items of PLAN.md 11.10.
+
+**Cloud models (ADR 0002):** the server, the screens and the measuring harness are built, for OpenRouter and Ollama Cloud, with the local model as the default. Security review and second reading (by reading only): no Critical or High, the one Medium is closed, nothing blocks offering a model. The screens were checked in a browser against a fake cloud (re-check 3432). The local model measures the same as before: 20 of 68. **No model is offered:** none is measured (ADR 0002, T5 and T6; T5 needs the owner's capped key). No real https exchange and no real provider answer (UNVERIFIED).

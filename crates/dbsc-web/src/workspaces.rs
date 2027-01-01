@@ -1,0 +1,221 @@
+//! Workspaces and their settings.
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::http::header::LOCATION;
+use axum::response::IntoResponse;
+use dbsc_core::Store;
+use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::http::{Body, Fail, Owned, Reply, User};
+use crate::{Shared, ask, caps, cloud};
+
+/// `settings_json`: query limits and data sharing of one workspace. Older stored fields are ignored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(crate) struct WorkspaceSettings {
+    pub max_rows: i64,
+    pub timeout_seconds: i64,
+    /// Off: no value of a column is written into a prompt (ADR 0004, N2).
+    pub share_data_values: bool,
+    /// Also to a cloud model, with `share_data_values` on. Off when absent (ADR 0002, section 2).
+    pub share_data_values_cloud: bool,
+    /// Questions are answered on this computer only. Only a stored `false` lets them out, so absent is `true`
+    /// (ADR 0002, section 11).
+    pub local_only: bool,
+}
+
+impl Default for WorkspaceSettings {
+    fn default() -> Self {
+        Self { max_rows: 500, timeout_seconds: 30, share_data_values: true, share_data_values_cloud: false, local_only: true }
+    }
+}
+
+impl WorkspaceSettings {
+    fn problem(&self) -> Option<&'static str> {
+        if !(1..=5000).contains(&self.max_rows) {
+            Some("Max rows is 1 to 5000.")
+        } else if !(1..=300).contains(&self.timeout_seconds) {
+            Some("Timeout is 1 to 300 seconds.")
+        } else {
+            None
+        }
+    }
+
+    pub fn load(db: &Connection, wid: i64) -> Result<Self, Fail> {
+        let json: String = db.query_row("SELECT settings_json FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
+        Ok(serde_json::from_str(&json)?)
+    }
+}
+
+/// The row of `app_settings` with the highest workspace number ever given out.
+const LAST_ID: &str = "lastWorkspaceId";
+
+/// The counter only goes up.
+fn keep_number(db: &Connection, id: i64) -> Result<(), Fail> {
+    db.execute(
+        "INSERT INTO app_settings(key, value) VALUES(?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value=MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",
+        (LAST_ID, id),
+    )?;
+    Ok(())
+}
+
+fn table_count(doc: Option<String>) -> Result<usize, Fail> {
+    let Some(doc) = doc else { return Ok(0) };
+    Ok(serde_json::from_str::<Value>(&doc)?["tables"].as_array().map_or(0, Vec::len))
+}
+
+pub(crate) async fn list(State(app): State<Shared>, User(user): User) -> Reply {
+    let db = app.store.connect()?;
+    let mut statement = db.prepare(
+        "SELECT w.id, w.name, c.id IS NOT NULL, k.doc_json FROM workspaces w
+         LEFT JOIN connections c ON c.workspace_id=w.id LEFT JOIN knowledge k ON k.workspace_id=w.id
+         WHERE w.user_id=?1 ORDER BY w.name",
+    )?;
+    let rows = statement
+        .query_map([user.user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<Vec<(i64, String, bool, Option<String>)>, _>>()?;
+    let list = rows
+        .into_iter()
+        .map(|(id, name, has_connection, doc)| {
+            Ok(json!({ "id": id, "name": name, "hasConnection": has_connection, "tableCount": table_count(doc)? }))
+        })
+        .collect::<Result<Vec<_>, Fail>>()?;
+    Ok(Json(list).into_response())
+}
+
+#[derive(Deserialize)]
+pub(crate) struct NewWorkspace {
+    name: Option<String>,
+}
+
+pub(crate) async fn create(State(app): State<Shared>, User(user): User, Body(body): Body<NewWorkspace>) -> Reply {
+    let name = body.name.unwrap_or_default().trim().to_string();
+    if !(1..=100).contains(&name.encode_utf16().count()) {
+        return Err(Fail::invalid("Give the workspace a name (100 characters at most)."));
+    }
+    let settings = serde_json::to_string(&WorkspaceSettings::default())?;
+    let mut db = app.store.connect()?;
+    let creating = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    caps::workspace(&app, &creating, user.user)?;
+    // A number is never used twice: the audit log is read by it and keeps the lines of a deleted workspace. The log is
+    // looked at for numbers deleted before there was a counter.
+    let id: i64 = creating.query_row(
+        "SELECT 1 + MAX(
+             COALESCE((SELECT CAST(value AS INTEGER) FROM app_settings WHERE key=?1), 0),
+             COALESCE((SELECT MAX(id) FROM workspaces), 0),
+             COALESCE((SELECT MAX(workspace_id) FROM audit_log), 0))",
+        [LAST_ID],
+        |r| r.get(0),
+    )?;
+    keep_number(&creating, id)?;
+    creating.execute(
+        "INSERT INTO workspaces(id, user_id, name, settings_json, created_at) VALUES(?1, ?2, ?3, ?4, ?5)",
+        (id, user.user, &name, settings, Store::now()),
+    )?;
+    creating.commit()?;
+    let location = [(LOCATION, format!("/api/workspaces/{id}"))];
+    Ok((StatusCode::CREATED, location, Json(json!({ "id": id, "name": name }))).into_response())
+}
+
+pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
+    let db = app.store.connect()?;
+    let name: String = db.query_row("SELECT name FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
+    let settings = WorkspaceSettings::load(&db, wid)?;
+    let has_connection: bool = db.query_row("SELECT COUNT(*) FROM connections WHERE workspace_id=?1", [wid], |r| r.get(0))?;
+    let doc = db.query_row("SELECT doc_json FROM knowledge WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?;
+    let body = json!({
+        "id": wid, "name": name, "settings": settings, "hasConnection": has_connection, "tableCount": table_count(doc)?,
+    });
+    Ok(Json(body).into_response())
+}
+
+/// Everything of the workspace goes; its history lines stay, with its name and the date (PLAN.md 12.3, F4).
+pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
+    // The user's one question-or-run place: nothing of theirs is on its way while the workspace goes.
+    let _claim = app.busy.claim(user, wid).ok_or_else(ask::user_is_busy)?;
+    // A request that was dropped has freed the place, while its statement may still work.
+    if app.busy.still_runs(user) {
+        return Err(ask::user_is_busy());
+    }
+    let mut db = app.store.connect()?;
+    // The sealed password and the files are written over, not only unlinked.
+    db.pragma_update(None, "secure_delete", true)?;
+    let removing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    keep_number(&removing, wid)?;
+    // A name is shown only beside history lines. A server does not keep one without any, or they would pile up.
+    removing.execute(
+        "INSERT INTO deleted_workspaces(id, name, deleted_at) SELECT id, name, ?2 FROM workspaces WHERE id=?1
+         AND (?3 OR EXISTS (SELECT 1 FROM audit_log WHERE workspace_id=?1))",
+        (wid, Store::now(), app.public_host.is_none()),
+    )?;
+    removing.execute("DELETE FROM workspaces WHERE id=?1", [wid])?;
+    removing.commit()?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// The switches that decide what may leave, as a screen showed them.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Shown {
+    local_only: bool,
+    share_data_values: bool,
+    share_data_values_cloud: bool,
+}
+
+/// The settings, and for a change that lets something out, what the screen showed: the notice and the stored switches.
+#[derive(Deserialize)]
+pub(crate) struct SettingsInput {
+    #[serde(flatten)]
+    settings: WorkspaceSettings,
+    notice: Option<String>,
+    shown: Option<Shown>,
+}
+
+pub(crate) async fn save_settings(
+    State(app): State<Shared>,
+    Owned { user, wid, .. }: Owned,
+    Body(SettingsInput { settings, notice, shown }): Body<SettingsInput>,
+) -> Reply {
+    if let Some(problem) = settings.problem() {
+        return Err(Fail::invalid(problem));
+    }
+    caps::chosen_timeout(&app, settings.timeout_seconds)?;
+    let mut db = app.store.connect()?;
+    let writing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // Settings that cannot be read count as closed.
+    let before = WorkspaceSettings::load(&writing, wid).unwrap_or_default();
+    let lets_out = (before.local_only && !settings.local_only)
+        || (!before.share_data_values_cloud && settings.share_data_values_cloud)
+        || (!before.share_data_values && settings.share_data_values && settings.share_data_values_cloud);
+    let seen = shown.is_some_and(|shown| {
+        (shown.local_only, shown.share_data_values, shown.share_data_values_cloud)
+            == (before.local_only, before.share_data_values, before.share_data_values_cloud)
+    });
+    // A screen from before another provider was turned on, or before this workspace was closed again, opens nothing.
+    if lets_out && (!seen || notice != Some(cloud::notice(&writing)?)) {
+        return Err(Fail::conflict("STALE", "The cloud settings changed. Reload this page, then save."));
+    }
+    writing.execute("UPDATE workspaces SET settings_json=?1 WHERE id=?2", (serde_json::to_string(&settings)?, wid))?;
+    if before.local_only != settings.local_only {
+        cloud::switched(&writing, user, wid, settings.local_only)?;
+    }
+    writing.commit()?;
+    Ok(Json(settings).into_response())
+}
+
+/// Every workspace is answered on this computer again, and sends no values to a cloud model. Settings that cannot be
+/// read are left: they send nothing.
+pub(crate) fn close_all(db: &Connection) -> Result<(), Fail> {
+    db.execute(
+        "UPDATE workspaces SET settings_json=json_set(settings_json, '$.localOnly', json('true'),
+             '$.shareDataValuesCloud', json('false'))
+         WHERE json_valid(settings_json)",
+        [],
+    )?;
+    Ok(())
+}

@@ -1,0 +1,53 @@
+# Sample "shop" databases for development. Images are pinned by digest (already on the machine).
+name: dbsc-samples
+services:
+  postgres:
+    image: postgres@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+    pull_policy: never
+    ports: ["127.0.0.1:55432:5432"]
+    environment:
+      POSTGRES_PASSWORD: ${DEMO_PG_PASSWORD:?set it in .env}
+      POSTGRES_DB: shop
+      DEMO_RO_PASSWORD: ${DEMO_RO_PASSWORD:?set it in .env}
+    volumes:
+      - ./samples/shop/postgres.sql:/docker-entrypoint-initdb.d/shop.sql:ro
+    tmpfs: ["/var/lib/postgresql/data"]
+    mem_limit: 256m
+    cpus: 1
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "shop"]
+      interval: 2s
+      retries: 30
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
+    pull_policy: never
+    platform: linux/amd64
+    ports: ["127.0.0.1:51433:1433"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "1536"
+      MSSQL_SA_PASSWORD: ${DEMO_MSSQL_SA_PASSWORD:?set it in .env}
+      SQLCMDPASSWORD: ${DEMO_MSSQL_SA_PASSWORD}
+    mem_limit: 2g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa", "-Q", "SELECT 1", "-b"]
+      interval: 5s
+      retries: 60
+
+  # One-shot: the SQL Server image has no init folder.
+  mssql-seed:
+    image: mcr.microsoft.com/mssql/server@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
+    pull_policy: never
+    platform: linux/amd64
+    depends_on:
+      mssql: { condition: service_healthy }
+    environment:
+      SQLCMDPASSWORD: ${DEMO_MSSQL_SA_PASSWORD}
+      DEMO_RO_PASSWORD: ${DEMO_RO_PASSWORD}
+    volumes:
+      - ./samples/shop/sqlserver.sql:/seed.sql:ro
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "mssql", "-U", "sa", "-b", "-I", "-i", "/seed.sql"]
+    mem_limit: 256m

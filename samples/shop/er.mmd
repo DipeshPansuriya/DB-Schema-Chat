@@ -1,0 +1,5 @@
+erDiagram
+  cust_mst ||--o{ ord_hdr : places
+  ord_hdr ||--o{ ord_ln : contains
+  prd_mst ||--o{ ord_ln : "sold as"
+  ord_hdr ||--o{ pay_txn : "paid by"

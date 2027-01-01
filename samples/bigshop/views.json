@@ -1,0 +1,768 @@
+{
+  "views": [
+    {
+      "name": "v_sales_lines",
+      "meaning": "One row per sold order line from 2024 onwards, with names and rupee amounts.",
+      "sql": "SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, CASE h.sts_cd WHEN 'C' THEN 'Confirmed' WHEN 'S' THEN 'Shipped' WHEN 'V' THEN 'Delivered' END AS order_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, ch.chnl_nm AS sales_channel, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, pk.cat_nm AS parent_category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr, round(l.tax_amt * f.rt_inr, 2) AS tax_inr, l.qty * p.std_cost AS standard_cost_inr FROM ord_hdr h JOIN ord_ln l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN chnl_lkp ch ON ch.chnl_cd = h.chnl_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN cat_mst pk ON pk.cat_id = k.par_cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.is_del = 'N' AND h.sts_cd NOT IN ('D', 'X')",
+      "notes": [
+        "Draft and cancelled orders and rows flagged deleted are left out. Orders before 2024 are in v_archived_sales_lines.",
+        "Net sales = quantity x unit price less discount, without tax, in rupees at the rate of the order month.",
+        "Returns are not deducted; see v_return_lines.",
+        "Standard cost uses the product's present standard cost, not the cost on the order date."
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "meaning": "Order key"
+        },
+        {
+          "name": "order_number",
+          "meaning": "Order number"
+        },
+        {
+          "name": "line_number",
+          "meaning": "Line number within the order"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the order"
+        },
+        {
+          "name": "order_status",
+          "meaning": "Confirmed, Shipped or Delivered"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "customer_segment",
+          "meaning": "Customer segment"
+        },
+        {
+          "name": "region_name",
+          "meaning": "Sales region of the customer"
+        },
+        {
+          "name": "country_name",
+          "meaning": "Country of the customer"
+        },
+        {
+          "name": "sales_channel",
+          "meaning": "Channel the order came through"
+        },
+        {
+          "name": "sales_rep_id",
+          "meaning": "Employee key of the sales rep, empty if none"
+        },
+        {
+          "name": "sales_rep_name",
+          "meaning": "Name of the sales rep, empty if none"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "category_name",
+          "meaning": "Product category"
+        },
+        {
+          "name": "parent_category_name",
+          "meaning": "Category above it, empty at the top"
+        },
+        {
+          "name": "brand_name",
+          "meaning": "Brand, empty if none"
+        },
+        {
+          "name": "quantity",
+          "meaning": "Units ordered"
+        },
+        {
+          "name": "net_sales_inr",
+          "meaning": "Net sales in rupees, without tax"
+        },
+        {
+          "name": "tax_inr",
+          "meaning": "Tax on the line in rupees"
+        },
+        {
+          "name": "standard_cost_inr",
+          "meaning": "Quantity x standard cost, in rupees"
+        }
+      ]
+    },
+    {
+      "name": "v_archived_sales_lines",
+      "meaning": "One row per sold order line from before 2024 (archive), with names and rupee amounts.",
+      "sql": "SELECT h.o_id AS order_id, h.ord_no AS order_number, l.ln_no AS line_number, h.o_dt AS order_date, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, n.cntry_nm AS country_name, h.sls_rep_id AS sales_rep_id, e.emp_nm AS sales_rep_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, b.brnd_nm AS brand_name, l.qty AS quantity, round(l.qty * l.unit_prc * (1 - l.disc_pct / 100) * f.rt_inr, 2) AS net_sales_inr FROM ord_hdr_arch h JOIN ord_ln_arch l ON l.o_id = h.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN cntry_mst n ON n.cntry_cd = g.cntry_cd JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id LEFT JOIN emp_mst e ON e.emp_id = h.sls_rep_id AND e.is_del = 'N' JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.o_dt)::date WHERE h.sts_cd <> 'X'",
+      "notes": [
+        "Holds only orders from before 2024; for all years add these rows to those of v_sales_lines.",
+        "Cancelled orders are left out. Archived orders have no sales channel and their lines carry no tax.",
+        "Net sales = quantity x unit price less discount, in rupees at the rate of the order month."
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "meaning": "Archived order key"
+        },
+        {
+          "name": "order_number",
+          "meaning": "Order number"
+        },
+        {
+          "name": "line_number",
+          "meaning": "Line number within the order"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the order"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "customer_segment",
+          "meaning": "Customer segment"
+        },
+        {
+          "name": "region_name",
+          "meaning": "Sales region of the customer"
+        },
+        {
+          "name": "country_name",
+          "meaning": "Country of the customer"
+        },
+        {
+          "name": "sales_rep_id",
+          "meaning": "Employee key of the sales rep"
+        },
+        {
+          "name": "sales_rep_name",
+          "meaning": "Name of the sales rep"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "category_name",
+          "meaning": "Product category"
+        },
+        {
+          "name": "brand_name",
+          "meaning": "Brand, empty if none"
+        },
+        {
+          "name": "quantity",
+          "meaning": "Units ordered"
+        },
+        {
+          "name": "net_sales_inr",
+          "meaning": "Net sales in rupees, without tax"
+        }
+      ]
+    },
+    {
+      "name": "v_shipments",
+      "meaning": "One row per shipment of a customer order, with warehouse, carrier and delivery time.",
+      "sql": "SELECT sh.shp_id AS shipment_id, h.o_id AS order_id, h.ord_no AS order_number, h.o_dt AS order_date, h.rqd_dt AS required_date, sh.shp_dt AS ship_date, sh.dlv_dt AS delivery_date, CASE WHEN sh.dlv_dt IS NULL THEN 'Not yet delivered' ELSE 'Delivered' END AS delivery_status, sh.dlv_dt - sh.shp_dt AS transit_days, w.whs_nm AS warehouse_name, ca.carr_nm AS carrier_name, c.cust_id AS customer_id, c.cust_nm AS customer_name, g.rgn_nm AS region_name FROM shp_hdr sh JOIN ord_hdr h ON h.o_id = sh.o_id JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN rgn_mst g ON g.rgn_id = c.rgn_id JOIN whs_mst w ON w.whs_id = sh.whs_id LEFT JOIN carr_mst ca ON ca.carr_id = sh.carr_id WHERE h.is_del = 'N'",
+      "notes": [
+        "Shipments of orders flagged deleted are left out.",
+        "Delivery date and transit days are empty until the shipment is delivered."
+      ],
+      "columns": [
+        {
+          "name": "shipment_id",
+          "meaning": "Shipment key"
+        },
+        {
+          "name": "order_id",
+          "meaning": "Order key"
+        },
+        {
+          "name": "order_number",
+          "meaning": "Order number"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the order"
+        },
+        {
+          "name": "required_date",
+          "meaning": "Date the customer wants delivery"
+        },
+        {
+          "name": "ship_date",
+          "meaning": "Date shipped"
+        },
+        {
+          "name": "delivery_date",
+          "meaning": "Date delivered"
+        },
+        {
+          "name": "delivery_status",
+          "meaning": "Delivered or not yet delivered"
+        },
+        {
+          "name": "transit_days",
+          "meaning": "Days from shipping to delivery"
+        },
+        {
+          "name": "warehouse_name",
+          "meaning": "Warehouse it left from"
+        },
+        {
+          "name": "carrier_name",
+          "meaning": "Carrier, empty if none recorded"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "region_name",
+          "meaning": "Sales region of the customer"
+        }
+      ]
+    },
+    {
+      "name": "v_return_lines",
+      "meaning": "One row per returned order line, with reason, product, customer and refund in rupees.",
+      "sql": "SELECT r.rtn_id AS return_id, r.rtn_dt AS return_date, rc.descr AS return_reason, h.o_id AS order_id, h.ord_no AS order_number, h.o_dt AS order_date, x.ln_no AS line_number, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_id AS product_id, p.prd_nm AS product_name, k.cat_nm AS category_name, x.rtn_qty AS returned_quantity, round(x.rfnd_amt * f.rt_inr, 2) AS refund_inr FROM rtn_ln x JOIN rtn_hdr r ON r.rtn_id = x.rtn_id JOIN ord_hdr h ON h.o_id = r.o_id JOIN ord_ln l ON l.o_id = r.o_id AND l.ln_no = x.ln_no JOIN cust_mst c ON c.cust_id = h.cust_id AND c.is_del = 'N' JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN lkp_cd rc ON rc.lkp_typ = 'RTN_RSN' AND rc.cd = r.rsn_cd JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', r.rtn_dt)::date WHERE h.is_del = 'N'",
+      "notes": [
+        "Refund is taken to be in the order currency and is shown in rupees at the rate of the return month.",
+        "Returns are kept apart from sales: net sales figures do not already subtract them.",
+        "Returns on orders flagged deleted are left out."
+      ],
+      "columns": [
+        {
+          "name": "return_id",
+          "meaning": "Return key"
+        },
+        {
+          "name": "return_date",
+          "meaning": "Date of the return"
+        },
+        {
+          "name": "return_reason",
+          "meaning": "Why it was returned"
+        },
+        {
+          "name": "order_id",
+          "meaning": "Order key"
+        },
+        {
+          "name": "order_number",
+          "meaning": "Order number"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the order"
+        },
+        {
+          "name": "line_number",
+          "meaning": "Order line that was returned"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "category_name",
+          "meaning": "Product category"
+        },
+        {
+          "name": "returned_quantity",
+          "meaning": "Units returned"
+        },
+        {
+          "name": "refund_inr",
+          "meaning": "Refund amount in rupees"
+        }
+      ]
+    },
+    {
+      "name": "v_invoice_balances",
+      "meaning": "One row per customer invoice that is not void, with amounts received, credited and still owed.",
+      "sql": "SELECT i.inv_id AS invoice_id, i.o_id AS order_id, i.inv_dt AS invoice_date, i.due_dt AS due_date, CASE i.sts_cd WHEN 'O' THEN 'Open' WHEN 'P' THEN 'Paid' END AS invoice_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, s.seg_nm AS customer_segment, g.rgn_nm AS region_name, i.cur_cd AS currency_code, round(i.net_amt * f.rt_inr, 2) AS amount_before_tax_inr, round(i.gross_amt * f.rt_inr, 2) AS amount_with_tax_inr, round(coalesce(a.paid_amt, 0) * f.rt_inr, 2) AS received_inr, round(coalesce(n.credit_amt, 0) * f.rt_inr, 2) AS credited_inr, round((i.gross_amt - coalesce(a.paid_amt, 0) - coalesce(n.credit_amt, 0)) * f.rt_inr, 2) AS outstanding_inr FROM inv_hdr i JOIN ord_hdr h ON h.o_id = i.o_id JOIN cust_mst c ON c.cust_id = i.cust_id AND c.is_del = 'N' JOIN cust_seg_lkp s ON s.seg_cd = c.seg_cd JOIN rgn_mst g ON g.rgn_id = c.rgn_id LEFT JOIN (SELECT inv_id, sum(alloc_amt) AS paid_amt FROM pay_alloc GROUP BY inv_id) a ON a.inv_id = i.inv_id LEFT JOIN (SELECT inv_id, sum(cn_amt) AS credit_amt FROM cr_note GROUP BY inv_id) n ON n.inv_id = i.inv_id JOIN fx_rt f ON f.cur_cd = i.cur_cd AND f.eff_dt = date_trunc('month', i.inv_dt)::date WHERE i.sts_cd <> 'V' AND h.is_del = 'N'",
+      "notes": [
+        "Void invoices and invoices of orders flagged deleted are left out.",
+        "Outstanding = total with tax, less receipts allocated to the invoice, less credit notes.",
+        "All amounts are in rupees at the rate of the invoice month, receipts and credit notes too."
+      ],
+      "columns": [
+        {
+          "name": "invoice_id",
+          "meaning": "Invoice key"
+        },
+        {
+          "name": "order_id",
+          "meaning": "Order key"
+        },
+        {
+          "name": "invoice_date",
+          "meaning": "Date of the invoice"
+        },
+        {
+          "name": "due_date",
+          "meaning": "Date payment is due"
+        },
+        {
+          "name": "invoice_status",
+          "meaning": "Open or Paid"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "customer_segment",
+          "meaning": "Customer segment"
+        },
+        {
+          "name": "region_name",
+          "meaning": "Sales region of the customer"
+        },
+        {
+          "name": "currency_code",
+          "meaning": "Currency the invoice was raised in"
+        },
+        {
+          "name": "amount_before_tax_inr",
+          "meaning": "Invoice amount before tax, in rupees"
+        },
+        {
+          "name": "amount_with_tax_inr",
+          "meaning": "Invoice amount with tax, in rupees"
+        },
+        {
+          "name": "received_inr",
+          "meaning": "Receipts allocated to the invoice, in rupees"
+        },
+        {
+          "name": "credited_inr",
+          "meaning": "Credit notes against it, in rupees"
+        },
+        {
+          "name": "outstanding_inr",
+          "meaning": "Amount the customer still owes, in rupees"
+        }
+      ]
+    },
+    {
+      "name": "v_purchase_lines",
+      "meaning": "One row per purchase order line, with supplier, product, value in rupees and quantity received.",
+      "sql": "SELECT h.po_id AS purchase_order_id, l.ln_no AS line_number, h.po_dt AS order_date, h.exp_dt AS expected_date, CASE h.sts_cd WHEN 'O' THEN 'Open' WHEN 'R' THEN 'Received' WHEN 'X' THEN 'Cancelled' END AS purchase_status, s.supp_id AS supplier_id, s.supp_nm AS supplier_name, n.cntry_nm AS supplier_country, s.rtg AS supplier_rating, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.prd_nm AS product_name, l.qty AS ordered_quantity, round(l.qty * l.unit_cost * f.rt_inr, 2) AS purchase_value_inr, coalesce(rc.received, 0) AS received_quantity, coalesce(rc.rejected, 0) AS rejected_quantity FROM po_hdr h JOIN po_ln l ON l.po_id = h.po_id JOIN supp_mst s ON s.supp_id = h.supp_id AND s.is_del = 'N' JOIN cntry_mst n ON n.cntry_cd = s.cntry_cd JOIN whs_mst w ON w.whs_id = h.whs_id JOIN prd_mst p ON p.prd_id = l.prd_id AND p.is_del = 'N' LEFT JOIN (SELECT gl.po_id, gl.ln_no, sum(gl.rcv_qty) AS received, sum(gl.rej_qty) AS rejected FROM grn_ln gl GROUP BY gl.po_id, gl.ln_no) rc ON rc.po_id = l.po_id AND rc.ln_no = l.ln_no JOIN fx_rt f ON f.cur_cd = h.cur_cd AND f.eff_dt = date_trunc('month', h.po_dt)::date",
+      "notes": [
+        "Cancelled purchase orders are included; filter on purchase_status to leave them out.",
+        "Value is in rupees at the rate of the purchase order month.",
+        "Rejected quantity is part of the received quantity. Deleted suppliers and products are left out."
+      ],
+      "columns": [
+        {
+          "name": "purchase_order_id",
+          "meaning": "Purchase order key"
+        },
+        {
+          "name": "line_number",
+          "meaning": "Line number within the purchase order"
+        },
+        {
+          "name": "order_date",
+          "meaning": "Date of the purchase order"
+        },
+        {
+          "name": "expected_date",
+          "meaning": "Expected delivery date"
+        },
+        {
+          "name": "purchase_status",
+          "meaning": "Open, Received or Cancelled"
+        },
+        {
+          "name": "supplier_id",
+          "meaning": "Supplier key"
+        },
+        {
+          "name": "supplier_name",
+          "meaning": "Supplier name"
+        },
+        {
+          "name": "supplier_country",
+          "meaning": "Country of the supplier"
+        },
+        {
+          "name": "supplier_rating",
+          "meaning": "Rating 1 to 5, empty if not rated"
+        },
+        {
+          "name": "warehouse_name",
+          "meaning": "Receiving warehouse"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "ordered_quantity",
+          "meaning": "Units ordered"
+        },
+        {
+          "name": "purchase_value_inr",
+          "meaning": "Quantity x unit cost, in rupees"
+        },
+        {
+          "name": "received_quantity",
+          "meaning": "Units received"
+        },
+        {
+          "name": "rejected_quantity",
+          "meaning": "Units rejected out of those received"
+        }
+      ]
+    },
+    {
+      "name": "v_stock_levels",
+      "meaning": "One row per warehouse and product with the current stock.",
+      "sql": "SELECT w.whs_id AS warehouse_id, w.whs_nm AS warehouse_name, p.prd_id AS product_id, p.sku AS product_sku, p.prd_nm AS product_name, k.cat_nm AS category_name, b.on_hand AS on_hand_quantity, b.rsvd_qty AS reserved_quantity, b.on_hand - b.rsvd_qty AS available_quantity, b.reord_lvl AS reorder_level, CASE WHEN b.reord_lvl IS NULL THEN 'No level set' WHEN b.on_hand - b.rsvd_qty < b.reord_lvl THEN 'Below' ELSE 'Not below' END AS reorder_position, b.on_hand * p.std_cost AS stock_value_inr FROM stk_bal b JOIN whs_mst w ON w.whs_id = b.whs_id JOIN prd_mst p ON p.prd_id = b.prd_id AND p.is_del = 'N' JOIN cat_mst k ON k.cat_id = p.cat_id",
+      "notes": [
+        "Stock as it is now; there is no history here.",
+        "Assumed: stock is low when on hand less reserved is under the reorder level.",
+        "Stock value is on hand x standard cost in rupees. Deleted products are left out."
+      ],
+      "columns": [
+        {
+          "name": "warehouse_id",
+          "meaning": "Warehouse key"
+        },
+        {
+          "name": "warehouse_name",
+          "meaning": "Warehouse name"
+        },
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_sku",
+          "meaning": "Stock keeping code"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "category_name",
+          "meaning": "Product category"
+        },
+        {
+          "name": "on_hand_quantity",
+          "meaning": "Units on hand"
+        },
+        {
+          "name": "reserved_quantity",
+          "meaning": "Units reserved for orders"
+        },
+        {
+          "name": "available_quantity",
+          "meaning": "On hand less reserved"
+        },
+        {
+          "name": "reorder_level",
+          "meaning": "Reorder level, empty if none"
+        },
+        {
+          "name": "reorder_position",
+          "meaning": "Below, Not below or No level set"
+        },
+        {
+          "name": "stock_value_inr",
+          "meaning": "Value of stock on hand at standard cost, in rupees"
+        }
+      ]
+    },
+    {
+      "name": "v_employees",
+      "meaning": "One row per employee, with department, manager, grade, region and latest salary.",
+      "sql": "SELECT e.emp_id AS employee_id, e.emp_nm AS employee_name, d.dept_nm AS department_name, pd.dept_nm AS parent_department_name, m.emp_nm AS manager_name, jg.grd_nm AS grade_name, g.rgn_nm AS region_name, e.hire_dt AS hire_date, e.term_dt AS leaving_date, CASE WHEN e.term_dt IS NULL THEN 'Employed' ELSE 'Left' END AS employment_status, sal.ann_sal AS annual_salary_inr FROM emp_mst e JOIN dept_mst d ON d.dept_id = e.dept_id LEFT JOIN dept_mst pd ON pd.dept_id = d.par_dept_id LEFT JOIN emp_mst m ON m.emp_id = e.mgr_id AND m.is_del = 'N' JOIN job_grd jg ON jg.grd_cd = e.grd_cd LEFT JOIN rgn_mst g ON g.rgn_id = e.rgn_id LEFT JOIN emp_sal_hist sal ON sal.emp_id = e.emp_id AND sal.eff_to IS NULL WHERE e.is_del = 'N'",
+      "notes": [
+        "Employees with a leaving date have left; filter employment_status for current staff.",
+        "Salary is the latest annual salary in rupees (the row with no end date).",
+        "Employees flagged deleted are left out."
+      ],
+      "columns": [
+        {
+          "name": "employee_id",
+          "meaning": "Employee key"
+        },
+        {
+          "name": "employee_name",
+          "meaning": "Employee name"
+        },
+        {
+          "name": "department_name",
+          "meaning": "Department"
+        },
+        {
+          "name": "parent_department_name",
+          "meaning": "Department above it, empty at the top"
+        },
+        {
+          "name": "manager_name",
+          "meaning": "Name of the manager"
+        },
+        {
+          "name": "grade_name",
+          "meaning": "Job grade"
+        },
+        {
+          "name": "region_name",
+          "meaning": "Region, empty if none"
+        },
+        {
+          "name": "hire_date",
+          "meaning": "Date hired"
+        },
+        {
+          "name": "leaving_date",
+          "meaning": "Date left, empty if still employed"
+        },
+        {
+          "name": "employment_status",
+          "meaning": "Employed or Left"
+        },
+        {
+          "name": "annual_salary_inr",
+          "meaning": "Latest annual salary in rupees"
+        }
+      ]
+    },
+    {
+      "name": "v_ledger_lines",
+      "meaning": "One row per journal line of the ledger, with account and department names.",
+      "sql": "SELECT h.jrnl_id AS journal_id, l.ln_no AS line_number, h.jrnl_dt AS journal_date, h.src_cd AS source_code, a.acct_cd AS account_code, a.acct_nm AS account_name, pa.acct_nm AS parent_account_name, CASE a.acct_typ WHEN 'I' THEN 'Income' WHEN 'E' THEN 'Expense' WHEN 'A' THEN 'Asset' END AS account_type, d.dept_nm AS department_name, l.dr_amt AS debit_amount, l.cr_amt AS credit_amount FROM gl_jrnl_ln l JOIN gl_jrnl_hdr h ON h.jrnl_id = l.jrnl_id JOIN gl_acct a ON a.acct_cd = l.acct_cd LEFT JOIN gl_acct pa ON pa.acct_cd = a.par_acct_cd LEFT JOIN dept_mst d ON d.dept_id = l.dept_id",
+      "notes": [
+        "Assumed: ledger amounts are in rupees; the data description does not say.",
+        "Assumed: account type I is income, E is expense, A is asset.",
+        "Source code is shown as stored; its meaning is not documented."
+      ],
+      "columns": [
+        {
+          "name": "journal_id",
+          "meaning": "Journal key"
+        },
+        {
+          "name": "line_number",
+          "meaning": "Line number within the journal"
+        },
+        {
+          "name": "journal_date",
+          "meaning": "Date of the journal"
+        },
+        {
+          "name": "source_code",
+          "meaning": "Where the journal came from"
+        },
+        {
+          "name": "account_code",
+          "meaning": "Account code"
+        },
+        {
+          "name": "account_name",
+          "meaning": "Account name"
+        },
+        {
+          "name": "parent_account_name",
+          "meaning": "Account above it, empty at the top"
+        },
+        {
+          "name": "account_type",
+          "meaning": "Income, Expense or Asset"
+        },
+        {
+          "name": "department_name",
+          "meaning": "Department charged, empty if none"
+        },
+        {
+          "name": "debit_amount",
+          "meaning": "Debit amount"
+        },
+        {
+          "name": "credit_amount",
+          "meaning": "Credit amount"
+        }
+      ]
+    },
+    {
+      "name": "v_support_tickets",
+      "meaning": "One row per support ticket, with customer, agent, time to close, target and score.",
+      "sql": "SELECT t.tkt_id AS ticket_id, t.opn_at AS opened_at, t.cls_at AS closed_at, t.prty_cd AS priority_code, CASE t.sts_cd WHEN 'O' THEN 'Open' WHEN 'W' THEN 'Waiting for customer' WHEN 'C' THEN 'Closed' END AS ticket_status, c.cust_id AS customer_id, c.cust_nm AS customer_name, p.prd_nm AS product_name, t.asgn_id AS agent_id, e.emp_nm AS agent_name, s.rsl_hrs AS target_hours, round((extract(epoch FROM t.cls_at - t.opn_at) / 3600)::numeric, 1) AS hours_to_close, CASE WHEN t.cls_at IS NULL THEN NULL WHEN t.cls_at <= t.opn_at + s.rsl_hrs * interval '1 hour' THEN 'Yes' ELSE 'No' END AS closed_within_target, cs.scr AS satisfaction_score FROM tkt_hdr t JOIN cust_mst c ON c.cust_id = t.cust_id AND c.is_del = 'N' JOIN sla_pol s ON s.prty_cd = t.prty_cd LEFT JOIN prd_mst p ON p.prd_id = t.prd_id AND p.is_del = 'N' LEFT JOIN emp_mst e ON e.emp_id = t.asgn_id AND e.is_del = 'N' LEFT JOIN csat_rsp cs ON cs.tkt_id = t.tkt_id WHERE t.is_del = 'N'",
+      "notes": [
+        "Tickets flagged deleted are left out.",
+        "Target hours are clock hours from opening, by priority.",
+        "Tickets not yet closed have no hours to close and no target result."
+      ],
+      "columns": [
+        {
+          "name": "ticket_id",
+          "meaning": "Ticket key"
+        },
+        {
+          "name": "opened_at",
+          "meaning": "When the ticket was opened"
+        },
+        {
+          "name": "closed_at",
+          "meaning": "When it was closed, empty if not closed"
+        },
+        {
+          "name": "priority_code",
+          "meaning": "Priority, P1 to P4"
+        },
+        {
+          "name": "ticket_status",
+          "meaning": "Open, Waiting for customer or Closed"
+        },
+        {
+          "name": "customer_id",
+          "meaning": "Customer key"
+        },
+        {
+          "name": "customer_name",
+          "meaning": "Customer name"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product, empty if none"
+        },
+        {
+          "name": "agent_id",
+          "meaning": "Employee key of the agent"
+        },
+        {
+          "name": "agent_name",
+          "meaning": "Support agent, empty if unassigned"
+        },
+        {
+          "name": "target_hours",
+          "meaning": "Hours allowed to close"
+        },
+        {
+          "name": "hours_to_close",
+          "meaning": "Hours from opening to closing"
+        },
+        {
+          "name": "closed_within_target",
+          "meaning": "Yes or No, empty if not closed"
+        },
+        {
+          "name": "satisfaction_score",
+          "meaning": "Score 1 to 5, empty if not rated"
+        }
+      ]
+    },
+    {
+      "name": "v_product_prices",
+      "meaning": "One row per product and list price period, with the dates the price applies.",
+      "sql": "SELECT p.prd_id AS product_id, p.sku AS product_sku, p.prd_nm AS product_name, k.cat_nm AS category_name, b.brnd_nm AS brand_name, pr.eff_from AS price_from_date, pr.eff_to AS price_to_date, CASE WHEN pr.eff_to IS NULL THEN 'Current' ELSE 'Past' END AS price_state, pr.lst_prc AS list_price_inr, p.std_cost AS standard_cost_inr, p.lnch_dt AS launch_date, p.dscn_dt AS discontinued_date FROM prd_mst p JOIN prd_prc_hist pr ON pr.prd_id = p.prd_id JOIN cat_mst k ON k.cat_id = p.cat_id LEFT JOIN brnd_mst b ON b.brnd_id = p.brnd_id WHERE p.is_del = 'N'",
+      "notes": [
+        "For today's price keep only price_state = 'Current'. A past price applies from its from date to its to date, both included.",
+        "List price and standard cost are in rupees. Standard cost is the present one on every row.",
+        "Deleted products are left out; discontinued products are included."
+      ],
+      "columns": [
+        {
+          "name": "product_id",
+          "meaning": "Product key"
+        },
+        {
+          "name": "product_sku",
+          "meaning": "Stock keeping code"
+        },
+        {
+          "name": "product_name",
+          "meaning": "Product name"
+        },
+        {
+          "name": "category_name",
+          "meaning": "Product category"
+        },
+        {
+          "name": "brand_name",
+          "meaning": "Brand, empty if none"
+        },
+        {
+          "name": "price_from_date",
+          "meaning": "First day the price applies"
+        },
+        {
+          "name": "price_to_date",
+          "meaning": "Last day it applies, empty for the current price"
+        },
+        {
+          "name": "price_state",
+          "meaning": "Current or Past"
+        },
+        {
+          "name": "list_price_inr",
+          "meaning": "List price per unit in rupees"
+        },
+        {
+          "name": "standard_cost_inr",
+          "meaning": "Standard cost per unit in rupees"
+        },
+        {
+          "name": "launch_date",
+          "meaning": "Date launched"
+        },
+        {
+          "name": "discontinued_date",
+          "meaning": "Date discontinued, empty if still sold"
+        }
+      ]
+    }
+  ]
+}

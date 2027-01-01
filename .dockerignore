@@ -1,0 +1,14 @@
+# Allow list: nothing reaches the build unless named here, so no .env, data folder or git history can.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!web
+!samples
+samples/*
+!samples/hosted
+samples/hosted/*
+!samples/hosted/seed.sql
+**/.env*
+**/target
+**/.DS_Store

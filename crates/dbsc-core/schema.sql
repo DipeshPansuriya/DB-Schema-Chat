@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, session INTEGER NOT NULL DEFAULT 0, disabled INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS workspaces (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, settings_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS connections (id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE, kind TEXT NOT NULL, host TEXT NOT NULL, port INTEGER NOT NULL, "database" TEXT NOT NULL, username TEXT NOT NULL, secret BLOB NOT NULL, use_tls INTEGER NOT NULL, trust_cert INTEGER NOT NULL, audit_json TEXT NOT NULL, checked_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sources (id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, file_name TEXT NOT NULL, type TEXT NOT NULL, content BLOB NOT NULL, report_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS knowledge (workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE, version INTEGER NOT NULL, doc_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, title TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, role TEXT NOT NULL, question TEXT, status TEXT, sql TEXT, explanation TEXT, assumptions_json TEXT, options_json TEXT, model TEXT, created_at TEXT NOT NULL, details_json TEXT);
+CREATE TABLE IF NOT EXISTS examples (id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, question TEXT NOT NULL, sql TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, workspace_id INTEGER NOT NULL, at TEXT NOT NULL, sql TEXT NOT NULL, verdict TEXT NOT NULL, reason TEXT, row_count INTEGER, ms INTEGER, model TEXT);
+CREATE TABLE IF NOT EXISTS catalog (workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE, doc_json TEXT NOT NULL, read_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS deleted_workspaces (id INTEGER PRIMARY KEY, name TEXT NOT NULL, deleted_at TEXT NOT NULL);
+-- Every call to a cloud model, written before it is made, and each change of who may call (ADR 0002). Never deleted, no
+-- foreign keys, no prompt, reply or key.
+CREATE TABLE IF NOT EXISTS cloud_calls (id INTEGER PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, user_id INTEGER NOT NULL, workspace_id INTEGER, provider TEXT, model TEXT, chars INTEGER, values_sent INTEGER, outcome TEXT, prompt_tokens INTEGER, output_tokens INTEGER, cost_micro_usd INTEGER);

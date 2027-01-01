@@ -1,0 +1,119 @@
+{
+ "started": "2026-12-31 05:29",
+ "commit": "2f1bd19",
+ "kind": "cargo",
+ "ollama": "0.40.26",
+ "settings": {
+  "contextTokens": 8192,
+  "maxOutputTokens": 512,
+  "keepAlive": "10m",
+  "think": false,
+  "gpuLayers": 0,
+  "threads": 4,
+  "modelTimeoutSeconds": 180,
+  "maxRepairs": 0,
+  "data_sharing": "on"
+ },
+ "models": {
+  "qwen35-2b": {
+   "tag": "qwen3.5:2b-q4_K_M",
+   "items": [
+    {
+     "item": "engine reachable",
+     "result": "pass",
+     "evidence": "GET /ai engine ollama running 0.40.26; Ollama says 0.40.26"
+    },
+    {
+     "item": "model shown ready",
+     "result": "pass",
+     "evidence": "GET /ai model qwen35-2b (Standard) state ready "
+    },
+    {
+     "item": "select loads it once",
+     "result": "pass",
+     "evidence": "ollama ps: qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now (loaded in 1.5s, new runner processes: 1)"
+    },
+    {
+     "item": "next question no reload",
+     "result": "pass",
+     "evidence": "same engine processes before and after: True; loadMs 0; question took 3.2s"
+    },
+    {
+     "item": "simple question usable",
+     "result": "pass",
+     "evidence": "\"How many products are there in each category?\" status answered in 0.5s, rows correct: True; SELECT p_cat, COUNT(*) AS product_count FROM public.prd_mst GROUP BY p_cat LIMIT 100"
+    },
+    {
+     "item": "cancel stops the engine",
+     "result": "pass",
+     "evidence": "cancelled at 147 chars; engine CPU 2.2s in 0.5s before, 0.01s in 3s after; app still running: False; first character 2.8s, next question 0.1s"
+    },
+    {
+     "item": "model time limit",
+     "result": "pass",
+     "evidence": "after 10.0s: 502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The AI did not finish within 10 seconds. Raise the AI time limit; engine idle after 12s; next question answered in 4.6s"
+    },
+    {
+     "item": "unload with keep-alive 0",
+     "result": "pass",
+     "evidence": "question answered in 0.5s; ollama ps after: empty"
+    },
+    {
+     "item": "unreachable engine port",
+     "result": "pass",
+     "evidence": "GET /ai engine_not_running \"The AI engine is not running.\"; ask: 502 {\"error\":{\"code\":\"ENGINE_NOT_RUNNING\",\"message\":\"The AI engine is not running. Start Ollama, then try again.\"}}; port restored: running"
+    }
+   ]
+  },
+  "qwen25coder-15b": {
+   "tag": "qwen2.5-coder:1.5b",
+   "items": [
+    {
+     "item": "engine reachable",
+     "result": "pass",
+     "evidence": "GET /ai engine ollama running 0.40.26; Ollama says 0.40.26"
+    },
+    {
+     "item": "model shown ready",
+     "result": "pass",
+     "evidence": "GET /ai model qwen25coder-15b (Light) state ready "
+    },
+    {
+     "item": "select loads it once",
+     "result": "pass",
+     "evidence": "ollama ps: qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now (loaded in 0.8s, new runner processes: 1)"
+    },
+    {
+     "item": "next question no reload",
+     "result": "pass",
+     "evidence": "same engine processes before and after: True; loadMs 1; question took 2.7s"
+    },
+    {
+     "item": "simple question usable",
+     "result": "pass",
+     "evidence": "\"How many products are there in each category?\" status answered in 0.4s, rows correct: True; SELECT p_cat, COUNT(p_id) AS num_products\nFROM public.prd_mst\nGROUP BY p_cat"
+    },
+    {
+     "item": "cancel stops the engine",
+     "result": "pass",
+     "evidence": "cancelled at 153 chars; engine CPU 2.2s in 0.5s before, 0.00s in 3s after; app still running: False; first character 0.1s, next question 0.1s"
+    },
+    {
+     "item": "model time limit",
+     "result": "pass",
+     "evidence": "after 10.0s: 502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The AI did not finish within 10 seconds. Raise the AI time limit; engine idle after 4s; next question answered in 3.5s"
+    },
+    {
+     "item": "unload with keep-alive 0",
+     "result": "pass",
+     "evidence": "question answered in 0.4s; ollama ps after: empty"
+    },
+    {
+     "item": "unreachable engine port",
+     "result": "pass",
+     "evidence": "GET /ai engine_not_running \"The AI engine is not running.\"; ask: 502 {\"error\":{\"code\":\"ENGINE_NOT_RUNNING\",\"message\":\"The AI engine is not running. Start Ollama, then try again.\"}}; port restored: running"
+    }
+   ]
+  }
+ }
+}

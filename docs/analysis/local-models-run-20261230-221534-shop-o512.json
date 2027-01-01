@@ -1,0 +1,686 @@
+{
+ "started": "2026-12-30 22:15",
+ "commit": "dd88aae",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "shop",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 12,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "Q1",
+     "type": "shop",
+     "question": "How many customers are there in each city?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you want the number of customers per city based on their current address, or do you mean the number of orders shipped to each city?",
+     "options": [
+      "Current address",
+      "Order shipping destination"
+     ],
+     "outcome": "asked",
+     "seconds": 6.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To answer this question accurately, I need to know whether you want the count of customers per city based on their current address (c_city) or if you meant something else.",
+     "assumptions": [
+      "I assume 'each city' refers to the customer's city of residence (c_city column), not the order shipping location."
+     ],
+     "details": {
+      "promptChars": 2823,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6233,
+      "promptTokens": 755,
+      "outputTokens": 178,
+      "loadMs": 0,
+      "promptMs": 3408,
+      "outputMs": 2822
+     },
+     "prompt_tokens_per_call": 755
+    },
+    {
+     "id": "Q2",
+     "type": "shop",
+     "question": "How many orders are there in each status? Show the status name.",
+     "expect": "rows",
+     "asked": false,
+     "outcome": "cannot_answer",
+     "seconds": 5.7,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The database schema does not contain a table named 'status' to display status names, nor does it define any columns for ordering or grouping by status.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2844,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 5693,
+      "promptTokens": 760,
+      "outputTokens": 137,
+      "loadMs": 0,
+      "promptMs": 3469,
+      "outputMs": 2222
+     },
+     "prompt_tokens_per_call": 760
+    },
+    {
+     "id": "Q3",
+     "type": "shop",
+     "question": "How many products are there in each category?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you want the total count of products in each category, or only the count of products that have been ordered?",
+     "options": [
+      "Total products in each category",
+      "Products with at least one order in each category"
+     ],
+     "outcome": "asked",
+     "seconds": 6.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To get an accurate count of products per category, I need to know whether you want the total number of products in each category or only those that have been sold (orders).",
+     "assumptions": [
+      "You mean all products currently in the database, not just ones with sales history."
+     ],
+     "details": {
+      "promptChars": 2826,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6156,
+      "promptTokens": 755,
+      "outputTokens": 166,
+      "loadMs": 0,
+      "promptMs": 3485,
+      "outputMs": 2668
+     },
+     "prompt_tokens_per_call": 755
+    },
+    {
+     "id": "Q4",
+     "type": "shop",
+     "question": "What is the total sales value for orders dated in 2026?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you want to include cancelled and returned orders in the sales total? If so, please confirm. Otherwise, I will exclude them.",
+     "options": [
+      "Include all orders (including cancellations/returns) in the total.",
+      "Exclude only cancelled and returned orders from the total.",
+      "Include only new orders (N status) in the total.",
+      "Include only shipped orders (S status) in the total."
+     ],
+     "outcome": "asked",
+     "seconds": 8.7,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query sums the total order values for all orders dated between January 1, 2026, and December 30, 2026. Note that this includes both cancelled and returned orders because they are not excluded from the sales calculation.",
+     "assumptions": [
+      "The user means 'last month' as of today (December 30, 2026), which corresponds to January 1, 2026, in the SQL date range.",
+      "Cancelled and returned orders are included in the sales total because they are not excluded from the calculation."
+     ],
+     "details": {
+      "promptChars": 2836,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 8723,
+      "promptTokens": 762,
+      "outputTokens": 329,
+      "loadMs": 0,
+      "promptMs": 3472,
+      "outputMs": 5249
+     },
+     "prompt_tokens_per_call": 762
+    },
+    {
+     "id": "Q5",
+     "type": "shop",
+     "question": "Which 5 products have the highest total sales value?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which 5 products have the highest total sales value? Please clarify: (1) Do you want to include cancelled and returned orders in the calculation, or only New status orders? (2) Does 'Last month' refer to the order date or the ship date?",
+     "options": [
+      "Include all orders (including cancelled/returned) but use the order date for 'last month'.",
+      "Include only New status orders and use the order date for 'last month'.",
+      "Include all orders (including cancelled/returned) but use the ship date for 'last month'.",
+      "Include only New status orders and use the ship date for 'last month'."
+     ],
+     "outcome": "asked",
+     "seconds": 8.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate total sales correctly, I need to know whether you want the sum of all order lines (including cancelled and returned orders) or only the sales from New status orders. Also, please confirm if 'Last month' refers to the order date or the ship date.",
+     "assumptions": [
+      "Assuming 'New message' means 'last month' for both order date and ship date, as no clarification was provided."
+     ],
+     "details": {
+      "promptChars": 2833,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 8193,
+      "promptTokens": 757,
+      "outputTokens": 293,
+      "loadMs": 0,
+      "promptMs": 3479,
+      "outputMs": 4712
+     },
+     "prompt_tokens_per_call": 757
+    },
+    {
+     "id": "Q6",
+     "type": "shop",
+     "question": "Total sales value by customer segment.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column should be used to calculate the sales value for each customer segment? The options are 'order_date' or 'ship_date'. Please specify which one you prefer so I can provide an accurate result.",
+     "options": [
+      "Order Date",
+      "Ship Date"
+     ],
+     "outcome": "asked",
+     "seconds": 6.2,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate total sales value correctly, I need to know whether you want the sum of sales calculated based on the order date or the ship date for each segment.",
+     "assumptions": [
+      "Assumption: Sales are calculated using the order date (o_dt) as the reference point."
+     ],
+     "details": {
+      "promptChars": 2819,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6235,
+      "promptTokens": 753,
+      "outputTokens": 170,
+      "loadMs": 0,
+      "promptMs": 3403,
+      "outputMs": 2830
+     },
+     "prompt_tokens_per_call": 753
+    },
+    {
+     "id": "Q7",
+     "type": "shop",
+     "question": "How many orders were placed in March 2026? Count every order, whatever its status.",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Do you mean orders placed on March 1st or orders shipped in March?",
+     "options": [
+      "orders placed on March 1st",
+      "orders shipped in March"
+     ],
+     "outcome": "asked",
+     "seconds": 6.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query counts all orders placed on or after March 1, 2026 and before April 1, 2026. Since today is December 30, 2026, this captures the full month of March.",
+     "assumptions": [
+      "'o_dt' represents the order date; if it meant ship date, the count would be different."
+     ],
+     "details": {
+      "promptChars": 2863,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6761,
+      "promptTokens": 767,
+      "outputTokens": 196,
+      "loadMs": 0,
+      "promptMs": 3554,
+      "outputMs": 3204
+     },
+     "prompt_tokens_per_call": 767
+    },
+    {
+     "id": "Q8",
+     "type": "shop",
+     "question": "For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Which date column should be used for 'today' if you want to include only orders shipped after this specific date?",
+     "options": [
+      "Order Date",
+      "Ship Date",
+      "Both"
+     ],
+     "outcome": "asked",
+     "seconds": 6.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "The query calculates the average number of days between the order date and the ship date for all shipped orders on or after today, rounded to two decimal places.",
+     "assumptions": [
+      "\"Today\" refers to 2026-12-30 as specified in the user's message."
+     ],
+     "details": {
+      "promptChars": 2898,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6406,
+      "promptTokens": 771,
+      "outputTokens": 179,
+      "loadMs": 0,
+      "promptMs": 3498,
+      "outputMs": 2906
+     },
+     "prompt_tokens_per_call": 771
+    },
+    {
+     "id": "Q9",
+     "type": "shop",
+     "question": "What is the total amount paid by each payment mode?",
+     "expect": "rows",
+     "asked": true,
+     "clarify": "Should 'Last month' mean the order date or the ship date?",
+     "options": [
+      "Order Date",
+      "Ship Date"
+     ],
+     "outcome": "asked",
+     "seconds": 6.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To get the total paid by each payment mode, I need to sum up the amounts for every record in the pay_txn table grouped by their payment method. However, before I do that, could you clarify: should 'Last month' refer to the order date or the ship date? This matters because the data might be from different time periods.",
+     "assumptions": [
+      "Assuming 'Last month' refers to the order date (o_dt) unless specified otherwise."
+     ],
+     "details": {
+      "promptChars": 2832,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 6431,
+      "promptTokens": 757,
+      "outputTokens": 181,
+      "loadMs": 0,
+      "promptMs": 3432,
+      "outputMs": 2997
+     },
+     "prompt_tokens_per_call": 757
+    },
+    {
+     "id": "Q10",
+     "type": "shop",
+     "question": "Show total sales last month.",
+     "expect": "clarify",
+     "asked": true,
+     "clarify": "Which date column should I use for 'last month': the order date (`o_dt`) or the ship date (`ship_dt`)?",
+     "options": [
+      "Use the order date to include orders placed in December 2025.",
+      "Use the ship date to only include orders shipped in December 2025."
+     ],
+     "outcome": "asked-again",
+     "seconds": 15.3,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "I used the order date because you specified that. This calculates sales for orders placed between November and December 2026, excluding any cancelled or returned transactions.",
+     "assumptions": [
+      "The discount calculation is applied to the line total (qty * rate - disc_pct), not just the subtotal."
+     ],
+     "details": {
+      "promptChars": 2979,
+      "tableCount": 6,
+      "modelCalls": 2,
+      "modelMs": 15325,
+      "promptTokens": 1549,
+      "outputTokens": 523,
+      "loadMs": 0,
+      "promptMs": 6987,
+      "outputMs": 8335
+     },
+     "prompt_tokens_per_call": 797
+    },
+    {
+     "id": "Q11",
+     "type": "shop",
+     "question": "Who are our best customers?",
+     "expect": "clarify",
+     "asked": true,
+     "clarify": "Do you want the top 5 customers by their total sales value, or would you prefer to see the top 5 by order date or ship date?",
+     "options": [
+      "Top 5 by total sales value",
+      "Top 5 by order date",
+      "Top 5 by ship date"
+     ],
+     "outcome": "asked-again",
+     "seconds": 14.1,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate total sales value, we need to sum (quantity \u00d7 rate) minus the discount for each order line. Since you asked for the top 5 customers by this metric, I will assume 'Last month' refers to the order date unless you specify otherwise.",
+     "assumptions": [
+      "The term 'Last month' refers to the order date column (o_dt), not the ship date."
+     ],
+     "details": {
+      "promptChars": 3018,
+      "tableCount": 6,
+      "modelCalls": 2,
+      "modelMs": 14048,
+      "promptTokens": 1559,
+      "outputTokens": 429,
+      "loadMs": 0,
+      "promptMs": 7027,
+      "outputMs": 7016
+     },
+     "prompt_tokens_per_call": 807
+    },
+    {
+     "id": "Q12",
+     "type": "shop",
+     "question": "What is the profit margin by product?",
+     "expect": "cannot_answer",
+     "asked": true,
+     "clarify": "Which date column should be used for 'Last month' in your calculation: the order date (o_dt) or the ship date (ship_dt)?",
+     "options": [
+      "Order date (o_dt)",
+      "Ship date (ship_dt)"
+     ],
+     "outcome": "asked-not-cannot",
+     "seconds": 8.4,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "To calculate the profit margin by product, I need to know which date column you prefer: 'Last month' should refer to the order date or the ship date?",
+     "assumptions": [
+      "If no clarification is provided, I will assume 'order date' for 'Last month'."
+     ],
+     "details": {
+      "promptChars": 2818,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 8349,
+      "promptTokens": 754,
+      "outputTokens": 315,
+      "loadMs": 0,
+      "promptMs": 3423,
+      "outputMs": 4924
+     },
+     "prompt_tokens_per_call": 754
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "shop",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 12,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "Q1",
+     "type": "shop",
+     "question": "How many customers are there in each city?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      6,
+      6
+     ],
+     "outcome": "correct",
+     "seconds": 4.8,
+     "sql": "SELECT c_city, COUNT(*) FROM public.cust_mst GROUP BY c_city",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "This query counts the number of customers in each city. The GROUP BY clause groups the rows by the city column, and the COUNT(*) function counts the number of rows in each group.",
+     "assumptions": [
+      "The city column exists in the cust_mst table."
+     ],
+     "details": {
+      "promptChars": 2823,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 4732,
+      "dbMs": 28,
+      "promptTokens": 723,
+      "outputTokens": 136,
+      "loadMs": 1,
+      "promptMs": 2939,
+      "outputMs": 1787
+     },
+     "prompt_tokens_per_call": 723
+    },
+    {
+     "id": "Q2",
+     "type": "shop",
+     "question": "How many orders are there in each status? Show the status name.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.5,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q3",
+     "type": "shop",
+     "question": "How many products are there in each category?",
+     "expect": "rows",
+     "asked": false,
+     "rows": [
+      5,
+      5
+     ],
+     "outcome": "correct",
+     "seconds": 2.2,
+     "sql": "SELECT p_cat, COUNT(p_id) AS num_products FROM public.prd_mst GROUP BY p_cat ORDER BY num_products DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "This query counts the number of products in each category using the COUNT function on the p_id column. The GROUP BY clause groups the results by the p_cat column, and the ORDER BY clause sorts the results in descending order based on the count.",
+     "assumptions": [
+      "The p_cat column exists in the prd_mst table."
+     ],
+     "details": {
+      "promptChars": 2826,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2118,
+      "dbMs": 31,
+      "promptTokens": 723,
+      "outputTokens": 160,
+      "loadMs": 0,
+      "promptMs": 71,
+      "outputMs": 2045
+     },
+     "prompt_tokens_per_call": 723
+    },
+    {
+     "id": "Q4",
+     "type": "shop",
+     "question": "What is the total sales value for orders dated in 2026?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q5",
+     "type": "shop",
+     "question": "Which 5 products have the highest total sales value?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 7.0,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q6",
+     "type": "shop",
+     "question": "Total sales value by customer segment.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.8,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q7",
+     "type": "shop",
+     "question": "How many orders were placed in March 2026? Count every order, whatever its status.",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.7,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q8",
+     "type": "shop",
+     "question": "For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q9",
+     "type": "shop",
+     "question": "What is the total amount paid by each payment mode?",
+     "expect": "rows",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q10",
+     "type": "shop",
+     "question": "Show total sales last month.",
+     "expect": "clarify",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.6,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q11",
+     "type": "shop",
+     "question": "Who are our best customers?",
+     "expect": "clarify",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.7,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    },
+    {
+     "id": "Q12",
+     "type": "shop",
+     "question": "What is the profit margin by product?",
+     "expect": "cannot_answer",
+     "asked": false,
+     "note": "502 {\"error\":{\"code\":\"MODEL_ERROR\",\"message\":\"The model reply was cut off. Raise the longest answer in Settings, Advanced.\"}}",
+     "outcome": "unusable",
+     "seconds": 6.9,
+     "sql": "",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "",
+     "assumptions": [],
+     "details": null,
+     "prompt_tokens_per_call": null
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.6 GB 100% CPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [],
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 512,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": 1,
+  "data_sharing": "on",
+  "limit": "none"
+ }
+}

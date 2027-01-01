@@ -1,0 +1,62 @@
+.env
+/data/
+*.db
+*.db-*
+bin/
+obj/
+target/
+.DS_Store
+
+# Never committed: images, PDFs and office documents (Markdown stays tracked)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.heic
+*.ico
+*.svg
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.odt
+*.ods
+*.odp
+*.rtf
+# The one exception: the app needs it in a fresh clone
+!web/favicon.svg
+
+# Local evidence, the live app, models and test output
+docs/screenshots/
+.live/
+*.gguf
+tools/llama/
+TestResults/
+test-results/
+playwright-report/
+*.log
+
+# Server secrets of the hosted demo (deploy/env.prod.example names them)
+.env.prod
+
+# Secrets, keys, local databases and logs
+.env.*
+!.env.example
+!.env.example.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.db-wal
+*.db-shm
+*.sqlite*
+*.pyc
+__pycache__/
+**/Logs/

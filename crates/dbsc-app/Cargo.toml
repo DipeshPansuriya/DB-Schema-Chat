@@ -1,0 +1,23 @@
+[package]
+name = "dbsc-app"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+axum.workspace = true
+dbsc-ai.workspace = true
+dbsc-core.workspace = true
+dbsc-db.workspace = true
+dbsc-web.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "sync", "time"] }
+tower.workspace = true

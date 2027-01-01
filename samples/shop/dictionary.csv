@@ -1,0 +1,9 @@
+table,column,meaning,joins_to,values
+cust_mst,,One row per customer,,
+cust_mst,c_nm,Customer name,,
+cust_mst,c_city,City of the customer,,
+cust_mst,c_seg,Customer segment,,
+ord_hdr,sts,Order status,,N=New; S=Shipped; C=Cancelled; R=Returned
+ord_ln,rate,Unit price at the time of the order,,
+ord_ln,disc_pct,Discount percent on the line,,
+pay_txn,o_id,Order that was paid (no foreign key),ord_hdr.o_id,
