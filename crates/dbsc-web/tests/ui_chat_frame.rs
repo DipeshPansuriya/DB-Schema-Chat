@@ -148,7 +148,7 @@ fn a_handed_over_question_is_used_once_or_dropped() {
     assert!(route.find("chatNext.ask = null;").expect("cleared") < route.find("await ").expect("a call"));
     assert!(route.contains("await tabs[tab][2](view, id, handed);"));
     let ask = part("async function ask(", "async function askAgain(");
-    assert!(ask.starts_with("async function ask(view, id, next)") && !ask.contains("chatNext"));
+    assert!(ask.starts_with("async function ask(view, id, next)") && !ask.contains("chatNext.ask"));
 }
 
 /// docs/NEW-LOOK.md 3.9: the line under the question box says it in plain words.

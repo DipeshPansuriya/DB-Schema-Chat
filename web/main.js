@@ -2,6 +2,8 @@ async function route() {
   // What Home handed to Chat is for this drawing alone: one that fails does not send it later.
   const handed = chatNext.ask;
   chatNext.ask = null;
+  // What is left behind is stopped: a chat's rows must not keep the person busy.
+  stopQuietRun();
   const [, page, id, tab] = location.hash.split('?')[0].split('/');
   // A fresh container per route: a slow screen that was left behind cannot draw into the new one.
   const view = el('div', { className: 'page' });

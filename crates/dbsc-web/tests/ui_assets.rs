@@ -219,7 +219,9 @@ fn a_workspace_without_a_connection_is_not_asked_for_one() {
 #[test]
 fn notes3292_focus_goes_to_the_question_box_after_cancel() {
     // Both Cancel buttons leave the screen with their request, so the keyboard is put on the question box.
-    assert_eq!(APP_JS.matches("if (cancel.signal.aborted) question.focus();").count(), 2);
+    assert!(APP_JS.contains("if (cancel.signal.aborted) question.focus();"));
+    // Not for a run that was stopped because its chat was left: that one is not on the screen any more.
+    assert!(APP_JS.contains("if (cancel.signal.aborted && after.isConnected) question.focus();"));
 }
 
 #[test]

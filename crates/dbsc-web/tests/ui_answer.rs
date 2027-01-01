@@ -80,7 +80,7 @@ fn notes3292_run_this_sql_has_a_cancel() {
     // The same button, signal and outcome as the Cancel of a question: a dropped call, then "Cancelled.".
     let run = part("button('Run this SQL'", "return { node: el('section', { className: 'sql' }");
     for text in [
-        "const cancel = new AbortController();",
+        "const go = async (fromCard, quiet, cancel = new AbortController()) => {",
         "button('Cancel', 'small', null, () => cancel.abort())",
         "api('POST', `/workspaces/${id}/run`, { messageId: answer.messageId, sql }, cancel.signal)",
         "cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error)",

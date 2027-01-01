@@ -200,11 +200,10 @@ function answerCard(context, userText, answer) {
     let running = false;
     // The result is drawn on the card. How the run goes is said there, and in Details when it was started there.
     // `quiet`: the run the screen makes by itself when a chat is opened, which does not move the page. True with rows.
-    const go = async (fromCard, quiet) => {
+    const go = async (fromCard, quiet, cancel = new AbortController()) => {
       if (running) return false;
       running = true;
       run.disabled = true;
-      const cancel = new AbortController();
       const both = make => {
         after.replaceChildren(make());
         status.replaceChildren(...(fromCard ? [] : [make()]));
@@ -232,7 +231,7 @@ function answerCard(context, userText, answer) {
       } catch (error) {
         both(() => (cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error)));
         runSlot.hidden = false;
-        if (cancel.signal.aborted) question.focus();
+        if (cancel.signal.aborted && after.isConnected) question.focus();
         return false;
       } finally {
         running = false;
@@ -351,7 +350,7 @@ function answerCard(context, userText, answer) {
           : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
         if (answer.status === 'answered' && !noRun) {
           runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)));
-          rerun = () => block.go(true, true);
+          rerun = cancel => block.go(true, true, cancel);
         }
         reply.append(runSlot);
       }

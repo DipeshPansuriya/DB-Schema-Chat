@@ -86,7 +86,7 @@ fn the_latest_answer_of_an_opened_chat_reads_its_rows_once_by_the_run_of_the_but
     // The same run as the button, offered only where the button is: answered, connected, no rows kept.
     has(&[
         "if (answer.status === 'answered' && !noRun) {",
-        "rerun = () => block.go(true, true);",
+        "rerun = cancel => block.go(true, true, cancel);",
         "return { turn, details: panel, rerun };",
     ]);
     let load = part("const load = async pressed => {", "const chats = el('details'");
@@ -94,7 +94,7 @@ fn the_latest_answer_of_an_opened_chat_reads_its_rows_once_by_the_run_of_the_but
     // Only for a chat opened by a press: an address that came from somewhere else leaves the button.
     assert!(load.contains("if (!again || !pressed) return;"), "{load}");
     assert!(load.contains("if (!ok && mine === loads) earlier.hidden = false;"), "{load}");
-    assert_eq!(APP_JS.matches("rerun()").count() + APP_JS.matches("again()").count(), 1);
+    assert_eq!(APP_JS.matches("rerun()").count() + APP_JS.matches("again(cancel)").count(), 1);
 }
 
 #[test]
@@ -112,6 +112,32 @@ fn only_a_press_inside_the_app_opens_a_chat_that_runs_by_itself() {
         "await load(next?.id === String(id) && next.chat === wanted);",
         "load(true);",
     ]);
+}
+
+#[test]
+fn the_run_of_an_opened_chat_stops_on_leaving_and_never_holds_a_question_back() {
+    let script = format!(
+        "{}\nconst busy = () => Object.assign(new Error(), {{ code: 'BUSY' }});\n\
+         const run = async (failures) => {{ let sent = 0; const send = async () => {{ if (sent++ < failures) throw busy(); return 'answer'; }};\n\
+         try {{ return [await pastStoppedRun(send, () => {{}}), sent]; }} catch (e) {{ return [e.code, sent]; }} }};\n\
+         (async () => {{ const out = [await run(1)]; const cancel = new AbortController(); chatNext.quiet = cancel; stopQuietRun();\n\
+         out.push(cancel.signal.aborted, chatNext.quiet, await run(1), await run(2));\n\
+         process.stdout.write(JSON.stringify(out)); }})();\n",
+        marked("handed to Chat"),
+    );
+    // With no run stopped, BUSY is shown as it is. Just after one, the question is sent once more.
+    assert_eq!(node(&script), json!([["BUSY", 1], true, null, ["answer", 2], ["BUSY", 2]]));
+    let load = part("const load = async pressed => {", "const chats = el('details'");
+    // Another chat, a new one, and a question sent stop it; so does another screen.
+    assert!(load.contains("stopQuietRun();"), "{load}");
+    has(&[
+        "const answer = await pastStoppedRun(() => api('POST', `/workspaces/${id}/ask`,",
+        "// What is left behind is stopped: a chat's rows must not keep the person busy.\n  stopQuietRun();",
+        // The same signal as the Cancel button of the card, which also stops it.
+        "const go = async (fromCard, quiet, cancel = new AbortController()) => {",
+        "if (cancel.signal.aborted && after.isConnected) question.focus();",
+    ]);
+    assert_eq!(APP_JS.matches("stopQuietRun();").count(), 3);
 }
 
 #[test]

@@ -8,7 +8,24 @@ const CHATS_FOLD = '(max-width: 66rem)';
 //                                           sends it.
 //   #/w/<workspaceId>/ask?chat=<number>     opens that chat.
 // ---- handed to Chat ----
-const chatNext = { ask: null }; // what a press on another screen left for the Chat screen
+// `ask`: what a press on another screen left for the Chat screen. `quiet`: stops the run the screen made by itself.
+const chatNext = { ask: null, quiet: null, stopped: 0 };
+function stopQuietRun() {
+  if (!chatNext.quiet) return;
+  chatNext.quiet.abort();
+  chatNext.quiet = null;
+  chatNext.stopped = Date.now();
+}
+// The server frees the person a moment after a stopped run: a question refused as busy just then is sent once more.
+async function pastStoppedRun(send, wait = () => new Promise(done => setTimeout(done, 1000))) {
+  try {
+    return await send();
+  } catch (error) {
+    if (error.code !== 'BUSY' || Date.now() - chatNext.stopped > 10000) throw error;
+    await wait();
+    return send();
+  }
+}
 // A press on a link to a chat: only a chat opened by a press reads its rows by itself. A press that opens another tab
 // or window leaves nothing here.
 function pressedChat(event, id, chat) {
@@ -144,6 +161,7 @@ async function ask(view, id, next) {
     if (!text || action.disabled) return;
     action.disabled = true;
     status.replaceChildren();
+    stopQuietRun();
     empty.hidden = true;
     clearSample();
     if (!log.childElementCount) panel.clear();
@@ -155,8 +173,8 @@ async function ask(view, id, next) {
     waiting.style.scrollMarginBottom = `${send.offsetHeight}px`; // keeps Cancel above the fixed question box
     waiting.scrollIntoView({ block: 'end' });
     try {
-      const answer = await api('POST', `/workspaces/${id}/ask`,
-        { conversationId: chat.number, question: text, replyTo: chat.replyTo, ...(tables && { tables }), ...(where.here ? { notice: where.cloud.notice, cloudModel: where.cloud.model, cloudValues: where.values } : {}) }, cancel.signal);
+      const answer = await pastStoppedRun(() => api('POST', `/workspaces/${id}/ask`,
+        { conversationId: chat.number, question: text, replyTo: chat.replyTo, ...(tables && { tables }), ...(where.here ? { notice: where.cloud.notice, cloudModel: where.cloud.model, cloudValues: where.values } : {}) }, cancel.signal));
       chat.number = answer.conversationId;
       question.value = '';
       fit();
@@ -189,6 +207,7 @@ async function ask(view, id, next) {
   // `pressed`: the chat was opened by a press in the app, not by an address alone.
   const load = async pressed => {
     const mine = ++loads;
+    stopQuietRun();
     log.replaceChildren();
     status.replaceChildren();
     clearSample();
@@ -202,15 +221,19 @@ async function ask(view, id, next) {
     if (!chat.number) { offer(await savedList()); return; }
     try {
       const messages = await api('GET', `/workspaces/${id}/conversations/${chat.number}`);
-      // Another chat was opened meanwhile.
-      if (mine !== loads) return;
+      // Another chat or screen was opened meanwhile.
+      if (mine !== loads || !view.isConnected) return;
       messages.forEach(m => show(m.userText, m));
       earlier.hidden = !messages.some(m => m.sql);
       // The latest answer reads its rows again by itself, once each time the chat is pressed open.
       const again = log.lastElementChild?.rerun;
       if (!again || !pressed) return;
       earlier.hidden = true;
-      again().then(ok => { if (!ok && mine === loads) earlier.hidden = false; });
+      const cancel = chatNext.quiet = new AbortController();
+      again(cancel).then(ok => {
+        if (chatNext.quiet === cancel) chatNext.quiet = null;
+        if (!ok && mine === loads) earlier.hidden = false;
+      });
     } catch (error) {
       status.replaceChildren(formError(error));
     }
