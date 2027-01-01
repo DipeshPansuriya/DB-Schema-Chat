@@ -4,7 +4,7 @@
 mod screen;
 
 use dbsc_web::{APP_CSS, APP_JS};
-use screen::{has, matches};
+use screen::{has, matches, part};
 
 #[test]
 fn the_sign_in_screen_has_its_own_title() {
@@ -84,8 +84,8 @@ fn a_question_asked_on_home_is_sent_once_and_a_recent_one_only_opens() {
         "el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)",
         "askInChat(w.id, c.title)",
         // Typed, picked from the tiles, or "Run again": sent, and a second press while leaving sends nothing more.
-        "once(() => askInChat(chosen.id, words, true))",
-        "once(() => askInChat(open.id, text, true))",
+        "once(() => askInChat(chosen.id, words, told))",
+        "once(() => askInChat(open.id, text, told))",
         "askInChat(q.workspace.id, q.question, true)",
         "if (sent) return;",
         "if (!words) return input.focus();",
@@ -136,4 +136,23 @@ fn the_next_step_line_and_the_cards_say_the_state_in_plain_words() {
         "shortBadge('From a file', 'From a file, no database')",
         "shortBadge('Not read yet', 'Connected, tables not read yet', 'warn')",
     ]);
+}
+
+#[test]
+fn home_says_where_a_question_goes_in_the_words_of_chat() {
+    let line = part("function whereLine(", "const dollars = ");
+    let script = format!(
+        "const here = t => t, away = () => false;\n{line}\n\
+         const ai = {{ models: [{{ id: 'm', name: 'Small' }}], selected: 'm', engine: {{ state: 'running' }} }};\n\
+         const cloud = {{ to: 'Acme', name: 'Big', far: false }};\n\
+         process.stdout.write(JSON.stringify([{{ cloud }}, {{ cloud, here: true }}, {{ cloud, here: true, values: true }}].map(w => whereLine(ai, w))));\n"
+    );
+    let out = std::process::Command::new("node").arg("-e").arg(script).output().expect("node is needed");
+    assert!(out.status.success(), "node failed");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        r#"["Small AI, on this computer","Big at Acme. Your question leaves this computer.","Big at Acme. Your question and sample values leave this computer."]"#
+    );
+    // One helper for both screens, and Home says it for the chosen workspace.
+    has(&["const source = whereLine(ai, where);", "goes.textContent = whereLine(ai, whereOf(ai, workspace.settings));"]);
 }

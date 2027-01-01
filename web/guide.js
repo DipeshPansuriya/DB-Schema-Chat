@@ -90,11 +90,21 @@ function askBox(ready, open, read) {
   if (where) where.value = String(open.id);
   const send = el('button', { type: 'submit', className: 'primary' }, icon('send'), el('span', {}, 'Ask'));
   const asking = el('form', { className: 'askform' }, where || el('span', { className: 'where', title: open.name }, open.name), input, send);
+  // Where the question goes is said before the press. Until it is known, a press only takes the words to Chat.
+  const goes = el('p', { className: 'muted small', role: 'status' });
+  let told = false;
+  const sayWhere = async open => {
+    [told, goes.textContent] = [false, ''];
+    const [ai, workspace] = await Promise.all([api('GET', '/ai'), api('GET', `/workspaces/${open.id}`)]);
+    if (open !== chosen) return;
+    goes.textContent = whereLine(ai, whereOf(ai, workspace.settings));
+    told = true;
+  };
   asking.addEventListener('submit', event => {
     event.preventDefault();
     const words = input.value.trim();
     if (!words) return input.focus();
-    once(() => askInChat(chosen.id, words, true));
+    once(() => askInChat(chosen.id, words, told));
   });
   const note = el('p', { className: 'muted small', hidden: !fromFile(open) }, 'Tables from a file: you get the SQL, not the numbers.');
   const tiles = el('div', { className: 'asks', role: 'group', ariaLabel: 'Questions to start with' });
@@ -107,15 +117,17 @@ function askBox(ready, open, read) {
     if (open !== chosen) return;
     const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
     const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
-    tiles.replaceChildren(...texts.map(text => button(text, 'chip', 'chat', () => once(() => askInChat(open.id, text, true)))));
+    tiles.replaceChildren(...texts.map(text => button(text, 'chip', 'chat', () => once(() => askInChat(open.id, text, told)))));
   };
+  sayWhere(open).catch(() => {});
   showStarters(open).catch(() => {});
   if (where) where.addEventListener('change', () => {
     chosen = ready.find(w => String(w.id) === where.value);
     note.hidden = !fromFile(chosen);
+    sayWhere(chosen).catch(() => {});
     showStarters(chosen).catch(() => {});
   });
-  const box = el('section', { className: 'askbox' }, homeTitle(), asking, note, tiles);
+  const box = el('section', { className: 'askbox' }, homeTitle(), asking, goes, note, tiles);
   box.setAttribute('aria-labelledby', 'h-ask');
   return box;
 }

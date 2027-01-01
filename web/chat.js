@@ -114,7 +114,6 @@ async function ask(view, id, next) {
   // The stored descriptions, as last read: what "Used in this answer" shows.
   const known = { doc };
   const where = whereOf(ai, workspace.settings);
-  const { to, name: model } = where.cloud;
   // Opening Chat loads the model, so the first question does not wait for it. Not for a workspace answered elsewhere.
   if (chosen && !where.here) api('POST', '/ai/load').catch(() => {});
   const log = el('div', { id: 'log', ariaLive: 'polite' });
@@ -143,10 +142,7 @@ async function ask(view, id, next) {
 
   const status = el('div', { role: 'status' });
   const action = el('button', { className: 'primary send iconbtn', ariaLabel: 'Ask', title: 'Ask (Enter)' }, icon('send'));
-  const source = where.values ? here(`${model} at ${to}. Your question and sample values leave this computer.`)
-    : where.here ? here(`${model} at ${to}. Your question leaves this computer.`)
-    : chosen ? (where.cloud.far ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
-    : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'The AI is not running';
+  const source = whereLine(ai, where);
   // A phone has no room for the line, unless the question leaves the computer.
   const local = chosen && !where.here && !where.cloud.far;
   const examples = el('div', { className: 'chips' });

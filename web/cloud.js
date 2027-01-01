@@ -25,6 +25,16 @@ function whereOf(ai, settings) {
   return { cloud, kept, here, values: here && settings.shareDataValues === true && settings.shareDataValuesCloud === true };
 }
 
+// The line by a question box that says where a question of this workspace goes. The same words on Chat and on Home.
+function whereLine(ai, where) {
+  const { to, name: model } = where.cloud;
+  const chosen = ai.models.find(m => m.id === ai.selected);
+  return where.values ? here(`${model} at ${to}. Your question and sample values leave this computer.`)
+    : where.here ? here(`${model} at ${to}. Your question leaves this computer.`)
+    : chosen ? (where.cloud.far ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
+    : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'The AI is not running';
+}
+
 const dollars = micro => `$${(micro / 1e6).toFixed(4)}`;
 
 // The source that wrote an answer, or null for this computer and for a saved question.
