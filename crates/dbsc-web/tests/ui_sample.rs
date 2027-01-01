@@ -130,7 +130,7 @@ fn a_workspace_row_of_home_is_one_line_with_the_full_words_in_its_title() {
     let css = include_str!("../../../web/guide.css");
     assert!(css.contains(".space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }"));
     // The columns of the sample, although the delete button takes a part of the row.
-    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.75rem;"));
+    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.5rem;"));
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn no_starter_chip_is_cut() {
     let css = include_str!("../../../web/chat.css");
     assert!(css.contains(".composer .chips button.shrink > span, .composer .chips.open button > span { display: block; white-space: normal; -webkit-line-clamp: none; }"));
     // "Fewer" stays in sight over a long list.
-    assert!(css.contains(".composer .chips.open button.more-chip { flex: 0 0 auto; position: sticky; bottom: 0; background: var(--surface); }"));
+    assert!(css.contains(".composer .chips.open button.more-chip { flex: 1 1 100%; position: sticky; bottom: 0; background: var(--surface); }"));
 }
 
 #[test]

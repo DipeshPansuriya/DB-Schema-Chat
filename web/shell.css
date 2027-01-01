@@ -52,6 +52,8 @@ p.small { font-size: var(--fs-s); }
 @media (max-width: 52rem) {
   :root { --bottom: 3.75rem; }
   body:not(.signed-out) { padding-bottom: var(--bottom); }
+  /* The page and the room under it for the bottom bar are one window, so a short screen does not scroll. */
+  body:not(.signed-out) #shell { min-height: calc(100dvh - var(--bottom)); }
   .topbar { position: static; padding-block: var(--s1); }
   .nav { position: fixed; inset: auto 0 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; background: var(--surface); border-top: 1px solid var(--line); padding: var(--s1); }
   .nav > a, .more-button { flex-direction: column; justify-content: center; gap: 0; width: 100%; min-height: 3.25rem; padding: 0; font-size: .75rem; }

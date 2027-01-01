@@ -46,7 +46,7 @@
 .composer .chips button.shrink { flex-shrink: 1; min-width: 0; }
 .composer .chips button.shrink > span, .composer .chips.open button > span { display: block; white-space: normal; -webkit-line-clamp: none; }
 .composer .chips button.more-chip { flex: 0 0 auto; color: var(--muted); }
-.composer .chips.open { flex-wrap: wrap; max-height: 40dvh; overflow-y: auto; }
+.composer .chips.open { flex-wrap: wrap; max-height: 50dvh; overflow-y: auto; }
 .ask { display: flex; gap: var(--s2); align-items: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); padding: var(--s1) var(--s1) var(--s1) var(--s3); box-shadow: var(--shadow); }
 .ask:focus-within { outline: var(--focus) solid var(--accent); outline-offset: 1px; }
 .ask textarea:not([hidden]) { border: 0; outline: 0; resize: none; background: transparent; padding-inline: var(--s1); }
@@ -117,7 +117,7 @@
   /* Two lines at most, as on the sample. */
   .composer .chips button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .composer .chips.open button { flex: 1 1 100%; }
-  .composer .chips.open button.more-chip { flex: 0 0 auto; position: sticky; bottom: 0; background: var(--surface); }
+  .composer .chips.open button.more-chip { flex: 1 1 100%; position: sticky; bottom: 0; background: var(--surface); }
 }
 
 /* Starter questions: the second heading takes its own line among the buttons. */

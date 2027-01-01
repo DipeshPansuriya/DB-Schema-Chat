@@ -1,6 +1,6 @@
 /* Your tables, as the approved sample: search and a dense list at the left with the picked table's columns under it,
    the map beside them, one save bar at the foot. Everything is under .yt, the form of this screen. */
-.page:has(> .yt) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h)); }
+.page:has(> .yt) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h) - var(--bottom)); }
 .page:has(> .yt) .page-head { margin-bottom: var(--s4); }
 .page:has(> .yt) .page-head .title { margin-bottom: var(--s1); }
 .yt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -142,6 +142,7 @@
   .yt .holder td { padding: 0; border: 0; white-space: normal; }
   .yt .holder td input:not([type=checkbox]) { min-height: var(--tap); padding: var(--s2) var(--s3); border-color: var(--line); font-size: 1rem; }
   .yt .colhead button { min-height: var(--tap); }
+  .page:has(> .yt) { padding-bottom: var(--s2); }
   .yt .morefolds > summary { display: list-item; min-height: var(--tap); line-height: var(--tap); padding: 0 var(--s4); font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
   .yt .morefolds[open] > summary { margin-bottom: var(--s2); }
   /* A finger's height that does not push the lines of the bar apart. */

@@ -32,7 +32,7 @@
 .new-workspace { margin: 0 0 var(--s4); }
 .cols2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .cols2 section + section { margin-top: var(--s4); }
-.spaces { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.spaces { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .spaces li { display: flex; flex-wrap: wrap; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); }
 .spaces li:hover { border-color: var(--accent); }
 .space { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-height: var(--tap); padding: var(--s2) var(--s4); color: var(--text); text-decoration: none; }
@@ -57,7 +57,7 @@
 @media (min-width: 64rem) {
   .cols2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   /* The delete button stands after the link: its room comes off the last column, so that the others are the sample's. */
-  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.75rem; padding-right: 0; }
+  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.5rem; padding-right: 0; }
   .space > * { justify-self: start; }
 }
 @media (max-width: 40rem) {
