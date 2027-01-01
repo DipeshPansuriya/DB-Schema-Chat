@@ -35,7 +35,7 @@ h1, h2, h3 { line-height: 1.25; margin: 0; letter-spacing: -.011em; text-wrap: b
 h1 { font-size: var(--fs-xl); }
 h2 { font-size: var(--fs-l); }
 h3 { font-size: var(--fs-m); margin: var(--s5) 0 var(--s2); }
-p { margin: 0 0 var(--s3); text-wrap: pretty; }
+p { margin: 0 0 var(--s3); text-wrap: pretty; overflow-wrap: anywhere; }
 p:last-child { margin-bottom: 0; }
 a { color: var(--accent); text-underline-offset: 3px; }
 code, pre { font-family: var(--mono); font-size: var(--fs-s); }
@@ -207,7 +207,7 @@ summary { cursor: pointer; }
 .term .field { margin-bottom: 0; }
 .term > button { margin-top: 1.5rem; }
 .term > .source { grid-column: 1 / -1; }
-.source { margin-top: var(--s1); }
+.source { margin-top: var(--s1); overflow-wrap: anywhere; }
 .sticky-save > .actions { position: sticky; bottom: 0; background: var(--bg); padding: var(--s3) 0; border-top: 1px solid var(--line); z-index: 2; }
 
 /* AI models */

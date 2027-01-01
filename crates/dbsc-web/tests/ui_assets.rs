@@ -1021,6 +1021,9 @@ fn a_long_file_name_in_a_badge_wraps() {
     assert!(!badge.contains("nowrap"), "{badge}");
     assert!(badge.contains("max-width: 100%;"));
     assert!(badge.contains("overflow-wrap: anywhere;"));
+    // Beside the badges, the line under a text and the line about the schema name a file too, also in a wide window.
+    assert!(APP_CSS.contains(".source { margin-top: var(--s1); overflow-wrap: anywhere; }"));
+    assert!(APP_CSS.contains("p { margin: 0 0 var(--s3); text-wrap: pretty; overflow-wrap: anywhere; }"));
 }
 
 #[test]
