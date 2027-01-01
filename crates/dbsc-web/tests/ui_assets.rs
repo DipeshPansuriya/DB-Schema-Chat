@@ -155,11 +155,13 @@ fn v10_a_phone_has_a_bottom_bar_and_a_short_demo_notice() {
     assert!(matches(r"@media \(max-width: 52rem\) \{[\s\S]*?\.nav \{ position: fixed;", APP_CSS));
     assert!(APP_CSS.contains("repeat(auto-fit, minmax(min(17rem, 100%), 1fr))"));
     // Home: its columns and the text of a workspace row may shrink to the window, and long names wrap.
-    has(&[
+    for rule in [
         ".cols2 { display: grid; grid-template-columns: minmax(0, 1fr);",
         ".space { flex: 1 1 0; min-width: 0;",
         ".space > * { max-width: 100%; overflow-wrap: anywhere; }",
-    ]);
+    ] {
+        assert!(APP_CSS.contains(rule), "missing: {rule}");
+    }
 }
 
 /// docs/NEW-LOOK.md 3.1: the bar holds no workspace box; a screen names its workspace under its title, and the link
