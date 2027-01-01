@@ -27,7 +27,7 @@
 .rest .card > h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .card.nothing { max-width: 32rem; }
 /* Files */
-.drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: var(--r2); background: var(--sunken); cursor: pointer; overflow-wrap: anywhere; }
+.drop { width: 100%; max-width: 40rem; position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: var(--r2); background: var(--sunken); cursor: pointer; overflow-wrap: anywhere; }
 .drop > .icon { width: 1.75rem; height: 1.75rem; color: var(--accent); }
 .drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); background: var(--accent-soft); }
 .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -39,7 +39,9 @@
 .files strong, .files span { display: block; }
 /* Database: the choices without a connection, the status of one, and what the app knows. */
 .from:empty { display: none; }
-.choices { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--s4); }
+/* Without a connection the page is one block in the middle, so that no choice or drop zone is stretched. */
+.page.rest:has(> .board.unlinked) { width: 100%; max-width: 68rem; margin-inline: auto; }
+.choices { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 32rem)); justify-content: center; gap: var(--s4); }
 button.choice { justify-content: flex-start; align-items: flex-start; gap: var(--s4); padding: var(--s7); border-radius: var(--r3); text-align: left; box-shadow: var(--shadow); white-space: normal; }
 button.choice:hover { border-color: var(--accent); background: var(--accent-soft); }
 button.choice strong { display: block; font-size: var(--fs-xl); }
