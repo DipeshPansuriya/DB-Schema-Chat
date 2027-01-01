@@ -902,3 +902,19 @@ fn v10_a_phone_has_a_one_row_menu_and_a_short_demo_notice() {
     assert!(APP_CSS.contains("repeat(auto-fill, minmax(min(14rem, 100%), 1fr))"));
     assert!(APP_CSS.contains(".menu { display: none; }"));
 }
+
+#[test]
+fn v6_a_source_names_its_file_when_one_is_kept() {
+    has(&[
+        "function sourceLabel(origin, meaning, workspace, file)",
+        "if (file) return `From the file ${file}`;",
+        "function joinLabel(origin, file)",
+        "file ? `${kind}, from the file ${file}` : kind",
+        // Your tables: tables, columns, glossary words and joins. The names in an answer: the same two.
+        "sourceLabel(target.origin, target[key], workspace, target.file)",
+        "sourceLabel(c.origin, c.meaning, workspace, c.file)",
+        "sourceLabel(term.origin, term.meaning, workspace, term.file)",
+        "sourceLabel(origin(), item.meaning, workspace, item.file)",
+        "badge(joinLabel(j.origin, j.file))",
+    ]);
+}

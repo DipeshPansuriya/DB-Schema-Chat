@@ -660,17 +660,20 @@ async function upload(view, id) {
 }
 
 // The kind of source behind a description: of a table, a column or a glossary word.
-function sourceLabel(origin, meaning, workspace) {
+// `file` is kept for a text read from a file; older documents have none.
+function sourceLabel(origin, meaning, workspace, file) {
   if (!meaning) return 'No description yet';
   if (origin === 'user') return 'You typed this';
+  if (file) return `From the file ${file}`;
   if (!origin) return workspace.schemaSource === 'file' ? 'Comment in the schema file' : 'Comment in the database';
   return 'From an uploaded file';
 }
 
-function joinLabel(origin) {
-  if (origin === 'fk') return 'Foreign key';
-  if (origin === 'diagram' || origin === 'inferred') return 'Guess from a diagram';
-  return origin === 'user' ? 'You typed this' : 'From an uploaded file';
+function joinLabel(origin, file) {
+  const kind = origin === 'fk' ? 'Foreign key' : origin === 'diagram' || origin === 'inferred' ? 'Guess from a diagram' : null;
+  if (kind) return file ? `${kind}, from the file ${file}` : kind;
+  if (origin === 'user') return 'You typed this';
+  return file ? `From the file ${file}` : 'From an uploaded file';
 }
 
 // Changes on a screen that are not saved. The screen that has them sets the check; `route` takes it away.
@@ -724,7 +727,7 @@ async function review(view, id) {
   };
   const bind = (label, target, key) => {
     const [row, input] = field(label, { value: target[key] });
-    row.append(source(() => sourceLabel(target.origin, target[key], workspace)));
+    row.append(source(() => sourceLabel(target.origin, target[key], workspace, target.file)));
     edits.push(() => {
       if (input.value !== target[key]) { target[key] = input.value; target.origin = 'user'; }
     });
@@ -749,7 +752,7 @@ async function review(view, id) {
     });
     return el('div', { className: 'column' },
       el('div', { className: 'name' }, el('code', {}, c.name), el('small', {}, c.type), c.pk && badge('key', 'accent'), excludedMark(c)),
-      el('div', {}, meaning, source(() => sourceLabel(c.origin, c.meaning, workspace))), exclude(c, 'Do not use'));
+      el('div', {}, meaning, source(() => sourceLabel(c.origin, c.meaning, workspace, c.file))), exclude(c, 'Do not use'));
   };
   const summaryText = t => {
     const node = el('small', {});
@@ -788,7 +791,7 @@ async function review(view, id) {
   const joins = doc.joins.map(j => {
     const [confirmRow, input] = check('Confirmed', j.confirmed);
     const [removeRow, remove] = check('Remove', false);
-    const from = badge(joinLabel(j.origin));
+    const from = badge(joinLabel(j.origin, j.file));
     const row = el('li', { ariaLabel: `${j.from} to ${j.to}` },
       el('span', { className: 'grow' }, el('code', {}, j.from), ' to ', el('code', {}, j.to)),
       from,
@@ -824,7 +827,7 @@ async function review(view, id) {
     });
     drop.ariaLabel = `Remove the glossary word ${term.term || 'just added'}`;
     const from = el('small', { className: 'source' });
-    const say = () => { from.textContent = term.term ? sourceLabel(term.origin, term.meaning, workspace) : ''; };
+    const say = () => { from.textContent = term.term ? sourceLabel(term.origin, term.meaning, workspace, term.file) : ''; };
     say();
     const group = el('fieldset', { className: 'term' }, termRow, meaningRow, drop, from);
     terms.append(group);
@@ -1564,7 +1567,7 @@ function described(name, item, origin, workspace, save) {
     const edit = save && button('Edit', 'ghost small', 'edit', open);
     if (edit) edit.ariaLabel = `Edit the description of ${name}`;
     body.replaceChildren(...[item.meaning && el('p', {}, item.meaning),
-      el('small', { className: 'source' }, sourceLabel(origin(), item.meaning, workspace)), edit].filter(Boolean));
+      el('small', { className: 'source' }, sourceLabel(origin(), item.meaning, workspace, item.file)), edit].filter(Boolean));
     return edit;
   };
   function open() {
@@ -1622,7 +1625,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
     const short = end => end.split('.').slice(1).join('.');
     const joins = known.doc.joins.filter(j => inside(j.from) && inside(j.to));
     return joins.length > 0 && el('ul', { className: 'joins' }, ...joins.map(j => el('li', {},
-      el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))), badge(joinLabel(j.origin)))));
+      el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))), badge(joinLabel(j.origin, j.file)))));
   };
   const draw = () => {
     const { tables, gone } = namedInSql(sql(), known.doc);
