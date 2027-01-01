@@ -190,3 +190,9 @@ fn undo_sends_back_the_whole_document_of_before_with_the_current_version() {
     assert!(saving.contains("{ version: current, doc: next }") && saving.contains("await send(() => before);"));
     assert!(saving.contains("const next = structuredClone(doc);"));
 }
+
+/// A removed link moves the numbers of those after it: "This link" would show another one, so the pick is dropped.
+#[test]
+fn a_picked_link_is_let_go_when_the_number_of_links_changes() {
+    has(&["if (only?.joins && doc.joins.length !== linkCount) only = null;", "linkCount = doc.joins.length;"]);
+}

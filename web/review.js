@@ -537,6 +537,7 @@ async function review(view, id) {
     let data = tableMapData(doc);
     const rows = el('div', { className: 'yt-all-links' });
     let only = null; // what was pressed on the picture: { table } or { joins }
+    let linkCount = doc.joins.length;
     const map = diagram(data, start, (what, itself) => {
       // On a phone the links come first and all of them stay until something is pressed.
       if (itself && phone.matches) return;
@@ -567,6 +568,9 @@ async function review(view, id) {
         table && !picked.length ? el('p', { className: 'muted' }, 'No links to other tables.') : '');
     };
     redrawAll = () => {
+      // The numbers of the links have moved: a picked link would be another one.
+      if (only?.joins && doc.joins.length !== linkCount) only = null;
+      linkCount = doc.joins.length;
       fill();
       data = tableMapData(doc);
       map.redraw(data);
