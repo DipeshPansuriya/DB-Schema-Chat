@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, workspace_id I
 CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, role TEXT NOT NULL, question TEXT, status TEXT, sql TEXT, explanation TEXT, assumptions_json TEXT, options_json TEXT, model TEXT, created_at TEXT NOT NULL, details_json TEXT);
 CREATE TABLE IF NOT EXISTS examples (id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, question TEXT NOT NULL, sql TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, workspace_id INTEGER NOT NULL, at TEXT NOT NULL, sql TEXT NOT NULL, verdict TEXT NOT NULL, reason TEXT, row_count INTEGER, ms INTEGER, model TEXT);
-CREATE TABLE IF NOT EXISTS catalog (workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE, doc_json TEXT NOT NULL, read_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS catalog (workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE, doc_json TEXT NOT NULL, read_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'read', file_name TEXT);
 CREATE TABLE IF NOT EXISTS deleted_workspaces (id INTEGER PRIMARY KEY, name TEXT NOT NULL, deleted_at TEXT NOT NULL);
 -- Every call to a cloud model, written before it is made, and each change of who may call (ADR 0002). Never deleted, no
 -- foreign keys, no prompt, reply or key.

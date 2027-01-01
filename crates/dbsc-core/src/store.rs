@@ -37,6 +37,15 @@ impl Store {
         if !has_disabled {
             db.execute_batch("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")?;
         }
+        let has_source: bool =
+            db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('catalog') WHERE name='source'", [], |r| r.get(0))?;
+        if !has_source {
+            // Every schema stored before came from a read of the database.
+            db.execute_batch(
+                "ALTER TABLE catalog ADD COLUMN source TEXT NOT NULL DEFAULT 'read';
+                 ALTER TABLE catalog ADD COLUMN file_name TEXT",
+            )?;
+        }
         Ok(store)
     }
 
