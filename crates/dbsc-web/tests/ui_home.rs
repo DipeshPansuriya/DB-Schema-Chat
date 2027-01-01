@@ -85,5 +85,8 @@ fn home_takes_its_colours_from_the_variables() {
 #[test]
 fn the_all_set_line_and_the_workspace_rows_follow_the_sample() {
     assert!(APP_CSS.contains(".page.home .allset p { max-width: none; }"));
-    has(&["shortBadge('From a file', 'From a file, no database')", "shortBadge('Not read yet', 'Connected, tables not read yet', 'warn')"]);
+    has(&[
+        "shortBadge('From a file', 'From a file, no database')",
+        "shortBadge('Not read yet', 'Connected, tables not read yet', 'warn')",
+    ]);
 }
