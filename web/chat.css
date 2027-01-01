@@ -50,7 +50,7 @@
 /* The padding keeps the focus outline of a chip inside the row that scrolls. */
 .composer .chips { flex-wrap: nowrap; overflow-x: auto; padding: calc(2 * var(--focus)); margin: calc(-2 * var(--focus)) calc(-2 * var(--focus)) calc(var(--s2) - 2 * var(--focus)); }
 /* One line each, as in the sample; starters.js shows only those that fit whole. */
-.composer .chips button { flex: 0 0 auto; max-width: min(22rem, 85%); line-height: 1.25; }
+.composer .chips button { flex: 0 0 auto; max-width: min(30rem, 85%); line-height: 1.25; }
 .composer .chips button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Only whole chips (starters.js); "More" shows the others, in a box that scrolls when they are many. */
 .composer .chips button.shrink { flex-shrink: 1; min-width: 0; }

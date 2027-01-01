@@ -180,3 +180,9 @@ fn the_question_box_is_under_the_heading_of_a_new_chat_and_at_the_foot_of_a_conv
     // The keys are behind "!", the place the question goes to stays in sight.
     has(&["info('Press Enter to ask. Shift+Enter starts a new line.')"]);
 }
+
+/// A whole question fits its chip on a wide window, so that three can stand in the row.
+#[test]
+fn a_chip_over_a_conversation_has_room_for_a_whole_question() {
+    assert!(APP_CSS.contains(".composer .chips button { flex: 0 0 auto; max-width: min(30rem, 85%);"));
+}
