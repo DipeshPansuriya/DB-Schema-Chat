@@ -789,6 +789,51 @@ async fn on_a_server_added_tables_count_with_the_stored_ones() {
 }
 
 #[tokio::test]
+async fn on_a_server_a_visitor_cannot_delete_a_prepared_workspace() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let visitor = Account::visitor(&router, "v@example.com").await;
+    let (prepared, own) = (visitor.workspace().await, visitor.workspace().await);
+    let mark = |id: i64| format!("/api/admin/workspaces/{id}/prepared");
+
+    // The owner alone marks.
+    assert_eq!(visitor.call("PUT", &mark(own), Value::Null).await.0, 403);
+    assert_eq!(owner.ok("PUT", &mark(prepared), Value::Null).await, json!({ "changed": true }));
+    assert_eq!(owner.ok("PUT", &mark(prepared), Value::Null).await, json!({ "changed": false }));
+    assert_eq!(owner.call("PUT", &mark(999), Value::Null).await.0, 404);
+
+    let path = format!("/api/workspaces/{prepared}");
+    assert_eq!(visitor.ok("GET", &path, Value::Null).await["canDelete"], false);
+    let list = visitor.ok("GET", "/api/workspaces", Value::Null).await;
+    let flags: Vec<_> = list.as_array().unwrap().iter().map(|w| (w["id"].as_i64().unwrap(), w.get("canDelete"))).collect();
+    assert!(flags.contains(&(prepared, Some(&json!(false)))) && flags.contains(&(own, None)), "{list}");
+    let answer = visitor.call("DELETE", &path, Value::Null).await;
+    assert_eq!(answer.1["error"]["message"], "This workspace was prepared for the demo and cannot be deleted.");
+    assert_eq!(refused(answer), (422, "DEMO_LIMIT".into()));
+    assert_eq!(rows(&app, "SELECT COUNT(*) FROM workspaces"), 2);
+    assert_eq!(visitor.call("DELETE", &format!("/api/workspaces/{own}"), Value::Null).await.0, 204);
+
+    // The owner's own is the owner's to delete, marked or not.
+    let mine = owner.workspace().await;
+    owner.ok("PUT", &mark(mine), Value::Null).await;
+    assert!(owner.ok("GET", &format!("/api/workspaces/{mine}"), Value::Null).await.get("canDelete").is_none());
+    assert_eq!(owner.call("DELETE", &format!("/api/workspaces/{mine}"), Value::Null).await.0, 204);
+}
+
+#[tokio::test]
+async fn on_one_computer_a_prepared_mark_changes_nothing() {
+    let app = TestApp::new();
+    let client = app.signed_in("owner@example.com").await;
+    let wid = client.new_workspace().await;
+    client.put(&format!("/api/admin/workspaces/{wid}/prepared"), &Value::Null).await.ok();
+    let other = app.signed_in("other@example.com").await;
+    let theirs = other.new_workspace().await;
+    client.put(&format!("/api/admin/workspaces/{theirs}/prepared"), &Value::Null).await.ok();
+    assert!(other.get(&format!("/api/workspaces/{theirs}")).await.ok().get("canDelete").is_none());
+    assert_eq!(other.delete(&format!("/api/workspaces/{theirs}")).await.status, 204);
+}
+
+#[tokio::test]
 async fn a_server_reads_one_schema_file_at_a_time() {
     let (app, router) = public();
     let owner = Account::owner(&router).await;

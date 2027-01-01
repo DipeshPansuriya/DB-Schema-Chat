@@ -10,8 +10,8 @@ use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::{Body, Fail, Owned, Reply, User};
-use crate::{Shared, ask, caps, cloud};
+use crate::http::{Body, Fail, Owned, Reply, User, is_owner};
+use crate::{App, Shared, ask, caps, cloud};
 
 /// `settings_json`: query limits and data sharing of one workspace. Older stored fields are ignored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,23 +78,31 @@ fn table_count(doc: Option<String>) -> Result<usize, Fail> {
     Ok(serde_json::from_str::<Value>(&doc)?["tables"].as_array().map_or(0, Vec::len))
 }
 
+/// In public mode a workspace prepared for a visitor is not theirs to delete: they cannot connect the sample again.
+fn kept(app: &App, user: i64, prepared: bool) -> Result<bool, Fail> {
+    Ok(prepared && app.public_host.is_some() && !is_owner(app, user)?)
+}
+
 pub(crate) async fn list(State(app): State<Shared>, User(user): User) -> Reply {
     let db = app.store.connect()?;
     let mut statement = db.prepare(
-        "SELECT w.id, w.name, c.id IS NOT NULL, k.doc_json, s.source, json_extract(s.doc_json, '$.dialect')
+        "SELECT w.id, w.name, c.id IS NOT NULL, k.doc_json, s.source, json_extract(s.doc_json, '$.dialect'), w.prepared
          FROM workspaces w LEFT JOIN connections c ON c.workspace_id=w.id
          LEFT JOIN knowledge k ON k.workspace_id=w.id LEFT JOIN catalog s ON s.workspace_id=w.id
          WHERE w.user_id=?1 ORDER BY w.name",
     )?;
-    type Row = (i64, String, bool, Option<String>, Option<String>, Option<String>);
+    type Row = (i64, String, bool, Option<String>, Option<String>, Option<String>, bool);
     let rows = statement
-        .query_map([user.user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+        .query_map([user.user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))?
         .collect::<Result<Vec<Row>, _>>()?;
     let list = rows
         .into_iter()
-        .map(|(id, name, has_connection, doc, source, dialect)| {
+        .map(|(id, name, has_connection, doc, source, dialect, prepared)| {
             let mut body = json!({ "id": id, "name": name, "hasConnection": has_connection, "tableCount": table_count(doc)? });
             add_schema(&mut body, source, dialect);
+            if kept(&app, user.user, prepared)? {
+                body["canDelete"] = false.into();
+            }
             Ok(body)
         })
         .collect::<Result<Vec<_>, Fail>>()?;
@@ -135,9 +143,10 @@ pub(crate) async fn create(State(app): State<Shared>, User(user): User, Body(bod
     Ok((StatusCode::CREATED, location, Json(json!({ "id": id, "name": name }))).into_response())
 }
 
-pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
+pub(crate) async fn read(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
     let db = app.store.connect()?;
-    let name: String = db.query_row("SELECT name FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
+    let (name, prepared): (String, bool) =
+        db.query_row("SELECT name, prepared FROM workspaces WHERE id=?1", [wid], |r| Ok((r.get(0)?, r.get(1)?)))?;
     let settings = WorkspaceSettings::load(&db, wid)?;
     let has_connection: bool = db.query_row("SELECT COUNT(*) FROM connections WHERE workspace_id=?1", [wid], |r| r.get(0))?;
     let doc = db.query_row("SELECT doc_json FROM knowledge WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?;
@@ -154,6 +163,9 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) ->
         "id": wid, "name": name, "settings": settings, "hasConnection": has_connection, "tableCount": table_count(doc)?,
     });
     add_schema(&mut body, source, dialect);
+    if kept(&app, user, prepared)? {
+        body["canDelete"] = false.into();
+    }
     if let Some(read_at) = read_at {
         body["schemaReadAt"] = read_at.into();
     }
@@ -165,6 +177,10 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) ->
 
 /// Everything of the workspace goes; its history lines stay, with its name and the date (PLAN.md 12.3, F4).
 pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
+    let prepared = app.store.connect()?.query_row("SELECT prepared FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
+    if kept(&app, user, prepared)? {
+        return Err(caps::reached("This workspace was prepared for the demo and cannot be deleted."));
+    }
     // The user's one question-or-run place: nothing of theirs is on its way while the workspace goes.
     let _claim = app.busy.claim(user, wid).ok_or_else(ask::user_is_busy)?;
     // A request that was dropped has freed the place, while its statement may still work.

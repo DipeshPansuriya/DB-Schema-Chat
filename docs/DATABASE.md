@@ -45,6 +45,8 @@ The model list is not in the database: `crates/dbsc-ai/models.json`, built into 
 
 The admin part (PLAN.md 12) added `users.disabled` and the table `deleted_workspaces`. The sign-in key is not stored. Deleting a workspace removes its rows in one transaction with `secure_delete` on; copies may remain in SQLite's `-wal` file or in backups.
 
+`workspaces.prepared` (1 for a workspace `samples/hosted/prepare.py` made ready; in public mode its account cannot delete it, unless it is the owner). An older store gets the column at start with 0 on every row, so its workspaces are marked only by a new run of the script.
+
 ## knowledge.doc_json
 
 ```json

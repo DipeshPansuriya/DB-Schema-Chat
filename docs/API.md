@@ -41,11 +41,12 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | POST /admin/accounts | email | Owner only. 201 `{id, email, password}`, also while registration is closed. The app makes the password; no other answer holds it. 400 `INVALID`; 409 `EMAIL_TAKEN` |
 | PUT /admin/accounts/{uid} | disabled | Owner only. 200 with the account as in the list. Turning off ends every sign-in of the account and keeps everything it has. 404 `NOT_FOUND` for an unknown id; 403 `FORBIDDEN` for the owner's own |
 | POST /admin/accounts/{uid}/password | | Owner only. 200 `{password}`: a new one. The old one and every sign-in end, and the count of failed sign-ins is cleared. 404 and 403 as above |
+| PUT /admin/workspaces/{wid}/prepared | `{}` or nothing | Owner only. 200 `{changed}`: marks any account's workspace as [prepared](#prepared-workspaces); `changed` is `false` when it was marked already. 404 for an unknown id. No route takes the mark away |
 | GET /admin/server | | Owner only. `{registrationOpen, dataDir}`; no other setting leaves the app |
-| GET /workspaces | | `[{id, name, hasConnection, tableCount, schemaSource?, dialect?}]` ([Without a connection](#a-workspace-without-a-connection)) |
+| GET /workspaces | | `[{id, name, hasConnection, tableCount, schemaSource?, dialect?, canDelete?}]` ([Without a connection](#a-workspace-without-a-connection)) |
 | POST /workspaces | name (1 to 100) | 201 `{id, name}` |
-| GET /workspaces/{wid} | | `{id, name, settings, hasConnection, tableCount, schemaSource?, dialect?, schemaFile?, schemaReadAt?}` |
-| DELETE /workspaces/{wid} | | 204. Deletes the saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions; keeps the history lines and the name and date. 409 `BUSY` while a question or run of the user goes on, or a statement of the user still works on the database after its request was dropped (nothing is deleted); 404 for another account's, the first account too |
+| GET /workspaces/{wid} | | `{id, name, settings, hasConnection, tableCount, schemaSource?, dialect?, schemaFile?, schemaReadAt?, canDelete?}` |
+| DELETE /workspaces/{wid} | | 204. Deletes the saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions; keeps the history lines and the name and date. 409 `BUSY` while a question or run of the user goes on, or a statement of the user still works on the database after its request was dropped (nothing is deleted); 404 for another account's, the first account too. In public mode 422 `DEMO_LIMIT` "This workspace was prepared for the demo and cannot be deleted." for a [prepared workspace](#prepared-workspaces) of an account that is not the owner |
 | GET /deleted-workspaces | | `[{id, name, deletedAt, queries}]`, newest first: the caller's own history lines of workspaces that are gone, `queries` their count. One that ran no query is not listed. `name` and `deletedAt` are `null` for one deleted before names were kept |
 | GET /deleted-workspaces/{wid}/audit?take=100 | | the rows of `GET /workspaces/{wid}/audit`, only the caller's own lines and only of a workspace that is gone (else `[]`); take 1 to 500. No route changes or deletes a line (in public mode the oldest lines beyond 1,000 for an account are dropped) |
 | PUT /workspaces/{wid}/connection | kind, host, port, database, username, password, useTls, trustCert | `{readOnly, rights}`; 422 `ACCOUNT_CAN_WRITE` with `error.rights` (nothing saved). Saving deletes the stored catalog: read the schema again. 403 `FORBIDDEN` for another host or port than the first account uses (below) |
@@ -223,6 +224,10 @@ With `mode=add` the answer has two more fields, numbers: `updated` (tables of th
 ## A join marked wrong
 
 A join in `doc.joins` may carry `excluded: true`; absent means false. `PUT knowledge` sets it, and sending `false` or leaving it out sets it back. Such a join is not written into a prompt and not used to pick tables. It stays after a read of the schema (also for a foreign key) and after an upload that names the same join. SQL that uses the join is not refused: the check before a run does not look at it.
+
+## Prepared workspaces
+
+`samples/hosted/prepare.py` marks the workspace it makes ready for each invited account. In public mode that account cannot delete it, because it could not connect the sample again. The two workspace `GET` routes then carry `canDelete: false`; the field is absent otherwise (never `true`), also for the owner, for an unmarked workspace and outside public mode. Everything else about the workspace works as before.
 
 ## Cloud models
 

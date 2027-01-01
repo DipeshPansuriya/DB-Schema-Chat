@@ -211,6 +211,7 @@ fn build(parts: Parts, public_host: Option<String>) -> Result<Router, String> {
         .route("/api/admin/accounts/{uid}", put(admin::set_disabled))
         .route("/api/admin/accounts/{uid}/password", post(admin::reset))
         .route("/api/admin/server", get(admin::server))
+        .route("/api/admin/workspaces/{wid}/prepared", put(admin::prepared))
         .route("/api/workspaces", get(workspaces::list).post(workspaces::create))
         .route("/api/workspaces/{wid}", get(workspaces::read).delete(workspaces::remove))
         .route("/api/workspaces/{wid}/settings", put(workspaces::save_settings))

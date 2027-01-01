@@ -2,7 +2,7 @@
 //! Every handler takes `Owner`. No route deletes an account (G5).
 
 use axum::Json;
-use axum::extract::{FromRequestParts, State};
+use axum::extract::{FromRequestParts, Path, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::IntoResponse;
@@ -176,4 +176,15 @@ pub(crate) async fn reset(State(app): State<Shared>, Owner(by): Owner, account: 
 pub(crate) async fn server(State(app): State<Shared>, _: Owner) -> Reply {
     let data = app.data_dir.to_string_lossy();
     Ok(Json(json!({ "registrationOpen": app.allow_registration, "dataDir": data })).into_response())
+}
+
+/// Marks a workspace that `samples/hosted/prepare.py` made ready, whoever's it is. In public mode its account cannot
+/// delete it. No route takes the mark away.
+pub(crate) async fn prepared(State(app): State<Shared>, _: Owner, Path(wid): Path<i64>) -> Reply {
+    let db = app.store.connect()?;
+    let changed = db.execute("UPDATE workspaces SET prepared=1 WHERE id=?1 AND prepared=0", [wid])?;
+    if changed == 0 && !db.query_row("SELECT EXISTS(SELECT 1 FROM workspaces WHERE id=?1)", [wid], |r| r.get(0))? {
+        return Err(Fail::not_found());
+    }
+    Ok(Json(json!({ "changed": changed == 1 })).into_response())
 }

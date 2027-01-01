@@ -46,6 +46,11 @@ impl Store {
                  ALTER TABLE catalog ADD COLUMN file_name TEXT",
             )?;
         }
+        let has_prepared: bool =
+            db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('workspaces') WHERE name='prepared'", [], |r| r.get(0))?;
+        if !has_prepared {
+            db.execute_batch("ALTER TABLE workspaces ADD COLUMN prepared INTEGER NOT NULL DEFAULT 0")?;
+        }
         Ok(store)
     }
 

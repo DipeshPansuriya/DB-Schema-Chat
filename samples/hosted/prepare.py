@@ -127,8 +127,9 @@ def open_passwords(path):
 
 # ---------- one account ----------
 
-def prepare(client, email, args, db_password):
-    """Gives the signed-in account what is missing; returns what was changed."""
+def prepare(client, email, args, db_password, owner=None):
+    """Gives the signed-in account what is missing; returns what was changed. `owner`, given for a visitor, marks the
+    workspace as prepared, so that the visitor cannot delete it (the visitor could not connect the sample again)."""
     changed = []
     found = [w for w in client.call("GET", "/workspaces") if w["name"] == WORKSPACE]
     if found:
@@ -136,6 +137,8 @@ def prepare(client, email, args, db_password):
     else:
         wid = client.call("POST", "/workspaces", {"name": WORKSPACE})["id"]
         changed.append("workspace")
+    if owner and owner.call("PUT", f"/admin/workspaces/{wid}/prepared", {})["changed"]:
+        changed.append("marked as prepared")
     base = f"/workspaces/{wid}"
     wanted = {"kind": "postgres", "host": args.db_host, "port": args.db_port, "database": args.db_name,
               "username": args.db_user, "useTls": False}
@@ -246,7 +249,7 @@ def main():
                 raise Stop(f"the account exists and {args.passwords_file} holds no password for it; not changed")
             visitor = Client(args.url)
             visitor.sign_in(email, passwords[email])
-            changes += bool(prepare(visitor, email, args, db_password))
+            changes += bool(prepare(visitor, email, args, db_password, owner))
         except Stop as problem:
             say(f"{email}: FAILED: {problem}")
             failed.append(email)
