@@ -66,6 +66,10 @@ Repair: off by default (`maxRepairs` 0, 0 to 3 under Settings). When on, a fixab
 
 A run holds one of 4 run places until the statement has ended. A dropped request cancels the statement (ADR 0004, section 18; a long statement on a live server is UNVERIFIED).
 
+## Without a connection
+
+A workspace can start from one SQL schema file ([ADR 0006](adr/0006-workspace-without-connection.md)). `dbsc-knowledge` reads it, without running it, into the same stored shape as a live schema read. The model and the guard work as above; there is nothing to execute with, so the SQL is shown as a draft, status `not_run`.
+
 ## Cloud models
 
 [ADR 0002](adr/0002-model-sources-local-default-cloud-opt-in.md), sections 5, 11 and 12. Built; the screens were checked in a browser against a fake cloud (re-check 3432). No real https exchange was made (UNVERIFIED).
@@ -108,7 +112,7 @@ PLAN.md 12, built. The exact routes and codes are in [API.md](API.md). The secur
 - Errors: one shape `{ "error": { "code", "message" } }`; no stack traces or connection text to the browser. A panic in a request is caught and becomes a plain 500 (in the guard: a refusal).
 - Logging: `tracing`; no prompts, rows or secrets in logs.
 - Concurrency: one running question or run per user (also while a statement of theirs still works after its request has gone), 4 database runs in the app, one upload per user and 4 in the app (409 `BUSY`); in the whole app one call at a time to the model on this computer and one at a time to a cloud model, each in its own line, first come first served; a closed request stops the model call and cancels the database statement.
-- Outbound connections: the user's database and the engine on loopback; with the cloud on also the one provider's fixed host over https (Cloud models, above); no redirects, no proxy. A model download is asked of Ollama, on the user's click. Full list: PLAN.md 9.9.
+- Outbound connections: the user's database and the engine on loopback (or on the one host named in `EngineHost`, [API.md](API.md#an-engine-on-another-host)); with the cloud on also the one provider's fixed host over https (Cloud models, above); no redirects, no proxy. A model download is asked of Ollama, on the user's click. Full list: PLAN.md 9.9.
 - Uploads: 10 MB cap, extension and content check, stored as extracted text or bytes in SQLite, never executed, never served.
 
 ## Deployment

@@ -74,6 +74,8 @@ table public.ord_hdr -- One row per order. Use for order counts and dates.
 </schema>
 ```
 
+A schema that came from a file ([ADR 0006](adr/0006-workspace-without-connection.md)) is written the same way: the rules and the layout do not change, and a file gives no views. A type name, from a database or a file, is cleaned like other uploaded text and cut at 150 characters (`beae4a7`).
+
 ### Views (PLAN.md 11.3, step 4)
 
 Views are offered only to a model with `sendViews` in the model list; no built-in model has it (`PLAN.md`, result of step 4), so their prompts hold no view. For such a model only a usable view (`views::usable`) is offered: inside `<schema>`, before the tables, never its SQL. Name, meaning, notes and column meanings are sent also with sharing of values off, like the description.

@@ -41,6 +41,7 @@ Non-goals: a cloud model that is on by default or was not measured, a shared AI 
 | FR-18 | Visible waiting stages, queue place, Cancel | cancel stops the AI | P0 |
 | FR-19 | Say what the small AI is bad at | as PLAN.md 9.6 | P0 |
 | FR-20 | Nothing leaves this computer unless the first account turns on a cloud model and the workspace's owner allows it | as installed: PLAN.md 9.9, answers with the internet off. Cloud: ADR 0002, sections 5 and 11 | P0 |
+| FR-21 | Start a workspace from a SQL schema file, with no database connection (added 2027-01-01) | SQL is checked against the file and shown as a draft that is not run; nothing is executed; no saving of questions until connected (ADR 0006) | P1 |
 
 ## 5. Non-functional
 - Security: PLAN.md D4 to D6.
@@ -66,6 +67,7 @@ Read from the code: at commit `936a1ab`, and for the cloud part and FR-20 at `0b
 | FR-16 | part: views can be saved and checked through the API and are added before the guard. No suggestions, no screen, and no model is offered a view |
 | FR-18 | built without a queue place: the screen says the AI is answering another question |
 | FR-20 | built in code; the run with the network off is still to do. No cloud model is offered yet |
+| FR-21 | built (2027-01-01); its quality is not measured yet and the browser check is open. Public mode takes no schema file |
 
 **The admin part is built** (PLAN.md 12), beyond the table of section 4:
 

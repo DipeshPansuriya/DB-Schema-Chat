@@ -14,6 +14,7 @@ throw-away copy only, with SQL Server a copy or a replica only.
 - Accounts, workspaces and an admin page.
 - Connect to PostgreSQL or SQL Server with a read-only login; an account that can write is refused.
 - Upload a schema, data dictionary, description and Mermaid ER diagram; review and correct what the app knows.
+- Start a workspace from a schema file, with no database connection: the app then gives SQL drafts that are not run.
 - Ask and chat; the app can ask you to clarify; a guard checks each statement before it runs.
 - Mark an answer correct to save it. A saved question runs the same checked query again without the AI.
 - Two built-in local models through Ollama.

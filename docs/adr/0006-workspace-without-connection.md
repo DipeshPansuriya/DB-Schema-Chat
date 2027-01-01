@@ -1,6 +1,6 @@
 # ADR 0006: a workspace without a database connection
 
-Date: 2027-01-01. Status: accepted as a design, **not built**. One question is open for the project owner (section 4). Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-designed-not-built).
+Date: 2027-01-01. Status: accepted and **built**; its quality is **not measured yet** (section 8). The question of section 4 is answered. What was built, and where it differs from the design, is in section 11. Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-built-not-yet-measured).
 
 ## Answer first
 
@@ -11,9 +11,9 @@ Date: 2027-01-01. Status: accepted as a design, **not built**. One question is o
 
 The request (2027-01-01): a connection is not compulsory. A person may give the schema and details without sharing a connection, and the app has to write the query from them.
 
-Today every step needs a connection:
+When this was designed, every step needed a connection (the table and "What already fits" describe the code of that time):
 
-| Where | What it requires today |
+| Where | What it required then |
 |---|---|
 | `crates/dbsc-web/src/ask.rs:719` | `connection::open`, else `NO_CONNECTION` |
 | `crates/dbsc-web/src/sources.rs:255` | a saved connection before any upload, else `NO_SCHEMA` |
@@ -103,7 +103,9 @@ flowchart TD
 - `GET examples` and `viewProblems` check against the dialect of the catalog when there is no connection (`connection.rs:79`). Saving a view still needs a connection.
 - `GET /workspaces` and `GET /workspaces/{wid}` (`workspaces.rs:72`, `workspaces.rs:125`) add `schemaSource` (`database`, `file` or null) and `dialect`.
 
-## 4. Saved questions without a connection (open, for the project owner)
+## 4. Saved questions without a connection (answered 2027-01-01: B)
+
+**Answer.** The project owner chose saved questions only once a database is connected (option B). Option A is not built. The options are kept below as they were put.
 
 Today a save runs the SQL once (`crates/dbsc-web/src/examples.rs:205`). The app promises saved questions, and a free answer is only a draft ([PLAN.md 11.10](../PLAN.md#1110-where-the-project-stands-2026-12-31)).
 
@@ -147,7 +149,7 @@ Follows [DESIGN.md](../DESIGN.md): one task per screen, one main action, plain w
 
 ## 8. Measurement
 
-Owner: prabhat-database.
+Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no-connection`, `--schema-file`, `--score-sql`). **Not measured yet.**
 
 - The harness (`samples/model_test.py`) gets `--no-connection`: same question sets, workspaces without a connection, schema from the sample's DDL file, the same dictionary, description and diagram uploads.
 - The app returns SQL with `not_run`. The **harness** runs it against the sample database, as the read-only account `dbsc_ro` itself, in a read-only transaction with a statement time limit and the row limit of a run, and scores it with the same comparer. Only SQL that the guard accepted is run. A database error counts as "Database error".
@@ -158,6 +160,8 @@ Owner: prabhat-database.
 ## 9. The hosted demo
 
 This mode needs a model. Phase A of the [demo](0005-hosted-demo.md) has none, so the mode is **not available there** until phase B. In public mode `PUT schema` answers 422 `DEMO_LIMIT` for now; nothing else of the demo changes. Before phase B opens it, the stored catalog is counted in the limits of an account.
+
+**Decision record, 2027-01-01: removing a connection in public mode.** This design did not say whether public mode allows `DELETE connection`. As built, the route is allowed there, while `PUT schema` is refused (`DEMO_LIMIT`). A reading of the built code judged this acceptable. The screen offers neither in public mode.
 
 ## 10. Out of scope, and risks
 
@@ -170,6 +174,26 @@ Not in this design: running SQL anywhere without a connection, reading a databas
 | The file is old or for another database | the screen shows the file name and date; the app cannot detect it |
 | A person reads a draft as checked | its own status, badge and wording; no result table |
 | Types written differently from the live read | type parity tests on both sample databases |
+
+## 11. As built (2027-01-01)
+
+| Part | Commits |
+|---|---|
+| Schema reader; only real type sizes are kept, and type text is cleaned before it enters the prompt | `19d5df3`, `beae4a7` |
+| Sample schema files and live reads (`samples/schema-only/`) | `23b8bad` |
+| Store, routes, `not_run`, saved-question check, removing a connection | `ec758fc`, `0632322`, `f2b1546`, `d02cdcf`, `15de14d` |
+| Screens | `8a23f80` |
+| Harness mode | `f5c7f01` |
+
+The contract is [API.md](../API.md#a-workspace-without-a-connection) and the screens are [DESIGN.md](../DESIGN.md#without-a-connection); where their wording differs from sections 3 and 7, they are right.
+
+- **Store:** `catalog` got two columns, `source` and `file_name`. Rows from before count as `read`.
+- **Workspace routes:** `schemaSource` and `dialect` are left out, not null, while no schema is stored.
+- **Removing a connection** also cuts back the store's write-ahead file and keeps the database's name rule with the schema read from it.
+- **Not read from a file, by design:** views; PostgreSQL partitions, `INHERITS`, `LIKE`, `OF` a type and `CREATE TABLE AS`; SQL Server comments stored as extended properties; computed columns (the table is left out and named). An `ALTER TABLE` that drops, renames or changes the type of something is named as skipped and not applied.
+- **Limits of a file:** 2 MB, 20,000 statements, 2,000 tables, 40,000 columns and joins. UTF-16 with a byte-order mark is read.
+- **Samples:** from a file, `shop` gives 5 tables and 23 columns (its view is a table only in a live read); `bigshop` gives 69 tables, 326 columns and 101 joins.
+- **Checks:** reviewed, low points fixed. The builder checked the screens in a browser, at desktop and 360 px width, with seeded rows. A real `not_run` answer from a model in a browser is not yet checked, and the browser check of the whole flow has not started.
 
 ## Consequences
 
