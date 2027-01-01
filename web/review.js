@@ -309,6 +309,7 @@ async function review(view, id) {
           group.excluded && el('span', { className: 'yt-chip guess' }, 'Marked wrong: not used'),
           ...(group.excluded ? [mark('Use it again', { excluded: false }, 'The link is used again.')] : [
             group.proof === 'guess' && mark('Yes it is right', { confirmed: true }, 'Confirmed.'),
+            group.proof === 'confirmed' && mark('Not sure', { confirmed: false }, 'The link is a guess again.'),
             mark('This is wrong', { excluded: true }, 'Marked wrong. The next question does not use it.')]),
           remove)));
   }

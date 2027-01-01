@@ -166,3 +166,10 @@ fn the_count_of_bare_tables_is_their_filter() {
 fn the_setup_screens_show_no_step_cards() {
     assert!(!APP_JS.contains("setupSteps"));
 }
+
+#[test]
+fn a_confirmation_can_be_taken_back_and_is_saved_like_the_other_link_buttons() {
+    has(&["group.proof === 'confirmed' && mark('Not sure', { confirmed: false }, 'The link is a guess again.'),"]);
+    // `mark` saves at once, with the toast and its Undo.
+    has(&["saidAfter(await commit(change), text);"]);
+}
