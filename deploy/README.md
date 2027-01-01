@@ -204,6 +204,9 @@ Deploy `compose.phase-a.yml` again with the same env text, then check that no `e
 keeps a container of a service that is no longer in the file unless orphans are removed. Accounts,
 history and saved questions are kept. The model file stays in the volume, unused.
 
+If an `engine` container is still there: send `compose.phase-b.yml` again, delete the project (the volume must stay,
+check that the server's delete keeps it), then send `compose.phase-a.yml`. This order was tried locally.
+
 ## Not yet proven
 
 Phase B was tried on a local Docker on ARM, with the app image for x86 under emulation and the engine image for ARM.
