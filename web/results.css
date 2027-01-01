@@ -1,1 +1,3 @@
 /* Download, copy and chart (results.js). */
+.result figcaption { flex-wrap: wrap; }
+.results-tools { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-left: auto; }
