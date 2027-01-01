@@ -6,6 +6,7 @@
 #   ./model-test.command --record-prompts                    (writes samples/prompt-parity/<commit>.json)
 #   ./model-test.command --compare-prompts <commit-a> <commit-b>
 #   ./model-test.command --check-references
+#   ./model-test.command <model> --no-connection            (schema file only, no connection; see --help)
 #   ./model-test.command --http-parity                       (gate 1: same calls, reference and app)
 #   ./model-test.command --store-compat                      (gate 2: the reference's data folder in the app)
 #   ./model-test.command --help

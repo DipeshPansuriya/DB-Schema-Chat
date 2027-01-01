@@ -21,6 +21,13 @@ Every workspace has "Share data values with the AI" on, as a new workspace does;
 In question runs and --check-references a sample database with a views.json gets each of its views saved and confirmed
 through the view route (PostgreSQL workspaces only: the files are written for it); --no-views saves none.
 
+--no-connection (question runs and --record-prompts only; docs/adr/0006-workspace-without-connection.md): the workspaces
+get no connection, only the sample's schema file (--schema-file SET=PATH; else samples/schema-only/<database>-<dialect>.
+schema.sql, else the seed script) and the same three description files; no views. The app then gives SQL with status
+not_run, and this script runs it: as the read-only account dbsc_ro, in a read-only transaction that is rolled back, with
+the time limit and row limit of a run. The same comparer scores it. Result files have "noconn" in their names.
+--score-sql SET:QUESTION FILE does that scoring step alone on the SQL in FILE; it needs no app and no model.
+
 --cloud <provider>:<model> asks the question sets of a cloud model instead (ADR 0002, section 7). It needs
 --env-file <path> and --key-env <NAME>: the key is read from that file by that name, given to the app under test through
 its own route only, and never printed or written. It SENDS the sample schemas, descriptions, glossaries and questions
@@ -48,6 +55,8 @@ SETS = {"shop": ("shop", SHOP, SHOP / "questions.md"),
 CLOUD_PROVIDERS = ("openrouter", "ollama-cloud")
 CLOUD_LIST = "crates/dbsc-ai/cloud_models.json"  # inside the app; no name is typed by a user (ADR 0002, section 3)
 CLOUD_DAILY_LIMIT = 1000  # CloudDailyLimit of the app under test only (ADR 0002, section 7)
+SCHEMA_ONLY = ROOT / "samples/schema-only"  # schema files for --no-connection; the seed script where there is none
+RUN_ROWS, RUN_SECONDS = 500, 30  # the row and time limit of a run, set on every workspace
 OUTCOMES = [("correct", "Correct"), ("wrong", "Wrong result"), ("no-clarify", "Should have asked, did not"),
             ("asked", "Asked when the question was clear"), ("asked-again", "Asked rightly, then asked again after the reply"),
             ("asked-not-cannot", "Asked, should have said it cannot answer"), ("cannot_answer", "Said it cannot answer (wrongly)"),
@@ -152,6 +161,80 @@ def check_databases(reseed=False):
 def reference(db, sql):
     out = psql(db, "--csv", "-t", "-P", "null=\\N", "-c", "SET ROLE dbsc_ro", "-c", sql)
     return [[None if v == "\\N" else v for v in row] for row in csv.reader(io.StringIO(out))]
+
+
+def read_only(env, db, script, *commands, variables=()):
+    """psql in the sample container, signed in as dbsc_ro itself (through the container's network name, so the password
+    is used), in one read-only transaction that is never committed. `script` is read by psql; each of `commands` is sent
+    to the server as it is. The password is passed by name, not on the command line."""
+    command = ["docker", "exec", "-i", "-e", "PGPASSWORD", PG, "psql", "-h", PG, "-U", "dbsc_ro", "-d", db, "-X", "-q",
+               "-v", "ON_ERROR_STOP=1", "--csv", "-t", "-P", "null=\\N"]
+    for variable in variables:
+        command += ["-v", variable]
+    command += ["-f", "-"]
+    for one in commands:
+        command += ["-c", one]
+    preamble = (f"BEGIN READ ONLY;\nSET LOCAL statement_timeout = {RUN_SECONDS * 1000};\n"
+                "SET LOCAL search_path TO public;\n")
+    try:
+        return subprocess.run(command, input=preamble + script, capture_output=True, text=True, timeout=RUN_SECONDS + 30,
+                              env=dict(os.environ, PGPASSWORD=env["DEMO_RO_PASSWORD"]))
+    except subprocess.TimeoutExpired:
+        raise Stop(f"psql on {db} did not end in {RUN_SECONDS + 30} seconds.")
+
+
+def run_bounded(env, db, sql):
+    """(rows, truncated, error) of SQL that came from a model. The server first has to open it as one query
+    (query_to_xmlschema runs nothing and refuses several statements and writes); then it is read through a cursor, at
+    most one row more than a run shows."""
+    if "\0" in sql:
+        return [], False, "the SQL holds a null character"
+    check = "\\o /dev/null\nSELECT query_to_xmlschema(:'q', true, false, '');\n\\o\n"
+    run = read_only(env, db, check, "DECLARE dbsc_run NO SCROLL CURSOR FOR " + sql,
+                    f"FETCH FORWARD {RUN_ROWS + 1} FROM dbsc_run", variables=("q=" + sql,))
+    if run.returncode:
+        error = re.search(r"ERROR:\s+(.*)", run.stderr)
+        if run.returncode not in (1, 3) or not error:  # not the server's answer to this SQL: nothing to score
+            raise Stop(f"psql on {db} failed: {run.stderr.strip()[:500]}")
+        return [], False, error.group(1)[:300]
+    rows = [[None if v == "\\N" else v for v in row] for row in csv.reader(io.StringIO(run.stdout))]
+    return rows[:RUN_ROWS], len(rows) > RUN_ROWS, ""
+
+
+def score_sql(env, db, sql, expected, same):
+    """(outcome, rows returned, database error): "correct", "wrong" or "db_error", as in a connected run."""
+    rows, truncated, error = run_bounded(env, db, sql)
+    if error:
+        return "db_error", None, error
+    right = expected is not None and not truncated and same(expected, rows)
+    return "correct" if right else "wrong", len(rows), ""
+
+
+def score_file(env, target, file):
+    """--score-sql: the scoring step of --no-connection on its own."""
+    name, _, wanted = target.partition(":")
+    if name not in SETS:
+        raise Stop(f"--score-sql wants SET:QUESTION, the set one of {', '.join(SETS)}.")
+    db, _, golden = SETS[name]
+    q = next((q for q in questions(golden) if q["id"] == wanted and "void" not in q), None)
+    if not q or not q["sql"]:
+        raise Stop(f"{name} has no question {wanted} with a reference query.")
+    expected = reference(db, q["sql"])
+    outcome, rows, error = score_sql(env, db, Path(file).read_text(), expected, comparer())
+    print(f"{name} {wanted}: {outcome}" + (f": {error}" if error else f" (rows {rows}, reference {len(expected)})"))
+
+
+def schema_files(given, allowed):
+    """{set name: Path} of the --schema-file options."""
+    found = {}
+    for item in given or []:
+        name, equals, path = item.partition("=")
+        if not equals or name not in allowed:
+            raise Stop(f"--schema-file wants SET=PATH, the set one of {', '.join(allowed)}.")
+        if not Path(path).is_file():
+            raise Stop(f"--schema-file: there is no file {path}.")
+        found[name] = Path(path).resolve()
+    return found
 
 
 def questions(path, kind="postgres"):
@@ -340,6 +423,8 @@ class App:
     views = False  # save and confirm the views of samples/*/views.json; main() sets it
     cloud = None  # cloud_request(): the run asks a cloud model; main() sets it
     notice = None  # the app's notice once the cloud is on; a question or a setting that lets data out repeats it
+    no_connection = False  # --no-connection: workspaces get a schema file and no connection; main() sets it
+    schema_files = {}  # --schema-file, by set name
 
     def __init__(self, port, commit, data=None, key=None):
         """data and key: a data folder and master key shared with another app; else its own, gone with the app."""
@@ -347,6 +432,7 @@ class App:
         self.engine_port, self.port_in_api = OLLAMA_PORT, None
         self.settings = {}  # more settings for the app, by environment name
         self.saved_views = {}  # by sample database: SHA-256 of its views file, view names, seconds of each check
+        self.schema_used = {}  # --no-connection, by set: the schema file, its SHA-256 and what the app said it read
         self.default_repairs = None  # the app's own, read once by repairs()
         self.data, self.key = data, key or base64.b64encode(secrets.token_bytes(32)).decode()  # throwaway key
         self.trace, self.step, self.quiet = None, "start", False  # trace: a list turns HTTP recording on
@@ -540,22 +626,44 @@ class App:
             **({"X-Dbsc-Key": self.session_key} if self.session_key else {})})
         return connection
 
-    def upload(self, base, name, content, field="file"):
+    def upload(self, base, name, content, field="file", method="POST", route="/sources"):
         boundary = uuid.uuid4().hex
         body = (f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{name}"\r\n\r\n'.encode()
                 + content + f"\r\n--{boundary}--\r\n".encode())
-        return self.call("POST", base + "/sources", body, f"multipart/form-data; boundary={boundary}")
+        return self.call(method, base + route, body, f"multipart/form-data; boundary={boundary}")
 
-    def workspace(self, db, folder, env, kind="postgres"):
+    def upload_schema(self, base, db, folder, kind, name):
+        """--no-connection: one schema file with its dialect instead of a connection and a schema read."""
+        key = name if kind == "postgres" else f"{name}-{kind}"
+        path = self.schema_files.get(key)
+        if not path:
+            path = SCHEMA_ONLY / f"{db}-{kind}.schema.sql"
+            if not path.is_file():
+                path = folder / f"{kind}.sql"
+        raw = path.read_bytes()
+        try:
+            answer = self.upload(base, path.name, raw, method="PUT", route=f"/schema?dialect={kind}")
+        except RuntimeError as error:
+            if str(error).startswith(("404", "405")):
+                raise Stop("this commit has no schema-file route")
+            raise Stop(f"The schema file {path} was refused: {error}")
+        shown = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name
+        self.schema_used[key] = {"file": shown, "sha256": hashlib.sha256(raw).hexdigest(), "answer": answer}
+        print(f"Schema file for {key}: {shown}", flush=True)
+
+    def workspace(self, db, folder, env, kind="postgres", name=None):
         wid = self.call("POST", "/workspaces", {"name": f"{db} {uuid.uuid4().hex[:4]}"})["id"]
         base = f"/workspaces/{wid}"
         mssql = kind == "sqlserver"
-        self.call("PUT", base + "/connection", {"kind": kind, "host": "127.0.0.1", "port": 51433 if mssql else 55432, "database": db,
-                                                "username": "dbsc_ro", "password": env["DEMO_RO_PASSWORD"],
-                                                "useTls": mssql, "trustCert": mssql})
-        self.call("POST", base + "/introspect", timeout=180)
-        for name in ("dictionary.csv", "description.md", "er.mmd"):
-            self.upload(base, name, (folder / name).read_bytes())
+        if self.no_connection:
+            self.upload_schema(base, db, folder, kind, name or db)
+        else:
+            self.call("PUT", base + "/connection", {"kind": kind, "host": "127.0.0.1", "port": 51433 if mssql else 55432,
+                                                    "database": db, "username": "dbsc_ro",
+                                                    "password": env["DEMO_RO_PASSWORD"], "useTls": mssql, "trustCert": mssql})
+            self.call("POST", base + "/introspect", timeout=180)
+        for detail in ("dictionary.csv", "description.md", "er.mmd"):
+            self.upload(base, detail, (folder / detail).read_bytes())
         knowledge = self.call("GET", base + "/knowledge")
         guessed = [j for j in knowledge["doc"]["joins"] if not j.get("confirmed")]
         for join in guessed:
@@ -563,7 +671,7 @@ class App:
         if guessed:
             self.call("PUT", base + "/knowledge", {"version": knowledge["version"], "doc": knowledge["doc"]})
         # stated in both cases: off leaves values out of the prompt (ADR 0004, N2)
-        settings = {"maxRows": 500, "timeoutSeconds": 30, "shareDataValues": self.share_values}
+        settings = {"maxRows": RUN_ROWS, "timeoutSeconds": RUN_SECONDS, "shareDataValues": self.share_values}
         if self.cloud:  # without localOnly false every answer would be a local one (ADR 0002, section 11)
             # what a change that opens something says it saw: the switches as read now, not what a new workspace should hold
             read = self.call("GET", base)["settings"]
@@ -676,7 +784,8 @@ def add_details(total, details):
     return total
 
 
-def one_question(app, base, q, expected, same, limit):
+def one_question(app, base, q, expected, same, limit, execute=None):
+    """execute: with --no-connection, runs and scores the SQL of a not_run answer (score_sql)."""
     record = {"id": q["id"], "type": q["type"], "question": q["question"], "expect": q["expect"], "asked": False}
     answer, note, seconds = ask(app, base, {"question": q["question"]}, limit)
     sources = [(answer["status"], answer.get("model") or "")] if answer else []
@@ -690,13 +799,24 @@ def one_question(app, base, q, expected, same, limit):
             sources += [(answer["status"], answer.get("model") or "")] if answer else []
             details = add_details(details, answer and answer.get("details"))
             calls += [answer["details"]] if answer and answer.get("details") else []
+    ran_here = None  # --no-connection: (outcome, rows, database error) of the SQL this script ran
     if note is not None:
         outcome = classify_error(note)
         record["note"] = note
         wait_until_idle(app, base)
     else:
         status = answer["status"]
-        if status == "answered":
+        if execute and status == "answered":
+            raise Stop(f"{q['id']}: the app says it ran SQL in a workspace without a connection. The run stops here.")
+        if execute and status == "not_run":
+            ran_here = execute(answer["sql"])
+            outcome, rows, error = ran_here
+            if not error:
+                record["rows"] = [rows, None if expected is None else len(expected)]
+                if q["expect"] == "clarify" and not record["asked"]:
+                    record["matches_intended"] = outcome == "correct"
+                    outcome = "no-clarify"
+        elif status == "answered":
             right = expected is not None and not answer["truncated"] and same(expected, answer["rows"])
             if q["expect"] == "clarify" and not record["asked"]:
                 outcome = "no-clarify"
@@ -718,6 +838,8 @@ def one_question(app, base, q, expected, same, limit):
                   details=details,
                   views_sent=sorted({name for d in calls for name in d.get("views") or []}),
                   through_view=bool((got.get("details") or {}).get("modelSql")))
+    if ran_here and ran_here[2]:
+        record["reason"] = ran_here[2]
     if record["through_view"]:  # "sql" is what ran, with the views in front; this is what the model wrote
         record["model_sql"] = got["details"]["modelSql"]
     if "modelReply" in got:  # the start of a reply the app could not use
@@ -747,15 +869,19 @@ def summarise(run):
              "Settings: " + ", ".join(f"{k} {v}" for k, v in s.items()) + ".", "",
              "Scoring: same rows in any order, every reference column matched by an answer column, extra columns accepted,",
              "numbers within 0.011. A question that should be asked back passes only if the app asked first.", ""]
+    mode = run.get("mode")
+    if mode:
+        lines += [f"Mode: {mode}. The app had only a schema file and ran nothing; this test ran each SQL it gave as not_run,",
+                  "as the read-only account, in a read-only transaction with the time and row limit of a run.", ""]
     for block in run["sets"]:
         records = block["records"]
-        lines += [f"## {block['set']}: {block['model']}", ""]
+        lines += [f"## {block['set']}: {block['model']}" + (f" ({mode})" if mode else ""), ""]
         good = sum(r["outcome"] == "correct" for r in records)
         lines.append(f"**{good} correct of {len(records)} asked** (set has {block['questions']} scored questions).")
         if block.get("stopped"):
             lines.append(f"Stopped: {block['stopped']}.")
         lines.append("")
-        lines.append("| Outcome | Count | Questions |")
+        lines.append(f"| Outcome{f' ({mode})' if mode else ''} | Count | Questions |")
         lines.append("|---|---|---|")
         for key, label in OUTCOMES:
             ids = [r["id"] for r in records if r["outcome"] == key]
@@ -798,7 +924,9 @@ def run_set(app, env, args, run, stem, name, model, same):
     if args.limit:
         chosen = chosen[:args.limit]
     expected = {q["id"]: reference(db, q["sql"]) if q["sql"] else None for q in chosen}
-    base, info = app.workspace(db, folder, env)
+    base, info = app.workspace(db, folder, env, name=name)
+    if app.no_connection:
+        run["schema_files"][name] = app.schema_used[name]
     if db in app.saved_views:
         run["views"][db] = app.saved_views[db]
     app.call("PUT", "/ai/options", options(app, args))
@@ -810,7 +938,8 @@ def run_set(app, env, args, run, stem, name, model, same):
              "questions": total, "workspace": info, "records": [], "memory": []}
     run["sets"].append(block)
     for number, q in enumerate(chosen, 1):
-        record = one_question(app, base, q, expected[q["id"]], same, args.time_limit)
+        execute = (lambda sql: score_sql(env, db, sql, expected[q["id"]], same)) if app.no_connection else None
+        record = one_question(app, base, q, expected[q["id"]], same, args.time_limit, execute)
         block["records"].append(record)
         if app.cloud:
             block["usage"] = app.usage()
@@ -839,13 +968,20 @@ def run_questions(app, env, args, models, sets):
         kind = "cloud-run"
         tail = (f"-{app.cloud['provider']}-{re.sub(r'[^A-Za-z0-9.]+', '-', app.cloud['model'])}"
                 f"{'-views' if app.cloud['offer_views'] else ''}{'-values' if app.cloud['values'] else ''}")
-    stem = ANALYSIS / f"{kind}-{started:%Y%m%d-%H%M%S}-{'all' if len(sets) == len(SETS) else '-'.join(sets)}{tail}"
+    if app.no_connection:
+        kind += f"-{started:%Y%m%d-%H%M%S}-noconn"
+    else:
+        kind += f"-{started:%Y%m%d-%H%M%S}"
+    stem = ANALYSIS / f"{kind}-{'all' if len(sets) == len(SETS) else '-'.join(sets)}{tail}"
     version = "" if app.cloud else subprocess.run(["ollama", "--version"], capture_output=True, text=True).stdout.strip()
     run = {"started": f"{started:%Y-%m-%d %H:%M}", "commit": app.commit, "ollama": version, "sets": [], "notes": [],
            "views": {},  # by sample database; empty with --no-views
            "settings": {"threads": args.threads, "gpu_layers": args.gpu_layers, "think": args.think, "num_ctx": args.num_ctx,
                         "max_output": args.max_output, "time_limit_s": args.time_limit, "temperature": 0, "max_repairs": None,  # filled once the app runs
                         "data_sharing": sharing(), "views": "on" if app.views else "off", "limit": args.limit or "none"}}
+    if app.no_connection:
+        run["mode"] = run["settings"]["mode"] = "no connection"
+        run["schema_files"] = {}
     if app.cloud:
         run["cloud"] = {"provider": app.cloud["provider"], "model": app.cloud["model"], "values_sent": app.cloud["values"],
                         "offered": "set to true in the exported copy of the commit only",
@@ -1181,9 +1317,9 @@ def prompt_flow(app, env, args, stub):
             if "void" not in q:
                 capture(f"{name}/{q['id']}", base, {"question": q["question"]})
 
-    shop, _ = app.workspace("shop", SHOP, env)
+    shop, _ = app.workspace("shop", SHOP, env, name="shop")
     every_question("shop", shop, SETS["shop"][2])
-    big, _ = app.workspace("bigshop", BIG, env)
+    big, _ = app.workspace("bigshop", BIG, env, name="bigshop-easy")
     every_question("bigshop-easy", big, SETS["bigshop-easy"][2])
 
     # flows beyond gate 8's minimum: the later turns, the repair text, engine defaults, SQL Server
@@ -1199,7 +1335,7 @@ def prompt_flow(app, env, args, stub):
     capture("flow-default-options", shop, {"question": SIMPLE})
     app.engine(args, stub.server_port)
     if MSSQL in running_containers():
-        mssql, _ = app.workspace("shop", SHOP, env, kind="sqlserver")
+        mssql, _ = app.workspace("shop", SHOP, env, kind="sqlserver", name="shop")
         every_question("shop-sqlserver", mssql, SETS["shop"][2])
     else:
         print(f"{MSSQL} is not up: no SQL Server prompts recorded.", flush=True)
@@ -1212,10 +1348,11 @@ def record_prompts(app, env, args, models):
     recorded = prompt_flow(app, env, args, stub)
     stub.shutdown()
     app.stop()
-    path = Path(args.out) if args.out else PARITY / f"{app.commit}.json"
+    mode = {"mode": "no connection", "schema_files": app.schema_used} if app.no_connection else {}
+    path = Path(args.out) if args.out else PARITY / f"{app.commit}{'-noconn' if mode else ''}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"commit": app.commit, "recorded_on": today, "model": models[0]["tag"],
-                                "data_sharing": sharing(), "requests": recorded},
+                                "data_sharing": sharing(), **mode, "requests": recorded},
                                indent=1) + "\n")
     print(f"{len(recorded)} requests recorded in {path}", flush=True)
 
@@ -1916,6 +2053,12 @@ def arguments():
     p.add_argument("--check-saved", action="store_true", help="saved questions: every answer without a model call, stub engine")
     p.add_argument("--no-sharing", action="store_true", help="turn off Share data values with the AI (default on)")
     p.add_argument("--no-views", action="store_true", help="save none of the views of samples/*/views.json (default: all)")
+    p.add_argument("--no-connection", action="store_true", help="question runs and --record-prompts: workspaces with a "
+                   "schema file and no connection; this test runs the SQL itself, read-only (no views)")
+    p.add_argument("--schema-file", action="append", metavar="SET=PATH", help="with --no-connection: the schema file of a "
+                   "set (or shop-sqlserver); default samples/schema-only/, else the seed script. May be given again")
+    p.add_argument("--score-sql", nargs=2, metavar=("SET:QUESTION", "FILE"),
+                   help="run the SQL in FILE as --no-connection does and score it against that question; no app, no model")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--gpu-layers", type=int, default=0, help="0 keeps the model on the processor")
     p.add_argument("--think", action="store_true", help="turn thinking on (default off)")
@@ -1968,12 +2111,24 @@ def main():
     App.cloud = cloud
     App.share_values = not args.no_sharing
     other_modes = args.check_engine or args.record_prompts or args.http_parity or args.store_compat or args.check_saved
-    App.views = not args.no_views and not other_modes
+    if args.schema_file and not args.no_connection:
+        raise Stop("--schema-file only goes with --no-connection.")
+    if args.no_connection and (args.check_engine or args.check_references or args.check_saved or args.http_parity
+                               or args.store_compat or args.compare_prompts or args.list or args.seed_only):
+        raise Stop("--no-connection is for question runs and --record-prompts only.")
+    App.no_connection = args.no_connection
+    App.schema_files = schema_files(args.schema_file, [*SETS, "shop-sqlserver"])
+    App.views = not args.no_views and not other_modes and not args.no_connection
     if args.compare_prompts:
         sys.exit(compare_prompts(*args.compare_prompts))
     if args.seed_only:
         check_databases(args.reseed)
         print("Sample databases are ready.")
+        return
+    if args.score_sql:
+        env = load_env()
+        check_databases()
+        score_file(env, *args.score_sql)
         return
     print(f"Share data values with the AI: {sharing()}.", flush=True)
     models = catalog(args.commit)
