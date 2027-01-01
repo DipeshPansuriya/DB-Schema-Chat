@@ -172,6 +172,17 @@ const shortMeaning = column => {
   const text = (column?.meaning ?? '').trim().replace(/\.$/, '');
   return text.length <= 28 ? text : '';
 };
+// The headings of a result: the short description of a used column of that name, else the name in words. The real
+// names stay in titles, downloads and copies.
+function columnTitles(columns, sql, doc) {
+  const { tables } = sql && sql.length <= longestNamedSql ? namedInSql(sql, doc) : { tables: [] };
+  return columns.map(name => {
+    const found = [...new Set(tables.flatMap(t => t.columns.filter(c => same(c.name, name)).map(shortMeaning)))];
+    if (found.length === 1 && found[0]) return found[0];
+    const words = name.replaceAll('_', ' ').trim();
+    return words ? words[0].toUpperCase() + words.slice(1) : name;
+  });
+}
 // ---- end of names in SQL ----
 
 const changedElsewhere = 'This was changed somewhere else. Close the table, open it and try again.';

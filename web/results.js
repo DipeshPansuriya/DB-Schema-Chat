@@ -170,7 +170,7 @@ function resultsPicture(answer, rule, column, width) {
   const [height, shapes] = draw(points, width);
   return resultsSvg('svg', { class: rule.line ? 'results-over' : 'results-flat', viewBox: `0 0 ${width} ${height}`,
     width, height, role: 'img',
-    'aria-label': `${answer.columns[column].name} by ${answer.columns[rule.label].name}` }, ...shapes.filter(Boolean));
+    'aria-label': `${answer.titles?.[column] ?? answer.columns[column].name} by ${answer.titles?.[rule.label] ?? answer.columns[rule.label].name}` }, ...shapes.filter(Boolean));
 }
 
 // From here the chart and the table stand side by side (results.css) and there is nothing to switch.
@@ -193,7 +193,7 @@ function resultsChart(figure, answer, rule) {
   };
   let chooser = null;
   if (rule.numbers.length > 1) {
-    const [label, input] = select('Show', rule.numbers.map(i => [i, answer.columns[i].name]), column);
+    const [label, input] = select('Show', rule.numbers.map(i => [i, answer.titles?.[i] ?? answer.columns[i].name]), column);
     input.addEventListener('change', () => { column = Number(input.value); draw(); });
     chooser = label;
   }

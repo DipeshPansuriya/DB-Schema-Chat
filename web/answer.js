@@ -19,10 +19,12 @@ function resultTable(answer) {
     return el(tag, { className: right[i] ? 'num' : '', ...(text === exact ? {} : { title: exact }) },
       text ?? el('span', { className: 'muted' }, none));
   };
+  const title = i => answer.titles?.[i] ?? answer.columns[i].name;
   const count = `${answer.rows.length} ${answer.rows.length === 1 ? 'row' : 'rows'}`;
   const figure = el('figure', { className: 'result' },
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'Query result' }, el('table', {},
-      el('thead', {}, el('tr', {}, ...answer.columns.map((c, i) => cell('th', i, c.name)))),
+      el('thead', {}, el('tr', {}, ...answer.columns.map((c, i) => el('th', { className: right[i] ? 'num' : '',
+        ...(title(i) === c.name ? {} : { title: c.name }) }, title(i))))),
       el('tbody', {}, ...answer.rows.map(r => el('tr', {}, ...r.map((v, i) => cell('td', i, v))))))),
     el('figcaption', {}, count + (answer.ms ? ` in ${answer.ms} ms` : ''),
       answer.truncated && badge(`Only the first ${answer.rows.length} rows.`, 'warn')));
@@ -209,7 +211,7 @@ function answerCard(context, userText, answer) {
         ran(editor.value !== asShown);
         link.put(null, sql);
         const result = await api('POST', `/workspaces/${id}/run`, { messageId: answer.messageId, sql }, cancel.signal);
-        const drawn = outcome(result);
+        const drawn = outcome(titled(result, sql));
         after.replaceChildren(drawn);
         status.replaceChildren(...(fromCard ? [] : [el('p', { className: 'muted' }, 'The result is on the card.')]));
         results(drawn, result, sql);
@@ -230,6 +232,12 @@ function answerCard(context, userText, answer) {
 
   const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
     askWith: tables => askAgain(asked, tables) });
+
+  // Headings in words for the rows of `result`, which `sql` returned.
+  const titled = (result, sql) => {
+    if (result.columns) result.titles = columnTitles(result.columns.map(c => c.name), sql, known.doc);
+    return result;
+  };
 
   const first = isFirst();
   const { replyTo, before } = chat;
@@ -276,7 +284,7 @@ function answerCard(context, userText, answer) {
     const plain = shownSql && text.startsWith('Read from:') ? sqlInWords(shownSql, known.doc, true) : '';
     if (plain) lead.textContent = `${plain[0].toUpperCase()}${plain.slice(1)}.`;
     // The result, then the one plain line. "Read from" goes with the result of the answer's own SQL.
-    const after = el('div', { className: 'answer-result' }, outcome(answer));
+    const after = el('div', { className: 'answer-result' }, outcome(titled(answer, answer.sql)));
     reply.append(after);
     if (lead) reply.append(lead);
     // On a saved answer the lines are about the saved query: nothing was assumed.

@@ -57,3 +57,16 @@ fn the_line_of_the_card_says_what_was_done_with_the_short_description_of_a_colum
     );
     has(&["text.startsWith('Read from:') ? sqlInWords(shownSql, known.doc, true) : ''"]);
 }
+
+#[test]
+fn a_column_heading_is_the_short_description_or_the_name_in_words() {
+    let call = "columnTitles(['c_city', 'customer_count', 'c_seg', 'C_CITY'], 'SELECT c_city, c_seg, count(*) AS customer_count FROM cust_mst GROUP BY c_city, c_seg', doc)";
+    assert_eq!(with_sql(call), json!(["City", "Customer count", "C seg", "City"]));
+    // A table that the SQL does not name lends no words.
+    assert_eq!(with_sql("columnTitles(['c_city'], 'SELECT 1', doc)"), json!(["C city"]));
+    has(&[
+        "result.titles = columnTitles(result.columns.map(c => c.name), sql, known.doc);",
+        // Downloads and copies keep the real names.
+        "const names = answer.columns.map(c => c.name);",
+    ]);
+}
