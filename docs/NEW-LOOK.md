@@ -1,4 +1,4 @@
-# A new look: one simple layout in two styles (built, release pending; see section 10)
+# A new look: one simple layout in two styles (built, release pending; see sections 10 and 11)
 
 ## 1. What was asked and decided
 
@@ -499,7 +499,7 @@ From 80rem the bar shows Database, Saved and History after Your tables, and "Mor
 
 ## 10. As built
 
-State at commit `ae94762`, read in the code; the `path:line` notes are as of that commit. The rows after the table are later changes. Sections 1 to 9 are the plan as written. The screens are described in [DESIGN.md](DESIGN.md). The browser check list of section 7 and the measured figures of 3.12 are not repeated here.
+State at commit `ae94762`, read in the code; the `path:line` notes are as of that commit. The rows after the table are later changes. Sections 1 to 9 are the plan as written. The screens are described in [DESIGN.md](DESIGN.md). The browser check list of section 7 and the measured figures of 3.12 are not repeated here. Section 11 replaces several rows of this table.
 
 | Plan point | Result | What and why |
 |---|---|---|
@@ -528,3 +528,30 @@ State at commit `ae94762`, read in the code; the `path:line` notes are as of tha
 | 3.4 Row count and time | Differently | Under "Technical facts" in Details. A cut result, and "No rows.", stay on the card |
 | An earlier chat opened again | Added | With a connection the SQL of its latest answer is run once by itself, by the same run as "Run this SQL", when the chat is opened by a press in the app; one opened from its address alone, and older answers, keep the button |
 | 3.8 Folds of Your tables on a phone | Differently | "How tables connect", "Your team's words" and "About this database" stand behind one closed fold |
+
+## 11. Redesign after the first review
+
+The project owner looked at the released new look on a wide window (about 1915 x 910) and asked for a friendlier design. State at commit `bc4d0ec`, read in the code; not checked in a browser for this section. The screens are described in [DESIGN.md](DESIGN.md).
+
+| What was asked | What was built |
+|---|---|
+| The sign-in screen is not good | One centred block with a card of a fixed width; the demo notice is one line with "More" |
+| Put help behind an info icon; add and change in a popup | Shared parts in `web/popup.js`: a "!" help button, a dialog to add or change, a short message with "Undo". Used on Your tables, Database, Settings and the help lines of other screens |
+| Tables and columns with their link types, in a different view | Your tables as cards with column icons and link chips ("many to one"), a panel for the picked table with a picture from column to column and a sentence for each link, "See all links" in a dialog, a sheet on a phone |
+| Think differently, make it friendlier | Home starts with one big ask box and tiles that ask at once; workspaces as cards. Chat keeps the newest answer by the question box, with large starter tiles, "Show the result", and words before SQL. Database, Saved, History, Settings, AI setup and Admin as cards. Database, Saved and History stand in the top bar on a wide window |
+
+What differs now from sections 2, 3.4 to 3.8 and 3.12:
+
+| Plan point | Now |
+|---|---|
+| 2 The screen table: compact rows for Your tables, Saved and History; long columns in two for the rest | Cards |
+| 3.4 and 3.5 Details | In words first: "What this answer used", assumed lines, "Keep the result"; the SQL is folded under "Show SQL". A card without rows has one filled button, "Show the result" |
+| 3.6 Chat | The conversation stands at the foot of its column. With no answer the right panel is not shown. Large starter tiles in a new or short chat |
+| 3.7 Home | With a ready workspace: the ask box, not a line that says all is ready. The three steps show only while none is ready. Workspaces are cards, with a "New workspace" card |
+| 3.8 One dense table, the map at the right, a save bar | Cards and a panel; the one-table map is gone, the diagram of all tables is in the "All links" dialog. There is no "Save changes" button: each popup and each link button saves at once, with "Undo" |
+| 3.9 "Set in the database" as the word for a foreign key | Your tables says "From the database", "You confirmed it" or "Guess" |
+| 3.11 The warning before leaving with changes that are not saved | Asked by an open popup with changes |
+| 3.12 Space lines 3 and 4 (15 table rows; steps and three workspaces on Home) | Made for rows and steps; they no longer describe the screens |
+| 3.13 One filled button per screen | Saved and Chat can show one per card |
+
+Look checks now include a window of 1920 x 910, next to 1280 x 800, 1600 px and 360 px.

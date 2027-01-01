@@ -58,7 +58,7 @@ AI setup. `DBSC_PORT` chooses another port.
 1. Create a workspace and connect your database with a read-only login.
 2. Upload the schema files (see `samples/shop/` for examples).
 3. Ask, for example, "How many customers are there in each city?"
-4. Read the SQL and check the result. If both are right, choose **This is correct** to save the question.
+4. Check the result, and read the SQL: in "About this answer" (on a smaller window, **Details and SQL** on the answer), open **Show SQL**. If both are right, choose **This is correct** there to save the question.
 
 ### Sample databases (optional)
 `docker-compose.yml` starts a PostgreSQL (port 55432) and a SQL Server (port 51433) with the sample shop data.
@@ -97,7 +97,7 @@ With a cloud model a company outside this computer writes the SQL that is checke
 ## Accounts and workspaces
 The Admin page (under More) shows your workspaces, your deleted workspaces with their queries, and lets you change your password. The first account also sees who can sign in there: it can add a person, turn an account off and on, give a new password, and read the server settings. After "Give a new password" the first account knows that password and could sign in as that person, so the person should change it at once (Admin, My password). Turning an account off, a new password, a password change and sign-out also stop what that sign-in had already asked for: no SQL is sent for it after that. A statement already in the database ends by itself.
 
-To delete a workspace, use Delete on its row on Home, in its Settings or on the Admin page, and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
+To delete a workspace, use the bin button on its card on Home, "Delete workspace" in its Settings or Delete on the Admin page, and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
 
 Forgot the password, and you have the files: `./run.command --reset-password <email>` prints a new one once and ends. It opens no port and starts no engine. Every sign-in of that account ends. If the app is running and says to wait after failed sign-ins, stop it and start it again (the count is in its memory).
 

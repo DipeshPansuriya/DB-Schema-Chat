@@ -3219,3 +3219,5 @@ Each has a recommended answer; the build can start with it.
 The plan and what was built differently are in [NEW-LOOK.md](NEW-LOOK.md); the screens are in [DESIGN.md](DESIGN.md).
 
 **State:** one layout in two styles (Calm and Friendly) is built and compared with the sample pages; release pending.
+
+**State, redesign after the first review:** sign-in, top bar, popups, Home, Chat, Your tables and the other screens are redrawn ([NEW-LOOK.md](NEW-LOOK.md), section 11); built, checks and release pending.
