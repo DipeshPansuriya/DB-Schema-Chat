@@ -37,7 +37,8 @@ fn a_free_answer_is_a_draft() {
         "const free = answer.model !== 'saved';",
         "free && answer.status === 'answered' ? ['Draft: check before you use the numbers', 'warn']",
         // The long form of the note, the last lines of Details; the mark stays on the card.
-        "if (free) keep.append(el('p', { className: 'muted small' },",
+        // Straight in "About this answer", in no fold that can be closed.
+        "if (free) panel.append(el('section', {}, el('p', { className: 'muted small' },",
         "'Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.'",
         "'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'",
         "if (free && hard.test(asked)) reply.append(callout('warn',",

@@ -325,6 +325,11 @@ function answerCard(context, userText, answer) {
       }
 
       const choice = chooseTables(answer, free, asked);
+      // First and in no fold: beside the conversation it is read without opening anything.
+      if (free) panel.append(el('section', {}, el('p', { className: 'muted small' },
+        from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
+          : cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
+          : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.'))));
       panel.append(block.node);
       if (assumed) panel.append(assumed);
       panel.append(el('section', {}, used, choice ?? ''), keep);
@@ -333,10 +338,6 @@ function answerCard(context, userText, answer) {
         reply.append(see);
       }
       keep.append(el('summary', {}, el('h3', {}, 'Keep the result')), keepRows);
-      if (free) keep.append(el('p', { className: 'muted small' },
-        from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
-          : cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
-          : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.')));
       // Closed beside the conversation, open in the drawer.
       keep.open = !matchMedia('(min-width: 80rem)').matches;
       keep.hidden = !free && keepRows.hidden;
