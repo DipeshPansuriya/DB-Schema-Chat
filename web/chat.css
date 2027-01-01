@@ -112,7 +112,7 @@
 @media (max-width: 40rem) {
   .log, .composer { padding-inline: var(--s3); }
   .composer .meta.local { display: none; }
-  .composer .chips button { flex: 1 1 0; min-width: 0; max-width: none; }
+  .composer .chips button { flex: 1 1 0; min-width: 0; max-width: none; gap: var(--s1); padding-inline: var(--s2); }
   /* Two lines at most, as on the sample. */
   .composer .chips button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .composer .chips.open button { flex: 1 1 100%; }
