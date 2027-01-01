@@ -387,7 +387,7 @@ Built (PLAN.md 17, redrawn after the first review of the new look); the browser 
 - "Schema", "Search tables", "Also show the tables they join to".
 - Buttons "Zoom in", "Zoom out", "Fit"; in a narrow box "Show diagram" and "Hide diagram".
 - Each table is a box with its columns (more than 12 tables: its keys and link columns). A line goes from column to column, with a crow's foot and "many" at the many end and two bars and "1" at the one end. A guess is dashed; a link marked wrong is not drawn.
-- The links are written in words beside the map. A press on a table or a line shows its links only; "Show all links" brings all back. Each table box is reached with Tab and opened with Enter.
+- The links are written in words beside the map. A press on a table or a line shows its links only; "Show all links" brings all back. On a phone the search and "Show diagram" come first, and the list holds the links of the searched tables, at most ten until "Show all {n}" is pressed. Each table box is reached with Tab and opened with Enter.
 - Behind "!": "Solid line: foreign key or confirmed. Dashed: guess. A link marked wrong is not drawn. A crow's foot marks the many end, two bars the one end. Press a table or a line to read its links." and "Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms."
 - Over the limit: "{n} tables. Choose a schema or search to show 100 or fewer."
 - No match: "No table matches."

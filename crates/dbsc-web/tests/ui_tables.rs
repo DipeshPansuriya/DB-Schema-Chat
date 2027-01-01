@@ -196,3 +196,14 @@ fn undo_sends_back_the_whole_document_of_before_with_the_current_version() {
 fn a_picked_link_is_let_go_when_the_number_of_links_changes() {
     has(&["if (only?.joins && doc.joins.length !== linkCount) only = null;", "linkCount = doc.joins.length;"]);
 }
+
+/// On a phone: the search and "Show diagram" first, then the links of the picked or searched tables, or the first ten.
+#[test]
+fn all_links_on_a_phone_starts_with_the_search_and_a_short_list() {
+    has(&[
+        "el('div', { className: 'yt-all-body' }, map.node, rows)",
+        "const shortList = phone.matches && !table && !only?.joins && !whole && list.length > 10;",
+        "button(`Show all ${list.length}`, 'small yt-more', null,",
+        "if (phone.matches) map.node.addEventListener('input',",
+    ]);
+}

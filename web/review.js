@@ -538,8 +538,10 @@ async function review(view, id) {
     const rows = el('div', { className: 'yt-all-links' });
     let only = null; // what was pressed on the picture: { table } or { joins }
     let linkCount = doc.joins.length;
+    let wanted = ''; // a phone: the words in the search of tables
+    let whole = false; // a phone: every link was asked for
     const map = diagram(data, start, (what, itself) => {
-      // On a phone the links come first and all of them stay until something is pressed.
+      // On a phone the list is not narrowed to the table the picture itself starts on.
       if (itself && phone.matches) return;
       only = what && (what.joins ? { joins: what.joins } : { table: data.tables.indexOf(what.table) });
       fill();
@@ -554,6 +556,7 @@ async function review(view, id) {
       title.textContent = `All links (${groups.length})`;
       const all = groups.map(group => ({ group, side: 'up', far: group.to }));
       const table = only && doc.tables[only.table];
+      const named = t => `${t.schema}.${t.name}`.toLowerCase().includes(wanted);
       const picked = table ? linksOf(groups, table) : only?.joins ? all.filter(l => l.group.joins.some(at => only.joins.includes(at))) : all;
       // A link that is gone leaves all of them.
       const some = !!table || (!!only && picked.length > 0);
@@ -561,10 +564,17 @@ async function review(view, id) {
         only = null;
         fill();
       });
+      // A phone with many links: those of the searched tables, and ten of them until the rest is asked for.
+      const list = !some && wanted ? all.filter(l => named(l.group.from.table) || named(l.group.to.table)) : some ? picked : all;
+      const shortList = phone.matches && !table && !only?.joins && !whole && list.length > 10;
       rows.replaceChildren(problem ? formError(problem) : '',
         some ? el('div', { className: 'yt-row' }, el('h3', {}, table ? `Links of ${nameOf(table)} (${picked.length})` : 'This link'),
           el('span', { className: 'grow' }), every) : '',
-        picked.length || some ? linkRows(some ? picked : all, 'all') : el('p', { className: 'muted' }, 'No links found.'),
+        list.length || some ? linkRows(shortList ? list.slice(0, 10) : list, 'all') : el('p', { className: 'muted' }, 'No links found.'),
+        shortList ? button(`Show all ${list.length}`, 'small yt-more', null, () => {
+          whole = true;
+          fill();
+        }) : '',
         table && !picked.length ? el('p', { className: 'muted' }, 'No links to other tables.') : '');
     };
     redrawAll = () => {
@@ -581,9 +591,16 @@ async function review(view, id) {
       box.remove();
       allButton.focus();
     });
-    // On a phone the links come first; beside a mouse, the picture.
+    // The search stands before the links; on a phone the picture is opened with its button.
+    if (phone.matches) map.node.addEventListener('input', event => {
+      if (event.target.type !== 'search') return;
+      wanted = event.target.value.trim().toLowerCase();
+      only = null;
+      whole = false;
+      fill();
+    });
     box.append(el('div', { className: 'popup-head' }, title, cross),
-      el('div', { className: 'yt-all-body' }, ...(phone.matches ? [rows, map.node] : [map.node, rows])));
+      el('div', { className: 'yt-all-body' }, map.node, rows));
     fill();
     view.append(box);
     box.showModal();
