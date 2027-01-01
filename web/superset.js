@@ -32,16 +32,20 @@ function supersetButton(settings, sql) {
   if (!link) return null;
   const said = el('span', { className: 'muted', role: 'status' });
   const open = el('a', { href: link.href, target: '_blank', rel: 'noopener noreferrer' }, link.copy ? 'Copy SQL and open SQL Lab' : 'Open in Superset');
+  // Where the checked SQL is shown to be copied by hand. "Copy" under "Show SQL" holds another text, so it is not named.
+  const box = link.copy && el('textarea', { readOnly: true, hidden: true, rows: 6, value: sql, ariaLabel: 'Checked SQL' });
   if (link.copy) open.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(sql);
       said.replaceChildren('Copied. Paste it into SQL Lab.');
+      box.hidden = true;
     } catch {
-      said.replaceChildren('Copy failed. Use Copy under Show SQL.');
+      said.replaceChildren('Copying did not work. Select this text and copy it.');
+      box.hidden = false;
     }
   });
   return el('p', { className: 'superset' }, open, ' ',
-    el('span', { className: 'muted' }, "Runs under your Superset rights, without this app's check."), ' ', said);
+    el('span', { className: 'muted' }, "Runs under your Superset rights, without this app's check."), ' ', said, box);
 }
 
 // The place of the link under one answer. It is hidden while the SQL box holds another text than the link was made for.

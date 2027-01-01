@@ -32,3 +32,4 @@
 }
 /* "Open in Superset" under an answer: the link and its line wrap on a phone. */
 .superset { margin: var(--s2) 0 0; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.superset textarea:not([hidden]) { display: block; width: 100%; margin-top: var(--s2); font-family: var(--mono); }

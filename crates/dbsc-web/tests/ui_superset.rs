@@ -169,12 +169,18 @@ fn a_long_sql_is_copied_and_sql_lab_opens_without_it() {
         const sql = 'x'.repeat(5000);
         const made = supersetButton(S, sql);
         const a = find(made, 'a');
-        const said = () => text(made.children.at(-1));
+        const said = () => text(made.children.at(-2));
+        const box = () => made.children.at(-1);
+        const shown = () => [box().tag, box().hidden, box().readOnly ?? null, box().value === sql];
+        const before = box().hidden;
         await a.listeners.click();
-        const first = [a.href, a.target, a.rel, text(a), copied === sql, said()];
+        const first = [a.href, a.target, a.rel, text(a), copied === sql, said(), before, box().hidden];
         refuseCopy = true;
         await a.listeners.click();
-        return [...first, said()];
+        const failed = [said(), ...shown()];
+        refuseCopy = false;
+        await a.listeners.click();
+        return [...first, ...failed, said(), box().hidden];
     "#);
     assert_eq!(
         got,
@@ -185,7 +191,15 @@ fn a_long_sql_is_copied_and_sql_lab_opens_without_it() {
             "Copy SQL and open SQL Lab",
             true,
             "Copied. Paste it into SQL Lab.",
-            "Copy failed. Use Copy under Show SQL.",
+            true,
+            true,
+            "Copying did not work. Select this text and copy it.",
+            "textarea",
+            false,
+            true,
+            true,
+            "Copied. Paste it into SQL Lab.",
+            true,
         ])
     );
 }

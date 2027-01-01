@@ -337,7 +337,7 @@ Built (PLAN.md 16.9); not yet tried with a real Superset.
 - A wrong value: the server's message by the form, nothing saved.
 - On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
 - Beside the link, in muted text: "Runs under your Superset rights, without this app's check."
-- SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." or "Copy failed. Use Copy under Show SQL."
+- SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." If the copy fails: "Copying did not work. Select this text and copy it." and, under the button, the checked SQL in a read-only box.
 - 360 px: the line wraps; no sideways scroll.
 
 ## How tables relate
