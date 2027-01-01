@@ -885,8 +885,10 @@ fn v9_plain_words_and_the_next_step() {
     assert!(!APP_JS.contains("DDL"));
     assert!(!APP_JS.contains("Schema knowledge'"));
     // 8. The save says what it means; Settings keeps its own word.
-    assert!(part("async function review(", "// ---- AI on this computer ----")
-        .contains("return 'Saved. The next question uses it.';"));
+    assert!(
+        part("async function review(", "// ---- AI on this computer ----")
+            .contains("return 'Saved. The next question uses it.';")
+    );
 }
 
 #[test]
