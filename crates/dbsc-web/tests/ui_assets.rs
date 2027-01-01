@@ -697,9 +697,9 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
     ]);
     // Public mode: the server takes a schema file from the owner alone, and the page offers it to nobody else.
     has(&[
-        "const takesSchemaFile = () => !hosted || ownerHere;",
+        "const takesSchemaFile = () => !hosted || ownerState.here;",
         "const offerFile = takesSchemaFile() && !saved;",
-        "ownerHere = me.isOwner === true;",
+        "ownerState.here = me.isOwner === true;",
         "takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.'",
         "takesSchemaFile() ? ' or add a schema file before you ask your first question.' : ' before you ask your first question.'",
         "up to ${hosted ? '128 KB' : '2 MB'}",
