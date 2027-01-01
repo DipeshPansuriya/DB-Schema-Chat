@@ -30,7 +30,7 @@
   --shadow: 0 1px 2px light-dark(#0f172a12, #00000050);
 
   --s1: .25rem; --s2: .5rem; --s3: .5rem; --s4: .75rem; --s5: 1rem; --s6: 1rem; --s7: 1.25rem;
-  --fs-s: .8125rem; --fs-m: .875rem; --fs-l: 1rem; --fs-xl: 1.125rem; --fs-xxl: 1.25rem;
+  --fs-s: .875rem; --fs-m: .875rem; --fs-l: 1rem; --fs-xl: 1.125rem; --fs-xxl: 1.25rem;
   --r1: .375rem; --r2: .5rem; --r3: .625rem; --r-btn: .375rem; --r-avatar: .5rem;
   --r-you: .625rem; --r-bubble: .625rem; --r-ask: .625rem;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -139,7 +139,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 :root[data-style="friendly"] .card { border-color: transparent; }
 .card > h2 { margin-bottom: var(--s3); }
 .card > .field:last-child { margin-bottom: 0; }
-.badge { display: inline-flex; align-items: center; gap: var(--s1); font-size: .8125rem; font-weight: 600; padding: .1rem var(--s2); border-radius: var(--r-btn); background: var(--sunken); color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
+.badge { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-s); font-weight: 600; padding: .1rem var(--s2); border-radius: var(--r-btn); background: var(--sunken); color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
 .badge.good { background: var(--accent-soft); color: var(--accent); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.bad { background: var(--bad-soft); color: var(--bad); }
