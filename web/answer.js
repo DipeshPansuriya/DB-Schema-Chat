@@ -270,6 +270,11 @@ function answerCard(context, userText, answer) {
       'Questions like this are usually answered wrongly here. Ask someone who knows the data.'));
     const text = answer.explanation || (answer.status === 'cannot_answer' ? 'This cannot be answered from the schema.' : '');
     const lead = text && el('p', { className: 'said' }, text);
+    // "Read from" gives way to a sentence made from the checked SQL, where one can be made.
+    const shownSql = answer.status === 'not_run' ? answer.checkedSql ?? answer.sql
+      : answer.status === 'answered' ? answer.sql : null;
+    const plain = shownSql && text.startsWith('Read from:') ? sqlInWords(shownSql, known.doc, true) : '';
+    if (plain) lead.textContent = `${plain[0].toUpperCase()}${plain.slice(1)}.`;
     // The result, then the one plain line. "Read from" goes with the result of the answer's own SQL.
     const after = el('div', { className: 'answer-result' }, outcome(answer));
     reply.append(after);
@@ -331,6 +336,8 @@ function answerCard(context, userText, answer) {
           : cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
           : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.'))));
       panel.append(block.node);
+      // The tables the server read from, where the card says it in other words.
+      if (plain) panel.append(el('section', {}, el('p', { className: 'muted small' }, text)));
       if (assumed) panel.append(assumed);
       panel.append(el('section', {}, used, choice ?? ''), keep);
       if (assumed && free) {

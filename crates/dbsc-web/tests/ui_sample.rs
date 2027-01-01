@@ -1,0 +1,59 @@
+//! The answer card, Home and Your tables as the approved sample pages (docs/NEW-LOOK.md, section 9). Functions of the
+//! screen are run as the binary serves them, so these tests need `node` on the PATH.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+#[path = "common/screen.rs"]
+mod screen;
+
+use dbsc_web::APP_JS;
+use screen::{has, part};
+use serde_json::{Value, json};
+
+/// The part of the served script between two marker lines.
+fn marked(name: &str) -> &'static str {
+    part(&format!("// ---- {name} ----"), &format!("// ---- end of {name} ----"))
+}
+
+/// Runs a script and gives the JSON it wrote.
+fn node(script: &str) -> Value {
+    let mut node = Command::new("node")
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("node is needed to run the screen's script");
+    node.stdin.take().expect("stdin").write_all(script.as_bytes()).expect("script sent");
+    let out = node.wait_with_output().expect("node ran");
+    assert!(out.status.success(), "node failed");
+    serde_json::from_slice(&out.stdout).expect("JSON")
+}
+
+/// Runs `call` with the screen's readers of SQL and the stored tables `doc`.
+fn with_sql(call: &str) -> Value {
+    let column = |name: &str, meaning: &str| json!({ "name": name, "meaning": meaning });
+    let doc = json!({ "tables": [{ "schema": "public", "name": "cust_mst", "meaning": "", "columns": [
+        column("c_id", ""), column("c_city", "City."), column("c_seg", "The segment a customer is put in by sales"),
+    ] }] });
+    node(&format!(
+        "const longestNamedSql = 20000;\n{}\n{}\nconst doc = {doc};\nprocess.stdout.write(JSON.stringify({call}));\n",
+        marked("names in SQL"),
+        marked("what the SQL does"),
+    ))
+}
+
+const BY_CITY: &str = "SELECT c_city, count(*) AS customer_count FROM public.cust_mst GROUP BY c_city ORDER BY customer_count DESC";
+
+#[test]
+fn the_line_of_the_card_says_what_was_done_with_the_short_description_of_a_column() {
+    let lines = with_sql(&format!("[sqlInWords({0}, doc, true), sqlInWords({0}, doc)]", json!(BY_CITY)));
+    assert_eq!(
+        lines,
+        json!([
+            "counts rows of cust_mst for each city, sorted by the count, highest first",
+            "counts rows of cust_mst for each c_city, sorted by the count, highest first",
+        ])
+    );
+    has(&["text.startsWith('Read from:') ? sqlInWords(shownSql, known.doc, true) : ''"]);
+}

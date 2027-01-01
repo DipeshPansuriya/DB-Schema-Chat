@@ -2,9 +2,10 @@
 // ---- what the SQL does ----
 // Built by rule from the SQL text, never by the model. Every part of the text must be understood: anything else, a
 // sub-query, UNION or WITH among it, gives no line at all, because a missing line is better than a wrong one.
-function sqlInWords(sql, doc) {
+// `plain`: a column is said by its short description where it has one, as on the answer card.
+function sqlInWords(sql, doc, plain) {
   try {
-    return sql.length > longestNamedSql ? '' : sqlRead(sql, doc);
+    return sql.length > longestNamedSql ? '' : sqlRead(sql, doc, false, plain);
   } catch {
     // Whatever cannot be read ends in an error: then there is no line.
     return '';
@@ -23,7 +24,7 @@ function sqlJoinPairs(sql, doc) {
   }
 }
 
-function sqlRead(sql, doc, pairsOnly) {
+function sqlRead(sql, doc, pairsOnly, plain) {
   const unread = () => { throw new Error('not read'); };
   const tokens = sqlNames(sqlTokens(sql));
   // A text that is left open hides what follows it.
@@ -362,7 +363,10 @@ function sqlRead(sql, doc, pairsOnly) {
   // ---- the words ----
   const label = column => {
     const twice = tables.filter(s => columnIn(s, column.name).length).length > 1;
-    return twice ? `${tables[column.source].item.name}.${column.name}` : column.name;
+    if (twice) return `${tables[column.source].item.name}.${column.name}`;
+    const own = plain ? shortMeaning(columnIn(tables[column.source], column.name)[0]) : '';
+    // Inside a sentence a word starts small; a short form such as "GST" stays.
+    return own ? own.replace(/^\p{Lu}(?=\p{Ll})/u, first => first.toLowerCase()) : column.name;
   };
   const columnsOf = expr => (expr.t === 'col' ? [expr] : expr.kids.flatMap(columnsOf));
   const andList = (all, last = 'and') => (all.length > 1 ? `${all.slice(0, -1).join(', ')} ${last} ${all.at(-1)}` : all[0]);

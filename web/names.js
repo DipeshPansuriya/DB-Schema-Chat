@@ -167,6 +167,11 @@ function namedInSql(sql, doc) {
     gone,
   };
 }
+// A column's own description when it is short enough to stand as its name; else ''.
+const shortMeaning = column => {
+  const text = (column?.meaning ?? '').trim().replace(/\.$/, '');
+  return text.length <= 28 ? text : '';
+};
 // ---- end of names in SQL ----
 
 const changedElsewhere = 'This was changed somewhere else. Close the table, open it and try again.';
