@@ -459,3 +459,14 @@ fn a_column_has_the_icon_of_its_part() {
     );
     assert_eq!(got, json!(["key", "link", "date", "number", "text", "text"]));
 }
+
+#[test]
+fn only_the_columns_of_one_composite_key_are_one_link() {
+    let got = words_of(&format!(
+        "{SHOP} const many = j => linkGroups(tables, j).map(g => g.joins);
+        return [many([link('ship.o_id', 'ord_ln.o_id'), link('ship.ln', 'ord_ln.ln')]),
+          many([link('ord.o_id', 'cust.c_id'), link('ord.c_id', 'cust.c_id')]),
+          many([link('ord.o_id', 'cust.nm'), link('ord.c_id', 'cust.c_id')])];"
+    ));
+    assert_eq!(got, json!([[[0, 1]], [[0], [1]], [[0], [1]]]));
+}

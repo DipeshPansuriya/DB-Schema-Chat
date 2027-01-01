@@ -217,21 +217,33 @@ function tableMapMove(boxes, at, key, wide) {
 const linkProof = { fk: 'From the database', confirmed: 'You confirmed it', guess: 'Guess' };
 const linkShown = 4; // linked tables drawn on one side
 
-// Links between the same two tables with the same standing are one: the columns of a composite key arrive one by one.
+// The columns of a composite key arrive one link each: links of the same two tables and standing are one only when
+// every column on both sides differs and the columns pointed at are the whole key of their table. Anything else (a
+// billing and a shipping address, say) stays a link of its own, with its own buttons.
 // `joins` of a group are the places of its links in the document.
 function linkGroups(tables, joins) {
-  const groups = new Map();
-  for (const { join, at, from, to } of mapResolve(joins, tables).all) {
+  const alike = new Map();
+  for (const link of mapResolve(joins, tables).all) {
+    const { join, from, to } = link;
     const proof = join.origin === 'fk' ? 'fk' : join.confirmed ? 'confirmed' : 'guess';
     const excluded = !!join.excluded;
     const key = JSON.stringify([from.schema, from.name, to.schema, to.name, proof, excluded]);
-    if (!groups.has(key)) groups.set(key, { from, to, proof, excluded, pairs: [], joins: [], said: false });
-    const group = groups.get(key);
-    group.pairs.push({ from: from.column, to: to.column });
-    group.joins.push(at);
-    group.said ||= join.kind === 'one-to-one';
+    if (!alike.has(key)) alike.set(key, { proof, excluded, links: [] });
+    alike.get(key).links.push(link);
   }
-  return [...groups.values()].map(({ said, ...group }) => {
+  const composite = links => {
+    const key = links[0].to.table?.columns.filter(c => c.pk).map(c => c.name) ?? [];
+    const to = new Set(links.map(l => l.to.column));
+    return to.size === links.length && new Set(links.map(l => l.from.column)).size === links.length
+      && key.length === links.length && key.every(name => to.has(name));
+  };
+  const groups = [...alike.values()].flatMap(({ proof, excluded, links }) => (composite(links) ? [links] : links.map(l => [l])).map(own => ({
+    from: own[0].from, to: own[0].to, proof, excluded,
+    pairs: own.map(l => ({ from: l.from.column, to: l.to.column })),
+    joins: own.map(l => l.at),
+    said: own.some(l => l.join.kind === 'one-to-one'),
+  })));
+  return groups.map(({ said, ...group }) => {
     // The link says so, or its columns are the whole key of their table.
     const key = group.from.table?.columns.filter(c => c.pk).map(c => c.name) ?? [];
     const whole = key.length === group.pairs.length && group.pairs.every(p => key.includes(p.from))
