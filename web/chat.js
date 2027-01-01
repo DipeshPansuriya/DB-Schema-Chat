@@ -120,7 +120,7 @@ async function ask(view, id, next) {
   const source = where.values ? here(`${model} at ${to}. Your question and sample values leave this computer.`)
     : where.here ? here(`${model} at ${to}. Your question leaves this computer.`)
     : chosen ? (where.cloud.far ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
-    : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'AI engine not running';
+    : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'The AI is not running';
   // A phone has no room for the line, unless the question leaves the computer.
   const local = chosen && !where.here && !where.cloud.far;
   const examples = el('div', { className: 'chips' });

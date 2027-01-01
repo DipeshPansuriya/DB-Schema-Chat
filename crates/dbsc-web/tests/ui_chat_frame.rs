@@ -150,3 +150,10 @@ fn a_handed_over_question_is_used_once_or_dropped() {
     let ask = part("async function ask(", "async function askAgain(");
     assert!(ask.starts_with("async function ask(view, id, next)") && !ask.contains("chatNext"));
 }
+
+/// docs/NEW-LOOK.md 3.9: the line under the question box says it in plain words.
+#[test]
+fn the_line_under_the_box_says_the_ai_is_not_running() {
+    has(&["'AI not set up' : 'The AI is not running';"]);
+    assert!(!APP_JS.contains("AI engine not running"));
+}
