@@ -2803,15 +2803,17 @@ Order: U1 and U2 side by side, U3, U4, U5, U6, U7, U8, U9. One cargo build at a 
 
 Answered by the project owner, 2027-01-01: saved questions only once a database is connected (ADR 4).
 
-## 15. Easier screens (planned, not built)
+## 15. Easier screens (V1 to V10 built; browser check open)
 
 Screen texts are in [DESIGN.md](DESIGN.md), "Easier screens". Tests come first in every build task.
+
+State on 2027-01-01: V1 to V10 are built and committed (15.4). The browser check (V11) is not done. None of this is on the hosted demo yet.
 
 ### 15.1 What the project owner asked, 2027-01-01
 
 Make the app friendlier. Where is the option to delete a workspace? After setup the person must be able to add more tables and change descriptions. The screen must show which tables and columns the app knows and uses, based on the documents. Where it is wrong, the person changes it on the screen.
 
-### 15.2 What exists today
+### 15.2 What existed before the build
 
 | Ask | State | Where in the code |
 |---|---|---|
@@ -2843,23 +2845,33 @@ Rule for every task: with a document that has neither `file` nor `excluded`, the
 
 "Changes data" marks a change of the stored document or the API: it needs a note in `docs/API.md` and `docs/DATABASE.md` on older data, and a security look. The others change the screens only. All screen tasks edit `web/app.js`, so one build runs at a time.
 
-| Order | Task | Kind | Files | Done when | Who |
-|---|---|---|---|---|---|
-| V1 | Delete from a workspace card and from Settings | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | both open the box of Admin; after a delete the Workspaces screen shows the message and the picker no longer lists it; a running question gives the "still running" text; the demo sentence shows in public mode only | development |
-| V2 | Source labels, "no description" filter, glossary "Remove", "Read the database again" on the knowledge screen, warning for unsaved changes | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | each origin shows its label; leaving with an unsaved edit asks first; the filter shows only tables without a description | development |
-| V3 | "Used in this answer" with the table and column descriptions | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | free, saved, not run and history answers list the right names for both dialects, with quoted and bracketed names; a name inside a string or comment is not listed | development |
-| V4 | Edit a description in the answer, then "Ask again" | screen | `web/app.js`, `tests/ui_assets.rs` | the edit shows on Schema knowledge with "You typed this"; "Ask again" opens a new chat; a second tab's save gives the "changed somewhere else" text and nothing is lost; a saved answer shows its note | development |
-| V5 | Re-read keeps only written texts | behaviour | `dbsc-knowledge/src/merge.rs` | a changed comment shows after a re-read and after a new schema file; typed and uploaded texts stay | development |
-| V6 | Store the file name behind each text | changes data | `dbsc-core/src/knowledge.rs`, `dbsc-knowledge/src/{import.rs,ddl.rs,diagram.rs,merge.rs}`, `dbsc-web/src/schema_file.rs`, `web/app.js` | an upload and a schema file set `file`; an edit removes it; a document from before loads and saves; the prompt is byte for byte unchanged; the size limit of public mode holds | development |
-| V7 | Mark a join wrong, on the knowledge screen and from an answer | changes data | `knowledge.rs`, `schema_prompt.rs`, `merge.rs`, `import.rs`, `web/app.js` | an excluded join, also a foreign key, is in no prompt; it stays excluded after a re-read and the same upload; ticking it back works | development |
-| V8 | Add tables from another schema file | changes data | `dbsc-knowledge/src/ddl/schema.rs`, `dbsc-web/src/schema_file.rs`, `web/app.js`, `docs/API.md` | two new tables add to the stored ones with their keys to old tables; typed texts stay; another database type is refused with nothing changed; the limits of the reader and of public mode hold for the sum; replace behaves as before | development |
-| V9 | Wording and next-step hints (15.5, items 1 to 8) | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | each item is on screen; the texts held by `ui_assets.rs` are updated with them | development |
-| V10 | Phone width (15.5, items 9 and 10) | screen | `web/app.js`, `web/app.css` | at 360 px the menu is one row, and no screen scrolls sideways | development |
-| V11 | Browser check: delete, add tables, sources, used names, edit and ask again, wrong join, 360 px, keyboard only | check | report in `docs/analysis/` | every row pass or fail, with what was seen | QA |
-| V12 | Security review of V5 to V8 and of the edit routes as used by V4 | check | report | no Critical or High open; fixes go back to development | security review |
-| V13 | Documents: `API.md`, `DATABASE.md`, `DESIGN.md`, `PRD.md`, `README.md` | documents | `docs/` | they say what was built | documents |
+| Order | Task | Kind | Files | Done when | Who | State |
+|---|---|---|---|---|---|---|
+| V1 | Delete from a workspace card and from Settings | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | both open the box of Admin; after a delete the Workspaces screen shows the message and the picker no longer lists it; a running question gives the "still running" text; the demo sentence shows in public mode only | development | built `af741ed` |
+| V2 | Source labels, "no description" filter, glossary "Remove", "Read the database again" on the knowledge screen, warning for unsaved changes | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | each origin shows its label; leaving with an unsaved edit asks first; the filter shows only tables without a description | development | built `2bf330f` |
+| V3 | "Used in this answer" with the table and column descriptions | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | free, saved, not run and history answers list the right names for both dialects, with quoted and bracketed names; a name inside a string or comment is not listed | development | built `5e14a60` |
+| V4 | Edit a description in the answer, then "Ask again" | screen | `web/app.js`, `tests/ui_assets.rs` | the edit shows on Schema knowledge with "You typed this"; "Ask again" opens a new chat; a second tab's save gives the "changed somewhere else" text and nothing is lost; a saved answer shows its note | development | built `bdf38dd` |
+| V5 | Re-read keeps only written texts | behaviour | `dbsc-knowledge/src/merge.rs` | a changed comment shows after a re-read and after a new schema file; typed and uploaded texts stay | development | built `72c38f1` |
+| V6 | Store the file name behind each text | changes data | `dbsc-core/src/knowledge.rs`, `dbsc-knowledge/src/{import.rs,ddl.rs,diagram.rs,merge.rs}`, `dbsc-web/src/schema_file.rs`, `web/app.js` | an upload and a schema file set `file`; an edit removes it; a document from before loads and saves; the prompt is byte for byte unchanged; the size limit of public mode holds | development | built `cb45375`, screen `365ad9d` |
+| V7 | Mark a join wrong, on the knowledge screen and from an answer | changes data | `knowledge.rs`, `schema_prompt.rs`, `merge.rs`, `import.rs`, `web/app.js` | an excluded join, also a foreign key, is in no prompt; it stays excluded after a re-read and the same upload; ticking it back works | development | built `307c8fc`, screen `b47b592` |
+| V8 | Add tables from another schema file | changes data | `dbsc-knowledge/src/ddl/schema.rs`, `dbsc-web/src/schema_file.rs`, `web/app.js`, `docs/API.md` | two new tables add to the stored ones with their keys to old tables; typed texts stay; another database type is refused with nothing changed; the limits of the reader and of public mode hold for the sum; replace behaves as before | development | built `756a9d9`, screen `b8a281f` |
+| V9 | Wording and next-step hints (15.5, items 1 to 8) | screen | `web/app.js`, `web/app.css`, `tests/ui_assets.rs` | each item is on screen; the texts held by `ui_assets.rs` are updated with them | development | built `ec704c6` |
+| V10 | Phone width (15.5, items 9 and 10) | screen | `web/app.js`, `web/app.css` | at 360 px the menu is one row, and no screen scrolls sideways | development | built `3b6b83e` |
+| V11 | Browser check: delete, add tables, sources, used names, edit and ask again, wrong join, 360 px, keyboard only | check | report in `docs/analysis/` | every row pass or fail, with what was seen | QA | **not done** |
+| V12 | Security review of V5 to V8 and of the edit routes as used by V4 | check | report | no Critical or High open; fixes go back to development | security review | done by reading, fixes built |
+| V13 | Documents: `API.md`, `DATABASE.md`, `DESIGN.md`, `PRD.md`, `README.md` | documents | `docs/` | they say what was built | documents | done |
 
-Order: V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13. V1 to V4 give most of what was asked and change no data.
+Order: V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13. V1 to V4 give most of what was asked and change no data. "Done when" says what was planned; on screen it is proven only when V11 passes.
+
+**Built beyond the plan:**
+
+- A visitor of the hosted demo cannot delete the prepared workspace or remove its connection (15.7, answer 3): `4349104`, `e6df006`, `3e63288`.
+- A draft that is not run shows and copies the checked SQL: `7174b4d`, `4b28e65`.
+- A save that lists a table or a column twice is refused: `2b6ade9`.
+- The names in a SQL text of more than 20,000 characters are not listed: `e748cb5`.
+- A file name is kept without folders or invisible characters: `d9f139a`.
+- Adding tables keeps the stored rule about the case of names: `b7adab1`.
+- The short demo notice reads "Demo for sample data only. Type nothing private. Check dates in answers." with "More" (15.5, item 10): `827d00e`.
 
 ### 15.5 Small improvements, found by walking the screens
 
@@ -2878,16 +2890,17 @@ Order: V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13. V1 to V4 give mos
 
 | Part | Visitor | Owner of the demo |
 |---|---|---|
-| Delete an own workspace (V1) | yes, with the extra sentence: the sample cannot be connected again without its password | yes |
+| Delete an own workspace (V1) | yes, but not the prepared one; for a connected workspace with the extra sentence: the sample cannot be connected again without its password | yes |
+| Delete the prepared workspace, or remove its connection | no (15.7, answer 3) | the workspace can be deleted; the screen of the demo removes no connection |
 | Sources, used names, edit, wrong join (V2 to V7) | yes, within the existing limits on stored descriptions | yes |
 | Read the schema again | the sample connection only, as today | yes |
 | Add tables from a schema file (V8) | no: a schema file is for the owner only | yes, with the size limits of public mode |
 
 New questions need a model there (section 13). Saved answers show "Used in this answer" without one.
 
-### 15.7 Open questions for the project owner
+### 15.7 Questions for the project owner (answered 2027-01-01)
 
-The tasks assume the first answer of each.
+Answers: **1(a), 2(a), 3(b).** The tasks assumed the first answer of each; the third answer added the rule for the prepared workspace.
 
 1. **Columns used in an answer.** (a) Read from the SQL on the screen, labelled "named in this SQL": screens only. (b) Exact, reported by the safety check: a change in the guard, with its own review.
 2. **Where a text came from.** (a) Store the file name too (V6). (b) Show the kind only ("From an uploaded file"): screens only, V6 drops.

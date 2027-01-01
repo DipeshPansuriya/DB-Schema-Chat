@@ -1,6 +1,6 @@
 # DB-Schema-Chat - Product Requirements
 
-**Version:** 0.4 | **Date:** 2026-12-31 | **Owner:** DipeshPansuriya | **Status:** Draft. Section 7 says what is built.
+**Version:** 0.5 | **Date:** 2027-01-01 | **Owner:** DipeshPansuriya | **Status:** Draft. Section 7 says what is built.
 
 ## 1. Summary
 People who know the business but not SQL ask their database questions in plain language. They teach the app what the schema means (upload and review), connect a read-only user, and get SQL, explanation and results. **The app promises saved questions:** a checked question is saved and then answered again without the AI. A new question gets a draft that someone must check (PLAN.md 11.7, 11.10).
@@ -68,6 +68,17 @@ Read from the code: at commit `936a1ab`, and for the cloud part and FR-20 at `0b
 | FR-18 | built without a queue place: the screen says the AI is answering another question |
 | FR-20 | built in code; the run with the network off is still to do. No cloud model is offered yet |
 | FR-21 | built (2027-01-01) and measured on the PostgreSQL samples: no right answer lost without a connection, but drafts are weak (each built-in model about 10 of 34 simple questions right, none of 36 complex ones; [results](analysis/local-models-no-connection.md)). SQL Server is not measured. The browser check is open. In public mode only the first account may give a schema file (at most 128 KB) |
+
+**Easier screens are built** (PLAN.md 15), read from the code at `b7adab1`. The browser check is open, and they are not yet on the hosted demo.
+
+| What | State |
+|---|---|
+| Delete a workspace from its card and from Settings (FR-02). In public mode the account of a prepared workspace cannot delete it or remove its connection | built |
+| Where each description came from, with the file name; a filter for tables without one (FR-07) | built |
+| The tables and columns an answer's SQL names (a reading aid, not a safety check) | built |
+| Change a description from an answer, then ask again (a saved answer does not change) | built |
+| Mark a join wrong: not sent to the model, SQL that uses it is not refused (FR-07) | built |
+| Add tables from another schema file, or replace all after a warning (FR-21); in public mode the first account only | built |
 
 **The admin part is built** (PLAN.md 12), beyond the table of section 4:
 

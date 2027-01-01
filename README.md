@@ -14,7 +14,8 @@ throw-away copy only, with SQL Server a copy or a replica only.
 - Accounts, workspaces and an admin page.
 - Connect to PostgreSQL or SQL Server with a read-only login; an account that can write is refused.
 - Upload a schema, data dictionary, description and Mermaid ER diagram; review and correct what the app knows.
-- Start a workspace from a schema file, with no database connection: the app then gives SQL drafts that are not run.
+- See where each description came from and which tables and columns an answer's SQL names, change a description there, and mark a wrong join.
+- Start a workspace from a schema file, with no database connection: the app then gives SQL drafts that are not run. A further file can add tables.
 - Ask and chat; the app can ask you to clarify; a guard checks each statement before it runs.
 - Mark an answer correct to save it. A saved question runs the same checked query again without the AI.
 - Two built-in local models through Ollama.
@@ -96,7 +97,7 @@ With a cloud model a company outside this computer writes the SQL that is checke
 ## Accounts and workspaces
 The Admin page (link in the sidebar) shows your workspaces, your deleted workspaces with their queries, and lets you change your password. The first account also sees who can sign in there: it can add a person, turn an account off and on, give a new password, and read the server settings. After "Give a new password" the first account knows that password and could sign in as that person, so the person should change it at once (Admin, My password). Turning an account off, a new password, a password change and sign-out also stop what that sign-in had already asked for: no SQL is sent for it after that. A statement already in the database ends by itself.
 
-To delete a workspace, use Delete on the Admin page and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
+To delete a workspace, use Delete on its card, in its Settings or on the Admin page, and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
 
 Forgot the password, and you have the files: `./run.command --reset-password <email>` prints a new one once and ends. It opens no port and starts no engine. Every sign-in of that account ends. If the app is running and says to wait after failed sign-ins, stop it and start it again (the count is in its memory).
 
@@ -141,7 +142,7 @@ A few forms of date and timestamp values written as text can give wrong rows on 
 1. Its own server or container with a hard memory limit and nothing else on it. A restart or the loss of it hurts nobody, and the data can be loaded again. A crash of the server ends every session and empties `UNLOGGED` tables.
 2. `vm.overcommit_memory=2` on its host, so that a greedy statement gets "out of memory" instead of a kill (not tested here).
 3. On the role: `temp_file_limit`, `work_mem` and a `CONNECTION LIMIT` clearly above 4 (for example 8 or more): the app runs up to 4 statements at once, and a cancel needs one more connection. For example, run as superuser: `ALTER ROLE <user> SET temp_file_limit = '1GB';`. A `statement_timeout` on the role has no effect on runs: the app sets its own for each run, up to 300 seconds.
-4. A new login with `SELECT` only on the needed tables or views, with column grants for sensitive columns ("Do not use" on the schema screen is not a database permission). No user or extension function that the account can execute (check what `PUBLIC` grants), and no operator or cast that wraps a function running with its owner's rights (`SECURITY DEFINER`).
+4. A new login with `SELECT` only on the needed tables or views, with column grants for sensitive columns ("Do not use" on the "Your tables" screen is not a database permission). No user or extension function that the account can execute (check what `PUBLIC` grants), and no operator or cast that wraps a function running with its owner's rights (`SECURITY DEFINER`).
 5. TLS on, with the certificate checked ("Trust the server certificate without checking it" off). `AllowRegistration` left off.
 6. Whoever reads the answers knows the date and timestamp warning above.
 

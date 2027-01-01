@@ -8,7 +8,7 @@ Calm and spacious. Tokens are CSS variables at the top of `app.css`: one accent 
 
 ## Shell
 
-Left sidebar: workspace switcher, Chat, Schema knowledge, Files, Connection, History, Settings, Saved; then Admin, which shows with no workspace chosen too; theme switch, email and Sign out at the bottom. AI setup is not in the sidebar; Settings links to it ("Open AI setup"). While the cloud is on, a line under the workspace switcher says where questions go (see "Cloud model screens"). Below 48rem it becomes a top bar. Until a workspace has its first conversation, the setup screens show the steps Connect, Upload, Review, Ask.
+Left sidebar: workspace switcher, Chat, Your tables, Files, Connection, History, Settings, Saved; then Admin, which shows with no workspace chosen too; theme switch, email and Sign out at the bottom. AI setup is not in the sidebar; Settings links to it ("Open AI setup"). While the cloud is on, a line under the workspace switcher says where questions go (see "Cloud model screens"). Below 48rem it becomes a top bar. Until a workspace has its first conversation, the setup screens show the steps Connect, Upload, Review, Ask.
 
 | Screen | Shows | Main action |
 |---|---|---|
@@ -16,7 +16,7 @@ Left sidebar: workspace switcher, Chat, Schema knowledge, Files, Connection, His
 | Workspaces | cards: name, table count, "Connected", "Connected, schema not read" or "Not connected" (connected and read opens Chat, else Connection) | Create workspace |
 | Connection | type, host, port, database, user, password, TLS options; success note, or a red note with the write rights found; with a saved connection, "Read the schema again" (no password asked) | Test and save |
 | Files | drop area, list of files with what each added or skipped; note that says who reads the uploads (see "Cloud model screens") | Upload |
-| Schema knowledge | description; searchable table cards with meaning, usage, columns, "Do not use" tick; joins with "Unconfirmed guess"; glossary; sticky save. No screen for virtual views | Save changes |
+| Your tables | description; searchable table cards with meaning, usage, columns, "Do not use" tick; joins with where each came from and "This join is wrong"; glossary; sticky save. No screen for virtual views | Save changes |
 | Chat (home) | conversation, pinned composer, under it "{model name} AI, on this computer" (or "AI not set up", "AI engine not running"). Under a shown result of the first turn: "This is correct", then the button reads "Saved" and stays off, with "Saved. The same question is now answered without the AI." (or "Saved. It replaced an older saved question.") and the link "See saved questions", which gets the focus; on a later turn "To save a question, ask it in a new chat." A free answer (one the AI wrote) is a draft: its badge is "Draft" in place of "Answered", and under its SQL and result: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers." When its question holds compare, growth, running, rank, never or without as a whole word, also a warning: "Questions like this are usually answered wrongly here. Ask someone who knows the data." (after a question back, the first question counts too). A saved answer that ran has one badge, "Saved answer" (green), no "Assumed" heading over its line about the saved query, and none of these texts | Ask |
 | Settings | built-in model list with state and Download, row and query-time sliders; collapsed Advanced: sharing switch, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line, "Reset to defaults". Only the first account can change the AI settings and the models | Save |
 | History | audit entries, newest first: verdict badge ("Ran", "Blocked", "Error", "Stopped", or "No result" with "Still running, or the app stopped before it finished."), time, model, reason, coloured SQL, Copy | - |
@@ -76,7 +76,7 @@ No screen takes an address or a model name. The only keys are those of the card 
 
 ## AI setup (first step)
 
-Setup steps are **AI, Connect, Upload, Review, Ask**. AI is for the whole computer: a new workspace opens it until a model is chosen; the same list is a card in Settings.
+Setup steps are **AI, Connection, Files, Check, Ask** ("Schema" in place of "Connection" for a workspace filled from a schema file). AI is for the whole computer: a new workspace opens it until a model is chosen; the same list is a card in Settings.
 
 ```
 Set up the AI
@@ -167,28 +167,34 @@ The cloud screens were checked in Chromium on the fake cloud, at desktop and 360
 
 Asking back by rule before the model is called (PLAN.md 11.3, step 3), a Review section **Suggestions**, and a screen for virtual views. Views are saved through the API only (`API.md`), and no model is offered them today.
 
-# Easier screens (planned, PLAN.md 15; not built)
+# Easier screens (PLAN.md 15)
+
+Built, not yet checked in a browser, and not yet on the hosted demo.
 
 ## Delete a workspace
 
 - Each card on Workspaces has a small "Delete" under it. Settings ends with a card "Delete this workspace": "Removes this workspace from the app. Your database is not touched." and the button "Delete workspace".
 - Both open the box of "Delete a workspace" above, with the same texts. In public mode, for a connected workspace, one more line: "This is a demo. Without the sample password you cannot connect the sample again."
 - Afterwards the Workspaces screen opens with "The workspace {name} was deleted.", and no workspace stays chosen.
+- A workspace prepared for a visitor of the demo has no "Delete" and no way to remove its connection. The card, Settings and Connection say: "This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again."
 
-## What the app knows
+## Your tables
 
-The screen "Schema knowledge" is named "Your tables", heading "What the app knows". Under it: "Correct anything that is wrong, then save."
+The tab is named "Your tables", the heading "What the app knows". Under it: "Correct anything that is wrong, then save."
 
-- Beside each meaning, one quiet line says where it came from: "You typed this", "From the file {name}", "From an uploaded file" (no name kept), "Comment in the database", "Comment in the schema file", or "No description yet".
-- Joins say "Foreign key", "From the file {name}" or "Guess from a diagram". Each has "This join is wrong"; ticked, it reads "Not used in questions".
+- Under each meaning, one quiet line says where it came from: "You typed this", "From the file {name}", "From an uploaded file" (no name kept), "Comment in the database", "Comment in the schema file", or "No description yet".
+- A join says "Foreign key" or "Guess from a diagram" (with ", from the file {name}" when one is kept), "You typed this", "From the file {name}" or "From an uploaded file". Each has "This join is wrong"; ticked, it shows "Not used in questions". Above the joins: "A wrong join is no longer suggested to the model. SQL that uses it is not refused."
 - A button "Show tables without a description ({n})".
 - Glossary: each word has "Remove".
-- Connected workspace: "New tables in the database?" with "Read the database again". The result lists what is new.
+- Connected workspace: a card "New tables in the database?" with "Read the database again". The result says how many tables and joins were read, and what differs.
+- A workspace filled from a schema file: a link "Add tables from a file".
+- "Save changes" answers "Saved. The next question uses it." When someone saved meanwhile: "This was changed somewhere else, so nothing was saved. What you typed is still here: copy it, reload the page and change it again."
+- A save that lists a table or a column twice is refused: "The document lists a table or a column twice."
 - Leaving with unsaved changes asks: "You have changes that are not saved. Leave without saving?"
 
 ## Used in this answer
 
-Under an answer with SQL, one line with a button for each table: "Used: ord_hdr, ord_ln". A table opens in place:
+Under an answer with SQL, one line with a button for each table: "Used: ord_hdr ord_ln". A table opens in place:
 
 ```
 ord_hdr  Order header, one row per order          From the file shop.csv   [Edit]
@@ -196,20 +202,34 @@ Columns named in this SQL
   o_dt     Date the order was placed              You typed this           [Edit]
   st_cd    No description yet                                              [Edit]
 Joins
-  ord_ln.o_id to ord_hdr.o_id   Foreign key       [This join is wrong]
+  ord_ln.o_id to ord_hdr.o_id   Foreign key       [ ] This join is wrong
 ```
 
-- "Edit" turns the text into a box with "Save" and "Cancel". After saving: "Saved. The next question uses it." and the button "Ask again", which asks the same question in a new chat.
+- With `*` the heading is "All columns". The list is a reading aid, not part of the safety check. For a SQL text of more than 20,000 characters it says "This SQL is too long to list its names."
+- "Edit" turns the text into a box with "Save" and "Cancel". A view is not changed here.
+- After a saved change: "Saved. The next question uses it." and the button "Ask again", which asks the same question in a new chat.
 - On a saved answer, in place of "Ask again": "A saved answer does not change. To get a new one, delete it under Saved and ask again."
 - Changed meanwhile: "This was changed somewhere else. Close the table, open it and try again."
 - A name that is no longer known reads "Not in the stored tables any more."
 
+## A draft that is not run
+
+"Show SQL", "Edit" and the copy button give the SQL as the check printed it (with its row limit), which is what the app would send to a database. Older answers have only the model's own text.
+
 ## Add tables
 
-Only for a workspace without a connection, on Connection and from "Your tables" ("Add tables from a file"):
+Only for a workspace filled from a schema file (in public mode the first account only): on Connection, reached also from "Your tables" ("Add tables from a file").
 
-- Two choices above the drop area: "Add these tables to the ones here" (chosen) and "Replace all tables with this file".
-- The button reads "Add tables" or "Replace all tables".
+- Once a schema is stored, "What should this file do?" offers "Add tables from another file" (chosen; "Tables in the file are added or updated. All other tables stay.") and "Replace with another file" ("Tables that are not in the new file are removed, with their descriptions.").
+- The button reads "Add tables" or "Replace all tables"; before the first file, "Use this schema".
 - Replacing asks first: "Replace all tables? Tables that are not in this file are removed, with their descriptions."
-- Result: "2 tables added, 0 updated, 6 kept."
+- Result of adding: "{n} tables, {n} columns and {n} joins read." and "2 tables added, 0 updated, 6 kept."
 - Another database type: "The stored tables are for PostgreSQL. Choose a file for the same database."
+
+## Wording and small screens
+
+- A workspace card says the next step: "Next: connect the database", "Next: read the schema" or "Ready to ask".
+- The tabs and setup steps are "Your tables", "Files", "Connection" and "Check".
+- After the first read of a schema: "Start asking" and "Next: add files that explain the data (optional)".
+- In a narrow window the side bar is one row with a "Menu" button.
+- Public mode: the sign-in page shows the whole demo notice. After sign-in one line shows, "Demo for sample data only. Type nothing private. Check dates in answers." with "More", which opens the whole notice.
