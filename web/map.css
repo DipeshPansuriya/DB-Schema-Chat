@@ -7,3 +7,24 @@
 .map-line.map-guess path:not(.map-head) { stroke-dasharray: 6 4; }
 .map-line.map-wrong path { stroke: var(--warn); }
 .map-line.map-wrong path:not(.map-head) { stroke-dasharray: 2 4; }
+
+/* The table map (tablemap.js). */
+.map-card > summary { cursor: pointer; }
+.map-card > summary h2 { display: inline; }
+.map-card[open] > summary { margin-bottom: var(--s4); }
+.map-search { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; margin-bottom: var(--s3); }
+.map-search .field { flex: 1 1 12rem; margin: 0; }
+/* Visible, so that the outline of a box at the edge is whole. */
+.map-picture svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.map-picture text { fill: var(--text); font-size: var(--fs-s); }
+.map-picture text.map-title { font-weight: 600; }
+.map-box[role=button] { cursor: pointer; }
+.map-box[role=button]:hover rect { stroke: var(--accent); }
+.map-box[role=button]:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.map-pagers { margin-block: var(--s3); }
+.map-more { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s2); }
+.map-card button[aria-disabled=true] { opacity: .55; cursor: default; }
+.map-lists { margin-top: var(--s4); }
+.map-lists ul { margin: 0; padding: 0; list-style: none; }
+.map-lists li { margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.map-lists li button { max-width: 100%; overflow-wrap: anywhere; margin-right: var(--s1); }
