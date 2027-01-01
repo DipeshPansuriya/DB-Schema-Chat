@@ -78,7 +78,8 @@ fn table_count(doc: Option<String>) -> Result<usize, Fail> {
     Ok(serde_json::from_str::<Value>(&doc)?["tables"].as_array().map_or(0, Vec::len))
 }
 
-/// In public mode a workspace prepared for a visitor is not theirs to delete: they cannot connect the sample again.
+/// In public mode a workspace prepared for a visitor is not theirs to delete, nor is its connection theirs to remove:
+/// they cannot connect the sample again.
 fn kept(app: &App, user: i64, prepared: bool) -> Result<bool, Fail> {
     Ok(prepared && app.public_host.is_some() && !is_owner(app, user)?)
 }
@@ -175,10 +176,15 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { user, wid, .. }: Own
     Ok(Json(body).into_response())
 }
 
+/// Whether this account has to leave the workspace and its connection in place.
+pub(crate) fn is_kept(app: &App, user: i64, wid: i64) -> Result<bool, Fail> {
+    let prepared = app.store.connect()?.query_row("SELECT prepared FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
+    kept(app, user, prepared)
+}
+
 /// Everything of the workspace goes; its history lines stay, with its name and the date (PLAN.md 12.3, F4).
 pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
-    let prepared = app.store.connect()?.query_row("SELECT prepared FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
-    if kept(&app, user, prepared)? {
+    if is_kept(&app, user, wid)? {
         return Err(caps::reached("This workspace was prepared for the demo and cannot be deleted."));
     }
     // The user's one question-or-run place: nothing of theirs is on its way while the workspace goes.

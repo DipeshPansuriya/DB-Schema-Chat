@@ -13,7 +13,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::http::{Body, Fail, Owned, Reply};
-use crate::{App, Shared, ask, sources};
+use crate::{App, Shared, ask, caps, sources, workspaces};
 
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -269,6 +269,9 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) ->
 /// Erases the saved connection with its password. The last schema read stays, and the workspace asks without one.
 /// Nothing in any database is touched.
 pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
+    if workspaces::is_kept(&app, user, wid)? {
+        return Err(caps::reached("This workspace was prepared for the demo and its connection cannot be removed."));
+    }
     // The user's one question-or-run place: nothing of theirs is on its way to the database while it goes.
     let _claim = app.busy.claim(user, wid).ok_or_else(ask::user_is_busy)?;
     // A request that was dropped has freed the place, while its statement may still work.

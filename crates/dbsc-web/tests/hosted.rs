@@ -821,6 +821,37 @@ async fn on_a_server_a_visitor_cannot_delete_a_prepared_workspace() {
 }
 
 #[tokio::test]
+async fn on_a_server_a_visitor_cannot_remove_the_connection_of_a_prepared_workspace() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    // The owner's connection is what lets a visitor save the same one.
+    let mine = owner.connected().await;
+    let visitor = Account::visitor(&router, "v@example.com").await;
+    let (prepared, own) = (visitor.connected().await, visitor.connected().await);
+    for id in [mine, prepared] {
+        owner.ok("PUT", &format!("/api/admin/workspaces/{id}/prepared"), Value::Null).await;
+    }
+    let path = |id: i64| format!("/api/workspaces/{id}/connection");
+    let stored = || rows(&app, &format!("SELECT COUNT(*) FROM connections WHERE workspace_id={prepared}"));
+
+    let answer = visitor.call("DELETE", &path(prepared), Value::Null).await;
+    assert_eq!(answer.1["error"]["message"], "This workspace was prepared for the demo and its connection cannot be removed.");
+    assert_eq!(refused(answer), (422, "DEMO_LIMIT".into()));
+    assert_eq!(stored(), 1);
+
+    // A save that does not get into the database (a wrong password) replaces nothing, and the schema stays read.
+    app.db.state.lock().unwrap().unreachable = true;
+    assert!(!visitor.call("PUT", &path(prepared), connection()).await.0.is_success());
+    app.db.state.lock().unwrap().unreachable = false;
+    assert_eq!(visitor.ok("GET", &path(prepared), Value::Null).await["schemaRead"], true);
+    // One that does get in is saved: how an account takes a new database password.
+    visitor.ok("PUT", &path(prepared), connection()).await;
+
+    assert_eq!(visitor.call("DELETE", &path(own), Value::Null).await.0, 204);
+    assert_eq!(owner.call("DELETE", &path(mine), Value::Null).await.0, 204);
+}
+
+#[tokio::test]
 async fn on_one_computer_a_prepared_mark_changes_nothing() {
     let app = TestApp::new();
     let client = app.signed_in("owner@example.com").await;
@@ -830,6 +861,10 @@ async fn on_one_computer_a_prepared_mark_changes_nothing() {
     let theirs = other.new_workspace().await;
     client.put(&format!("/api/admin/workspaces/{theirs}/prepared"), &Value::Null).await.ok();
     assert!(other.get(&format!("/api/workspaces/{theirs}")).await.ok().get("canDelete").is_none());
+    for (account, id) in [(&client, wid), (&other, theirs)] {
+        account.put(&format!("/api/workspaces/{id}/connection"), &connection()).await.ok();
+    }
+    assert_eq!(other.delete(&format!("/api/workspaces/{theirs}/connection")).await.status, 204);
     assert_eq!(other.delete(&format!("/api/workspaces/{theirs}")).await.status, 204);
 }
 
