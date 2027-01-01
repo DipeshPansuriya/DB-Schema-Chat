@@ -64,6 +64,22 @@ form.settings > .actions > .status { order: -1; }
   .q-saved .entry > summary > :first-child, .q-history .entry > summary code { grid-column: auto; }
   .rowhead { display: grid; gap: 0 var(--s4); padding: 0 var(--s4) var(--s1); border-inline: 1px solid transparent; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
 }
+/* From 64rem the chosen row stands beside the list. */
+.beside { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s4); align-items: start; }
+.beside > * { min-width: 0; }
+.beside > .picked { display: none; }
+@media (min-width: 64rem) {
+  .beside { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+  .beside > .picked { display: block; position: sticky; top: calc(var(--bar-h) + var(--s2)); max-height: calc(100dvh - var(--bar-h) - 2 * var(--s4)); overflow: auto; overflow-wrap: anywhere; }
+  .beside .entry > summary[aria-current] { background: var(--accent-soft); }
+  .picked .sql > summary { min-height: var(--tap); line-height: var(--tap); }
+  .beside .q-saved .entry > summary, .beside .q-saved .rowhead { grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) 7rem; }
+  /* The list is narrower here: who wrote a query stands under its SQL. */
+  .beside .q-history .entry > summary, .beside .q-history .rowhead { grid-template-columns: 9rem minmax(0, 1fr) 11rem; }
+  .beside .q-history .entry > summary > :nth-child(3) { grid-column: 2; grid-row: 2; }
+  .beside .q-history .entry > summary > :nth-child(4) { grid-column: 3; grid-row: 1; }
+  .beside .q-history .rowhead > :nth-child(3) { display: none; }
+}
 /* Admin */
 .secret { font-size: var(--fs-l); user-select: all; }
 .cell-label { display: none; }

@@ -24,7 +24,7 @@ async function savedQuestions(view, id) {
     remove.ariaLabel = `Delete saved question: ${q.question}`;
     const day = dayOf(q.createdAt);
     // A row that opens; one that stopped working is open already.
-    return el('details', { className: 'entry', open: !!q.problem },
+    return el('details', { className: 'entry', open: !!q.problem, heading: q.question },
       el('summary', {}, el('span', {}, q.question),
         el('span', {}, q.problem && badge('No longer works', 'warn'), ' ', q.period && badge(`Works for any ${q.period}`, 'accent')),
         el('span', { className: 'muted' }, day)),
@@ -50,9 +50,42 @@ async function savedQuestions(view, id) {
 }
 
 // A dense list with the names of its columns above it, as the list of tables has.
-const rows = (kind, names, entries) => el('div', { className: kind },
+const rows = (kind, names, entries) => beside(el('div', { className: kind },
   el('div', { className: 'rowhead', ariaHidden: 'true' }, ...names.map(name => el('span', {}, name))),
-  el('div', { className: 'rowlist' }, ...entries));
+  el('div', { className: 'rowlist' }, ...entries)), entries);
+
+// From 64rem the chosen row's details and SQL stand beside the list, as one table does in Your tables. Narrower, a row
+// opens in place.
+function beside(list, entries) {
+  const inners = entries.map(entry => entry.querySelector('.inner'));
+  const picked = el('section', { className: 'card picked', role: 'region', ariaLabel: 'Chosen row' });
+  const node = el('div', { className: 'beside' }, list, picked);
+  const wide = matchMedia('(min-width: 64rem)');
+  // A saved question that stopped working is the one to look at first.
+  let at = Math.max(0, entries.findIndex(entry => entry.open));
+  const place = () => {
+    entries.forEach((entry, i) => {
+      entry.firstElementChild.ariaCurrent = wide.matches && i === at ? 'true' : null;
+      if (wide.matches) entry.open = false;
+      if (!wide.matches || i !== at) entry.append(inners[i]);
+    });
+    if (!wide.matches) return picked.replaceChildren();
+    const sql = inners[at].querySelector('details.sql');
+    if (sql) sql.open = true;
+    picked.replaceChildren(el('h2', {}, entries[at].heading), inners[at]);
+  };
+  entries.forEach((entry, i) => entry.firstElementChild.addEventListener('click', event => {
+    if (!wide.matches) return;
+    event.preventDefault();
+    at = i;
+    place();
+  }));
+  // The listener leaves with the screen.
+  const changed = () => (node.isConnected ? place() : wide.removeEventListener('change', changed));
+  wide.addEventListener('change', changed);
+  place();
+  return node;
+}
 
 // Query history lines, of a workspace or of a deleted one.
 function queryList(entries) {
@@ -62,7 +95,7 @@ function queryList(entries) {
   };
   return entries.length ? rows('q-history', ['Result', 'SQL', 'Written by', 'When'], entries.map(e => {
     const [label, tone] = verdicts[e.verdict] ?? [e.verdict, ''];
-    return el('details', { className: 'entry' },
+    return el('details', { className: 'entry', heading: 'SQL' },
       el('summary', {}, el('span', {}, badge(label, tone)), el('code', {}, e.sql),
         el('span', { className: 'muted' }, e.model), el('time', { className: 'muted' }, new Date(e.at).toLocaleString())),
       el('div', { className: 'inner' },
