@@ -47,3 +47,34 @@ fn a_starter_question_fills_the_box_and_does_not_send() {
     assert!(!body.contains("requestSubmit"));
     assert!(!body.contains("api("));
 }
+
+#[test]
+fn the_table_list_is_searchable_and_takes_one_to_four() {
+    let body = function("tableChoice");
+    assert!(APP_JS.contains("const CHOICE_MOST = 4;"));
+    for words in [
+        "'Or choose the tables'",
+        "'Choose tables and ask again'",
+        "'Find a table'",
+        "'Ask with these tables'",
+        "'No table matches.'",
+        "'Choose up to 4 tables.'",
+    ] {
+        assert!(body.contains(words), "{words}");
+    }
+    assert!(body.contains("`Chosen: ${chosen.size} of ${CHOICE_MOST}`"));
+    // Names as the server knows them, from the stored knowledge, excluded ones left out.
+    assert!(body.contains("!t.excluded"));
+    assert!(body.contains("`${t.schema}.${t.name}`"));
+    assert!(body.contains("askWith("));
+    // Nothing ticked: nothing to ask.
+    assert!(body.contains("ask.disabled = !chosen.size"));
+    // Only under asking back and under a draft.
+    assert!(body.contains("answer.status === 'clarify'"));
+}
+
+#[test]
+fn the_table_list_scrolls_in_its_box_and_not_sideways() {
+    assert!(matches(r"\.choice-list \{[^}]*max-height: 50dvh[^}]*overflow-y: auto", APP_CSS));
+    assert!(matches(r"\.choice-list \.check > span \{[^}]*min-width: 0[^}]*overflow-wrap: anywhere", APP_CSS));
+}

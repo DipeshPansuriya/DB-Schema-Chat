@@ -2,3 +2,11 @@
 
 /* Starter questions: the second heading takes its own line among the buttons. */
 .try-heading { flex-basis: 100%; margin: var(--s2) 0 0; }
+
+/* Table choice: the list scrolls in its own box, and a long name or description wraps. */
+.choose { margin-top: var(--s3); }
+.choose > summary { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.choose > .field { margin: var(--s2) 0; }
+.choice-list { list-style: none; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); max-height: 50dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r2); text-align: left; }
+.choice-list .check > span { min-width: 0; overflow-wrap: anywhere; }
+.choose button:disabled { cursor: default; }
