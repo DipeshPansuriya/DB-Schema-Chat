@@ -1,0 +1,213 @@
+//! The guide parts of the screen: "What the SQL does", the first steps and the sample (PLAN.md section 16).
+//! The reader of "What the SQL does" is run as the binary serves it, so these tests need `node` on the PATH.
+
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+use dbsc_web::{APP_CSS, APP_JS};
+use serde_json::{Value, json};
+
+/// The part of the served script between two marker lines.
+fn part(name: &str) -> &'static str {
+    let from = APP_JS.find(&format!("// ---- {name} ----")).expect("start marker");
+    let to = APP_JS.find(&format!("// ---- end of {name} ----")).expect("end marker");
+    &APP_JS[from..to]
+}
+
+/// The stored descriptions of the sample shop, as far as names go.
+fn shop(schema: &str) -> Value {
+    let table = |name: &str, columns: &str| {
+        let columns: Vec<Value> = columns.split(' ').map(|c| json!({ "name": c, "meaning": "" })).collect();
+        json!({ "schema": schema, "name": name, "meaning": "", "columns": columns })
+    };
+    json!({ "tables": [
+        table("cust_mst", "c_id c_nm c_city c_seg"),
+        table("prd_mst", "p_id p_nm p_cat price"),
+        table("ord_hdr", "o_id c_id o_dt ship_dt sts"),
+        table("ord_ln", "o_id p_id qty rate disc_pct"),
+        table("pay_txn", "pay_id o_id pay_dt amt pay_mode"),
+    ] })
+}
+
+/// What the screen's reader says about each SQL text; "" where it says nothing.
+fn read(doc: &Value, sqls: &[&str]) -> Vec<String> {
+    let script = format!(
+        "const longestNamedSql = 20000;\n{}\n{}\nconst doc = {doc};\nprocess.stdout.write(JSON.stringify({}.map(sql => sqlInWords(sql, doc))));\n",
+        part("names in SQL"),
+        part("what the SQL does"),
+        json!(sqls),
+    );
+    let mut node = Command::new("node")
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("node is needed to run the screen's reader");
+    node.stdin.take().expect("stdin").write_all(script.as_bytes()).expect("script sent");
+    let out = node.wait_with_output().expect("node ran");
+    assert!(out.status.success(), "node failed");
+    serde_json::from_slice(&out.stdout).expect("a list of lines")
+}
+
+fn check(doc: &Value, cases: &[(&str, &str)]) {
+    let sqls: Vec<&str> = cases.iter().map(|c| c.0).collect();
+    for ((sql, expected), got) in cases.iter().zip(read(doc, &sqls)) {
+        assert_eq!(&got, expected, "{sql}");
+    }
+}
+
+const SALES: &str = "adds up a calculation on qty, rate and disc_pct from ord_ln joined with ord_hdr";
+const KEPT: &str = "only rows where sts is neither 'C' nor 'R'";
+
+#[test]
+fn every_reference_sql_of_the_sample_gets_a_true_line_in_both_dialects() {
+    let questions = include_str!("../../../samples/shop/questions.md");
+    let blocks: Vec<(&str, &str)> = questions
+        .split("```sql")
+        .skip(1)
+        .map(|block| {
+            let (tag, rest) = block.split_once('\n').expect("a tag line");
+            (tag.trim(), rest.split("```").next().expect("a closed block").trim())
+        })
+        .collect();
+    let by_customer = "cust_mst for each cust_mst.c_id and c_nm";
+    let expected = [
+        "counts rows of cust_mst for each c_city".to_string(),
+        "counts rows of ord_hdr for each sts".to_string(),
+        "counts rows of prd_mst for each p_cat".to_string(),
+        format!("{SALES}, {KEPT} and o_dt is from '2026-01-01' to '2026-12-31'"),
+        format!("{SALES} and prd_mst for each prd_mst.p_id and p_nm, {KEPT}, sorted by the total, highest first, first 5 rows"),
+        format!("{SALES} and prd_mst for each prd_mst.p_id and p_nm, {KEPT}, sorted by the total, highest first, first 5 rows"),
+        format!("{SALES} and cust_mst for each c_seg, {KEPT}"),
+        "counts rows of ord_hdr, only rows where o_dt is from '2026-03-01' to '2026-03-31'".to_string(),
+        "averages a calculation on ship_dt and o_dt from ord_hdr, only rows where sts is 'S'".to_string(),
+        "averages a calculation on o_dt and ship_dt from ord_hdr, only rows where sts is 'S'".to_string(),
+        "adds up amt from pay_txn for each pay_mode".to_string(),
+        format!("{SALES}, {KEPT} and a condition on o_dt holds"),
+        format!("{SALES}, {KEPT} and a condition on o_dt holds"),
+        format!("{SALES} and {by_customer}, {KEPT}, sorted by the total, highest first, first 5 rows"),
+        format!("{SALES} and {by_customer}, {KEPT}, sorted by the total, highest first, first 5 rows"),
+    ];
+    assert_eq!(blocks.len(), expected.len(), "the sample questions changed");
+    assert_eq!(blocks.iter().filter(|b| b.0 != "sqlserver").count(), 11);
+    assert_eq!(blocks.iter().filter(|b| b.0 != "postgres").count(), 11);
+    let cases: Vec<(&str, &str)> = blocks.iter().zip(&expected).map(|(b, e)| (b.1, e.as_str())).collect();
+    check(&shop("public"), &cases);
+}
+
+// The safety check writes SQL anew: every name quoted, every operation in brackets, PostgreSQL texts in a CAST.
+#[test]
+fn the_checked_text_reads_the_same_as_the_written_one() {
+    let sales = r#"pg_catalog . sum ( ( ( "l" . "qty" ) * ( "l" . "rate" ) ) ) AS "s""#;
+    let postgres = format!(
+        r#"SELECT "p" . "p_nm" , {sales} FROM "public" . "ord_ln" AS "l" INNER JOIN "public" . "ord_hdr" AS "o" ON ( ( "o" . "o_id" ) = ( "l" . "o_id" ) ) INNER JOIN "public" . "prd_mst" AS "p" ON ( ( "p" . "p_id" ) = ( "l" . "p_id" ) ) WHERE ( ( ( "o" . "sts" ) NOT IN ( CAST ( 'C' AS TEXT ) , CAST ( 'R' AS TEXT ) ) ) AND ( ( "o" . "o_dt" ) >= ( CAST ( '2026-01-01' AS TEXT ) ) ) ) GROUP BY "p" . "p_id" , "p" . "p_nm" ORDER BY "s" DESC LIMIT 5"#
+    );
+    check(
+        &shop("public"),
+        &[(
+            &postgres,
+            "adds up a calculation on qty and rate from ord_ln joined with ord_hdr and prd_mst for each prd_mst.p_id and p_nm, only rows where sts is neither 'C' nor 'R' and o_dt is on or after '2026-01-01', sorted by the total, highest first, first 5 rows",
+        )],
+    );
+    check(
+        &shop("dbo"),
+        &[
+            (
+                "SELECT TOP ( 5 ) [c_nm] , [c_city] FROM [dbo].[cust_mst] WHERE ( ( [c_city] ) LIKE ( N'P%' ) ) ORDER BY [c_nm] ASC",
+                "lists c_nm and c_city from cust_mst, only rows where c_city matches the pattern 'P%', sorted by c_nm, first 5 rows",
+            ),
+            (
+                "SELECT CAST ( AVG ( ( DATEDIFF ( DAY , [o_dt] , [ship_dt] ) * 1.0 ) ) AS DECIMAL(10,2) ) FROM [dbo] . [ord_hdr] WHERE ( [sts] = 'S' )",
+                "averages a calculation on o_dt and ship_dt from ord_hdr, only rows where sts is 'S'",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn other_understood_shapes_are_said_in_words() {
+    check(
+        &shop("public"),
+        &[
+            ("SELECT * FROM cust_mst;", "lists all columns of cust_mst"),
+            ("SELECT DISTINCT c_city FROM cust_mst", "lists the different values of c_city from cust_mst"),
+            (
+                "select count(distinct c_id) from ord_hdr where ship_dt is null",
+                "counts the different values of c_id from ord_hdr, only rows where ship_dt has no value",
+            ),
+            ("SELECT MIN(price), MAX(price) FROM prd_mst", "finds the smallest price and finds the largest price from prd_mst"),
+            (
+                "SELECT c_city, COUNT(*) AS n FROM cust_mst GROUP BY 1 HAVING COUNT(*) > 5 ORDER BY 2 DESC",
+                "counts rows of cust_mst for each c_city, only groups where the number of rows is more than 5, sorted by the count, highest first",
+            ),
+            (
+                "SELECT c_city, COUNT(*) FROM cust_mst GROUP BY c_city HAVING COUNT(*) > 5 AND COUNT(*) < 9",
+                "counts rows of cust_mst for each c_city, only groups that pass a further condition",
+            ),
+            (
+                "SELECT p_nm FROM prd_mst WHERE price > 10 OR p_cat = 'Toys' LIMIT 1",
+                "lists p_nm from prd_mst, only rows where a condition on price and p_cat holds, no more than 1 row",
+            ),
+            (
+                "SELECT o.o_id FROM ord_hdr o LEFT JOIN pay_txn t ON t.o_id = o.o_id WHERE t.pay_id IS NULL",
+                "lists ord_hdr.o_id from ord_hdr joined with pay_txn, only rows where pay_id has no value",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_shape_that_is_not_fully_read_says_nothing() {
+    let doc = shop("public");
+    let long = format!("SELECT c_nm FROM cust_mst{}", " ".repeat(20_000));
+    let sqls = [
+        "",
+        "DELETE FROM cust_mst",
+        "SELECT 1",
+        "SELECT c_nm FROM cust_mst UNION SELECT p_nm FROM prd_mst",
+        "WITH a AS (SELECT c_id FROM cust_mst) SELECT c_id FROM a",
+        "SELECT c_nm FROM cust_mst WHERE c_id IN (SELECT c_id FROM ord_hdr)",
+        "SELECT c_nm FROM cust_mst WHERE EXISTS (SELECT 1 FROM ord_hdr)",
+        "SELECT x.c_nm FROM (SELECT c_nm FROM cust_mst) x",
+        "SELECT (SELECT COUNT(*) FROM ord_hdr), c_nm FROM cust_mst",
+        "SELECT c_nm, ROW_NUMBER() OVER (ORDER BY c_nm) FROM cust_mst",
+        "SELECT SUM(amt) OVER () FROM pay_txn",
+        "SELECT COUNT(*) FILTER (WHERE sts = 'S') FROM ord_hdr",
+        "SELECT c_nm FROM cust_mst, ord_hdr",
+        "SELECT c_nm FROM cust_mst CROSS JOIN prd_mst",
+        "SELECT a.c_nm FROM cust_mst a JOIN cust_mst b ON a.c_id = b.c_id",
+        "SELECT COUNT(*) FROM ord_hdr o JOIN ord_ln l ON l.o_id = o.o_id AND o.sts = 'S'",
+        "SELECT COUNT(*) FROM ord_hdr o JOIN ord_ln l USING (o_id)",
+        "SELECT c_nm FROM customers",
+        "SELECT nothing FROM cust_mst",
+        "SELECT c_nm FROM other.cust_mst",
+        "SELECT secret(c_nm) FROM cust_mst",
+        "SELECT public.upper(c_nm) FROM cust_mst",
+        "SELECT c_city, c_nm, COUNT(*) FROM cust_mst GROUP BY c_city",
+        "SELECT SUM(amt) / COUNT(*) FROM pay_txn",
+        "SELECT c_nm FROM cust_mst ORDER BY c_nm OFFSET 5 ROWS",
+        "SELECT c_nm FROM cust_mst ORDER BY c_nm OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY",
+        "SELECT TOP 5 PERCENT c_nm FROM cust_mst",
+        "SELECT TOP (5) WITH TIES c_nm FROM cust_mst ORDER BY c_nm",
+        "SELECT DISTINCT ON (c_city) c_nm FROM cust_mst",
+        "SELECT c_nm FROM cust_mst WHERE c_city = 'Pune",
+        "SELECT c_nm FROM cust_mst; DROP TABLE cust_mst",
+        "SELECT c_nm FROM cust_mst FOR UPDATE",
+        // The SQL Server way to name a value reads like a comparison.
+        "SELECT price = p_nm FROM prd_mst",
+        "SELECT c_city, COUNT(*) FROM cust_mst GROUP BY c_city HAVING c_city = 'Pune'",
+        long.as_str(),
+    ];
+    for (sql, got) in sqls.iter().zip(read(&doc, &sqls)) {
+        assert_eq!(got, "", "{sql}");
+    }
+}
+
+#[test]
+fn the_line_is_muted_text_that_follows_an_edit_and_stays_off_a_refused_answer() {
+    assert!(APP_JS.contains("function sqlMeaning({ answer, sql, known })"));
+    assert!(APP_JS.contains("className: 'muted sql-meaning'"));
+    assert!(APP_JS.contains("`What the SQL does: ${text}.`"));
+    assert!(APP_JS.contains("['blocked', 'failed', 'cannot_answer'].includes(answer.status)"));
+    assert!(APP_CSS.contains(".sql-meaning"));
+}
