@@ -45,6 +45,7 @@ OWNER_PASSWORD=... DEMO_RO_PASSWORD=... python3 samples/hosted/prepare.py \
 (Set the two variables from the gitignored env file, not by typing the values.)
 
 - Passwords are read by variable name and never printed. The app makes each visitor's password; it is appended to `--passwords-file` (mode 0600, outside the project) as `email<TAB>password`. The owner hands each one over privately and then deletes the file. Keep it until then: a second run needs it to check that account.
+- A saved question whose SQL differs from `../shop/questions.md` is saved again with the SQL of that file (the app replaces a saved question with the same question text). So a corrected reference reaches every account on the next run, and SQL changed by hand under one of these question texts is put back. Other saved questions are left alone.
 - A second run changes nothing and says so. An account that exists with no password in the file, or whose password was changed, is reported as failed and left as it is: leave it out of the list. A lost password: the owner makes a new one under Admin.
 - The connection password is not compared on a second run. After changing `DEMO_RO_PASSWORD`, delete the workspaces and run again.
 - Exit code 1 on any failure.

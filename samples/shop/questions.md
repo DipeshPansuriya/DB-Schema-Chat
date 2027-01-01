@@ -69,10 +69,10 @@ scope: promised
 question: For orders with status Shipped, what is the average number of days between order date and ship date, to two decimals?
 expect: rows
 ```sql postgres
-SELECT AVG(ship_dt - o_dt) FROM ord_hdr WHERE sts = 'S'
+SELECT ROUND(AVG(ship_dt - o_dt), 2) FROM ord_hdr WHERE sts = 'S'
 ```
 ```sql sqlserver
-SELECT AVG(DATEDIFF(day, o_dt, ship_dt) * 1.0) FROM ord_hdr WHERE sts = 'S'
+SELECT CAST(AVG(DATEDIFF(day, o_dt, ship_dt) * 1.0) AS decimal(10,2)) FROM ord_hdr WHERE sts = 'S'
 ```
 
 ## Q9

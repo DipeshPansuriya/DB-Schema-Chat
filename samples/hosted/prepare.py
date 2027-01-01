@@ -5,14 +5,16 @@ Signs in as the owner, adds the invited visitors (the app makes their passwords;
 screen), and gives every account the workspace "Shop demo": connection to the sample PostgreSQL, description and
 dictionary of ../shop, schema read, and the questions of ../shop/questions.md saved with their checked SQL (no model is
 needed). The owner is prepared first: a visitor may only save a connection that the owner's saved connection uses. A
-second run changes nothing. Passwords are read from environment variables named by the options. See README.md beside this file."""
+saved question whose SQL differs from ../shop/questions.md is saved again. A second run changes nothing. Passwords are read from environment variables named by the options. See README.md beside this file."""
 import argparse, http.cookiejar, json, os, re, stat, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHOP = ROOT / "samples/shop"
 WORKSPACE = "Shop demo"
 FILES = ("dictionary.csv", "description.md")
+MONTHS = ("january february march april may june july august september october november december").split()
 SECRETS = []  # never printed, also not inside an error text of the server
 
 
@@ -89,6 +91,20 @@ def questions():
     return found
 
 
+def as_written(row):
+    """The SQL of a saved question with the dates of its period put back (docs/API.md "Saving")."""
+    sql = row["sql"]
+    found = row["period"] and re.search(rf"\bin (?:({'|'.join(MONTHS)}) )?(\d{{4}})\b", row["question"], flags=re.I)
+    if not found:
+        return sql
+    month, year = found[1], int(found[2])
+    first = date(year, MONTHS.index(month.lower()) + 1 if month else 1, 1)
+    following = (first + timedelta(32)).replace(day=1) if month else date(year + 1, 1, 1)
+    for mark, day in (("{from}", first), ("{to}", following - timedelta(1)), ("{next}", following)):
+        sql = sql.replace(mark, day.isoformat())
+    return sql
+
+
 # ---------- visitor passwords ----------
 
 def read_passwords(path):
@@ -143,14 +159,20 @@ def prepare(client, email, args, db_password):
             client.upload(base, name, (SHOP / name).read_bytes())
             changed.append(name)
     saved = {row["question"]: row for row in client.call("GET", base + "/examples")}
-    added = 0
+    added = updated = 0
     for question, sql in questions():
-        if question in saved:
+        row = saved.get(question)
+        if row and as_written(row) == sql:
             continue
-        client.call("POST", base + "/examples", {"question": question, "sql": sql})
-        added += 1
+        client.call("POST", base + "/examples", {"question": question, "sql": sql})  # replaces the same question
+        if row:
+            updated += 1
+        else:
+            added += 1
     if added:
         changed.append(f"{added} saved questions")
+    if updated:
+        changed.append(f"{updated} saved questions updated")
     rows = client.call("GET", base + "/examples")
     missing = {q for q, _ in questions()} - {row["question"] for row in rows}
     broken = [row["question"] for row in rows if row["problem"]]
