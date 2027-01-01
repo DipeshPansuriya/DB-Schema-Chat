@@ -216,7 +216,7 @@ With `mode=add` the answer has two more fields, numbers: `updated` (tables of th
 
 ## File behind a text
 
-`doc.tables[]`, `doc.tables[].columns[]`, `doc.joins[]` and `doc.glossary[]` of `GET knowledge` may carry `file`: a string, the name of the file the text came from, at most 200 characters, without folders. Absent when there is none.
+`doc.tables[]`, `doc.tables[].columns[]`, `doc.joins[]` and `doc.glossary[]` of `GET knowledge` may carry `file`: a string, the name of the file the text came from, at most 200 characters, without folders (`/` or `\`), control characters or characters that change the direction of text; the names in `GET sources`, `schemaFile` and `fileName` are cleaned the same way. Absent when there is none.
 
 - An upload (`POST sources`) sets it on each meaning, join and glossary word it writes (their `origin` is `dictionary`, or `diagram` for a join from a diagram). A text the upload does not change keeps what it had.
 - A schema file (`PUT schema`) sets it on each of its comments (`origin` empty) and keys (`origin` `fk`).

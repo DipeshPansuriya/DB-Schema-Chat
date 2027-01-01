@@ -635,3 +635,18 @@ async fn a_save_that_lists_a_table_or_a_column_twice_is_refused_and_stores_nothi
     let stored = knowledge(&client, wid).await["doc"].clone();
     assert_eq!((&stored["tables"][0]["meaning"], stored["glossary"].as_array().unwrap().len()), (&json!("Order header"), 2));
 }
+
+#[tokio::test]
+async fn a_schema_file_name_is_cleaned_wherever_it_is_kept() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let body = "--XbX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"dir/sh\u{202e}op.sql\"\r\n\r\n\
+                CREATE TABLE a (id int); COMMENT ON TABLE a IS 'x';\r\n--XbX--\r\n";
+    let path = format!("/api/workspaces/{wid}/schema?dialect=postgres");
+    let answer = client.send("PUT", &path, Some("multipart/form-data; boundary=XbX"), body.into()).await.ok();
+
+    assert_eq!(answer["fileName"], "shop.sql");
+    assert_eq!(client.get(&format!("/api/workspaces/{wid}")).await.ok()["schemaFile"], "shop.sql");
+    assert_eq!(knowledge(&client, wid).await["doc"]["tables"][0]["file"], "shop.sql");
+}

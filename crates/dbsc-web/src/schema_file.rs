@@ -8,15 +8,12 @@ use axum::extract::{Multipart, Query, State};
 use axum::response::IntoResponse;
 use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use dbsc_core::{DbKind, KnowledgeModel, Store};
-use dbsc_knowledge::{ImportError, add_schema, merge, named_file, read_schema};
+use dbsc_knowledge::{ImportError, add_schema, clean_file_name, merge, named_file, read_schema};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::http::{Fail, Owned, Reply, is_owner};
 use crate::{App, Shared, caps, sources};
-
-/// Characters kept of the file's name.
-const MAX_NAME: usize = 200;
 
 #[derive(Deserialize)]
 pub(crate) struct Of {
@@ -92,7 +89,7 @@ fn changed_meanwhile() -> Fail {
 
 /// Reads the file, then writes the catalog and the knowledge in one step, or nothing.
 fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8]) -> Result<serde_json::Value, Fail> {
-    let name: String = name.chars().take(MAX_NAME).collect();
+    let name = clean_file_name(name);
     let read_at = Store::now();
     let mut db = app.store.connect()?;
     // Read before the write starts, which would keep every other writer waiting.
@@ -127,7 +124,7 @@ fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8
         "INSERT INTO catalog(workspace_id, doc_json, read_at, source, file_name) VALUES(?1, ?2, ?3, 'file', ?4)
          ON CONFLICT(workspace_id) DO UPDATE SET doc_json=excluded.doc_json, read_at=excluded.read_at,
            source=excluded.source, file_name=excluded.file_name",
-        (wid, serde_json::to_string(&found)?, &read_at, &name),
+        (wid, serde_json::to_string(&found)?, &read_at, (!name.is_empty()).then_some(&name)),
     )?;
     let (version, existing) = sources::load_from(&writing, wid)?;
     let (merged, summary) = merge(existing, found);

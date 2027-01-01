@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use crate::http::{Body, Fail, Owned, Reply, bad_request, is_owner, read_body};
 use crate::{App, Shared, caps, views};
+use dbsc_knowledge::clean_file_name;
 
 /// Uploads in flight in the whole app (ADR 0004, M2): one upload can use hundreds of MB. Each user has one at most,
 /// and one place is kept for the first account.
@@ -371,7 +372,7 @@ fn import(app: &App, wid: i64, path: &str, content: &[u8]) -> Result<ImportRepor
     };
     app.store.connect()?.execute(
         "INSERT INTO sources(workspace_id, file_name, type, content, report_json, created_at) VALUES(?1, ?2, ?3, ?4, ?5, ?6)",
-        (wid, name, kind, content, serde_json::to_string(&report)?, Store::now()),
+        (wid, clean_file_name(name), kind, content, serde_json::to_string(&report)?, Store::now()),
     )?;
     Ok(report)
 }

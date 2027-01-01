@@ -86,14 +86,18 @@ pub fn import(
 /// Characters kept of a file's name.
 const MAX_FILE_NAME: usize = 200;
 
-fn kept_name(name: &str) -> String {
-    name.chars().take(MAX_FILE_NAME).collect()
+/// The name of a file as it is kept and shown: the last part of a path, written with `/` or `\`, without control
+/// characters or characters that change the direction of text, at most 200 characters. Empty when nothing is left.
+pub fn clean_file_name(name: &str) -> String {
+    let turns = |c| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    last.chars().filter(|&c| !c.is_control() && !turns(c)).take(MAX_FILE_NAME).collect()
 }
 
 /// Names `file` on each text the upload wrote. An upload adds no table or column, so both documents list them in the
 /// same order; glossary words are only added at the end.
 fn name_changes(before: &KnowledgeModel, doc: &mut KnowledgeModel, file: &str) {
-    let file = kept_name(file);
+    let file = clean_file_name(file);
     let wrote = |origin: &str| origin == "dictionary";
     for (table, was) in doc.tables.iter_mut().zip(&before.tables) {
         let changed = table.meaning != was.meaning || table.meaning.is_empty() && table.usage != was.usage;
@@ -118,7 +122,7 @@ fn name_changes(before: &KnowledgeModel, doc: &mut KnowledgeModel, file: &str) {
 
 /// Names `file` on each comment and key of a model that was read from a schema file.
 pub fn named_file(model: &mut KnowledgeModel, file: &str) {
-    let file = kept_name(file);
+    let file = clean_file_name(file);
     for table in &mut model.tables {
         if !table.meaning.is_empty() {
             table.file = file.clone();

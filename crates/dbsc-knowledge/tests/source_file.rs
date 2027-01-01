@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use dbsc_core::{DbKind, KnowledgeModel};
-use dbsc_knowledge::{merge, named_file, read_schema, schema_prompt};
+use dbsc_knowledge::{clean_file_name, merge, named_file, read_schema, schema_prompt};
 
 const CSV: &str = "table,column,meaning,joins_to\nord_hdr,,One row per order,\nord_hdr,c_id,Customer,cust_mst.c_id\n";
 
@@ -70,4 +70,25 @@ fn a_schema_file_names_its_comments_and_keys_and_a_reread_keeps_the_right_name()
     let (merged, _) = merge(first, second);
     assert_eq!((merged.tables[0].file.as_str(), merged.tables[1].file.as_str()), ("two.sql", "d.csv"));
     assert_eq!(merged.joins[0].file, "two.sql");
+}
+
+#[test]
+fn a_stored_name_has_no_folder_and_no_invisible_characters() {
+    for (sent, kept) in [
+        ("shop.sql", "shop.sql"),
+        ("C:\\Users\\me\\shop.sql", "shop.sql"),
+        ("a/b\\c/shop.sql", "shop.sql"),
+        ("sh\to\u{0}p\u{7f}\u{85}.sql\r\n", "shop.sql"),
+        ("a\u{202e}b\u{2066}c\u{200f}d\u{200e}e\u{061c}f\u{202a}g\u{2069}.sql", "abcdefg.sql"),
+        ("विवरण 表.md", "विवरण 表.md"),
+        ("folder/", ""),
+        ("\u{202e}\t", ""),
+    ] {
+        assert_eq!(clean_file_name(sent), kept, "{sent:?}");
+    }
+    assert_eq!(clean_file_name(&format!("{}{}", "\u{202e}".repeat(300), "n".repeat(500))), "n".repeat(200));
+
+    let mut doc = doc();
+    ok(&mut doc, "C:\\temp\\sh\u{202e}op.csv", CSV);
+    assert_eq!(doc.tables[1].file, "shop.csv");
 }
