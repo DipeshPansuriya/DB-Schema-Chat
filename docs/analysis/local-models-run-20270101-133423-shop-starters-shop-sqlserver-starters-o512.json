@@ -1,0 +1,2145 @@
+{
+ "started": "2027-01-01 13:34",
+ "commit": "04e5b9f",
+ "ollama": "ollama version is 0.40.26",
+ "sets": [
+  {
+   "set": "shop-starters",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 9,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "S1",
+     "type": "starter",
+     "question": "How many rows are in cust_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "50"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.4,
+     "sql": "SELECT count(*) FROM public.cust_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2178,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 3339,
+      "dbMs": 37,
+      "promptTokens": 604,
+      "outputTokens": 15,
+      "loadMs": 1030,
+      "promptMs": 2152,
+      "outputMs": 151
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 604
+    },
+    {
+     "id": "S2",
+     "type": "starter",
+     "question": "How many rows of ord_hdr are there for each sts?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "sts",
+        "type": "character(1)"
+       },
+       {
+        "name": "num_rows",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 4,
+      "rows": [
+       [
+        "S",
+        "700"
+       ],
+       [
+        "N",
+        "100"
+       ],
+       [
+        "C",
+        "100"
+       ],
+       [
+        "R",
+        "100"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.5,
+     "sql": "SELECT sts, COUNT(*) AS num_rows\nFROM public.ord_hdr\nGROUP BY sts\nORDER BY num_rows DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2196,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 403,
+      "dbMs": 36,
+      "promptTokens": 607,
+      "outputTokens": 30,
+      "loadMs": 0,
+      "promptMs": 90,
+      "outputMs": 310
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 607
+    },
+    {
+     "id": "S3",
+     "type": "starter",
+     "question": "Show the 10 newest rows of pay_txn by pay_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "pay_id",
+        "type": "integer"
+       },
+       {
+        "name": "o_id",
+        "type": "integer"
+       },
+       {
+        "name": "pay_dt",
+        "type": "date"
+       },
+       {
+        "name": "amt",
+        "type": "numeric(12,2)"
+       },
+       {
+        "name": "pay_mode",
+        "type": "character varying(10)"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "98",
+        "98",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "458",
+        "458",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "818",
+        "818",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "949",
+        "949",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "229",
+        "229",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "196",
+        "196",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "589",
+        "589",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "556",
+        "556",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "916",
+        "916",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "294",
+        "294",
+        "2026-12-28",
+        "662.30",
+        "UPI"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.5,
+     "sql": "SELECT pay_id, o_id, pay_dt, amt, pay_mode\nFROM pay_txn\nORDER BY pay_dt DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2192,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 482,
+      "dbMs": 41,
+      "promptTokens": 608,
+      "outputTokens": 35,
+      "loadMs": 0,
+      "promptMs": 113,
+      "outputMs": 367
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 608
+    },
+    {
+     "id": "S4",
+     "type": "starter",
+     "question": "How many rows are in ord_ln?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "2000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) FROM public.ord_ln",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2176,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 222,
+      "dbMs": 35,
+      "promptTokens": 603,
+      "outputTokens": 14,
+      "loadMs": 0,
+      "promptMs": 81,
+      "outputMs": 139
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 603
+    },
+    {
+     "id": "S5",
+     "type": "starter",
+     "question": "Show the 10 newest rows of ord_hdr by o_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "o_id",
+        "type": "integer"
+       },
+       {
+        "name": "c_id",
+        "type": "integer"
+       },
+       {
+        "name": "o_dt",
+        "type": "date"
+       },
+       {
+        "name": "ship_dt",
+        "type": "date"
+       },
+       {
+        "name": "sts",
+        "type": "character(1)"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "589",
+        "24",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "229",
+        "4",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "949",
+        "44",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "98",
+        "37",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "818",
+        "27",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "458",
+        "7",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "327",
+        "40",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "687",
+        "10",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "556",
+        "43",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "196",
+        "23",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.4,
+     "sql": "SELECT *\nFROM public.ord_hdr\nORDER BY o_dt DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2190,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 357,
+      "dbMs": 33,
+      "promptTokens": 608,
+      "outputTokens": 24,
+      "loadMs": 0,
+      "promptMs": 108,
+      "outputMs": 247
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 608
+    },
+    {
+     "id": "S6",
+     "type": "starter",
+     "question": "How many rows are in prd_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "30"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT count(*) FROM public.prd_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.prd_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2177,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 242,
+      "dbMs": 31,
+      "promptTokens": 605,
+      "outputTokens": 15,
+      "loadMs": 0,
+      "promptMs": 91,
+      "outputMs": 149
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 605
+    },
+    {
+     "id": "S7",
+     "type": "starter",
+     "question": "How many rows are in v_order_total?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.2,
+     "sql": "SELECT COUNT(*) FROM v_order_total",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.v_order_total.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2183,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 204,
+      "dbMs": 33,
+      "promptTokens": 604,
+      "outputTokens": 13,
+      "loadMs": 0,
+      "promptMs": 71,
+      "outputMs": 130
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 604
+    },
+    {
+     "id": "S8",
+     "type": "starter",
+     "question": "How many rows are in pay_txn?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "700"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.2,
+     "sql": "SELECT COUNT(*) FROM pay_txn",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2177,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 176,
+      "dbMs": 35,
+      "promptTokens": 603,
+      "outputTokens": 12,
+      "loadMs": 0,
+      "promptMs": 57,
+      "outputMs": 117
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 603
+    },
+    {
+     "id": "S9",
+     "type": "starter",
+     "question": "How many rows are in ord_hdr?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) FROM public.ord_hdr",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2177,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 197,
+      "dbMs": 36,
+      "promptTokens": 603,
+      "outputTokens": 14,
+      "loadMs": 0,
+      "promptMs": 57,
+      "outputMs": 138
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 603
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.5 GB 97%/3% CPU/GPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "shop-starters",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 9,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "S1",
+     "type": "starter",
+     "question": "How many rows are in cust_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "50"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT COUNT(*) FROM public.cust_mst;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2188,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2983,
+      "dbMs": 18,
+      "promptTokens": 634,
+      "outputTokens": 18,
+      "loadMs": 2,
+      "promptMs": 2642,
+      "outputMs": 334
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 634
+    },
+    {
+     "id": "S2",
+     "type": "starter",
+     "question": "How many rows of ord_hdr are there for each sts?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "sts",
+        "type": "character(1)"
+       },
+       {
+        "name": "row_count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 4,
+      "rows": [
+       [
+        "N",
+        "100"
+       ],
+       [
+        "C",
+        "100"
+       ],
+       [
+        "S",
+        "700"
+       ],
+       [
+        "R",
+        "100"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT sts, COUNT(*) AS row_count FROM public.ord_hdr GROUP BY sts;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2206,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2913,
+      "dbMs": 35,
+      "promptTokens": 637,
+      "outputTokens": 25,
+      "loadMs": 0,
+      "promptMs": 2542,
+      "outputMs": 369
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 637
+    },
+    {
+     "id": "S3",
+     "type": "starter",
+     "question": "Show the 10 newest rows of pay_txn by pay_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "pay_id",
+        "type": "integer"
+       },
+       {
+        "name": "o_id",
+        "type": "integer"
+       },
+       {
+        "name": "pay_dt",
+        "type": "date"
+       },
+       {
+        "name": "amt",
+        "type": "numeric(12,2)"
+       },
+       {
+        "name": "pay_mode",
+        "type": "character varying(10)"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "98",
+        "98",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "458",
+        "458",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "818",
+        "818",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "949",
+        "949",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "229",
+        "229",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "196",
+        "196",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "589",
+        "589",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "556",
+        "556",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "916",
+        "916",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "294",
+        "294",
+        "2026-12-28",
+        "662.30",
+        "UPI"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT * FROM public.pay_txn ORDER BY pay_dt DESC LIMIT 10;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2202,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2995,
+      "dbMs": 19,
+      "promptTokens": 638,
+      "outputTokens": 24,
+      "loadMs": 0,
+      "promptMs": 2624,
+      "outputMs": 369
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 638
+    },
+    {
+     "id": "S4",
+     "type": "starter",
+     "question": "How many rows are in ord_ln?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "2000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.8,
+     "sql": "SELECT COUNT(*) FROM public.ord_ln;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2186,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2781,
+      "dbMs": 32,
+      "promptTokens": 633,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 2533,
+      "outputMs": 246
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 633
+    },
+    {
+     "id": "S5",
+     "type": "starter",
+     "question": "Show the 10 newest rows of ord_hdr by o_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "o_id",
+        "type": "integer"
+       },
+       {
+        "name": "c_id",
+        "type": "integer"
+       },
+       {
+        "name": "o_dt",
+        "type": "date"
+       },
+       {
+        "name": "ship_dt",
+        "type": "date"
+       },
+       {
+        "name": "sts",
+        "type": "character(1)"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "589",
+        "24",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "229",
+        "4",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "949",
+        "44",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "98",
+        "37",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "818",
+        "27",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "458",
+        "7",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "327",
+        "40",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "687",
+        "10",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "556",
+        "43",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "196",
+        "23",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT * FROM public.ord_hdr ORDER BY o_dt DESC LIMIT 10;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2200,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2994,
+      "dbMs": 25,
+      "promptTokens": 638,
+      "outputTokens": 25,
+      "loadMs": 0,
+      "promptMs": 2608,
+      "outputMs": 383
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 638
+    },
+    {
+     "id": "S6",
+     "type": "starter",
+     "question": "How many rows are in prd_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "30"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT COUNT(*) FROM public.prd_mst;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.prd_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2187,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2952,
+      "dbMs": 34,
+      "promptTokens": 635,
+      "outputTokens": 18,
+      "loadMs": 0,
+      "promptMs": 2681,
+      "outputMs": 269
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 635
+    },
+    {
+     "id": "S7",
+     "type": "starter",
+     "question": "How many rows are in v_order_total?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM public.v_order_total;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.v_order_total.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2193,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2874,
+      "dbMs": 35,
+      "promptTokens": 634,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 2601,
+      "outputMs": 271
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 634
+    },
+    {
+     "id": "S8",
+     "type": "starter",
+     "question": "How many rows are in pay_txn?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "700"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM public.pay_txn;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2187,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2837,
+      "dbMs": 41,
+      "promptTokens": 633,
+      "outputTokens": 16,
+      "loadMs": 0,
+      "promptMs": 2589,
+      "outputMs": 246
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 633
+    },
+    {
+     "id": "S9",
+     "type": "starter",
+     "question": "How many rows are in ord_hdr?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "count",
+        "type": "bigint"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM public.ord_hdr;",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: public.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2187,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2876,
+      "dbMs": 36,
+      "promptTokens": 633,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 2613,
+      "outputMs": 261
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 633
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 96%/4% CPU/GPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "shop-sqlserver-starters",
+   "model": "qwen2.5-coder:1.5b",
+   "model_id": "qwen25coder-15b",
+   "digest": "d7372fd82851",
+   "questions": 9,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "S1",
+     "type": "starter",
+     "question": "How many rows are in cust_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "50"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.4,
+     "sql": "SELECT COUNT(*) AS row_count FROM dbo.cust_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2049,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2376,
+      "dbMs": 18,
+      "promptTokens": 609,
+      "outputTokens": 18,
+      "loadMs": 0,
+      "promptMs": 2185,
+      "outputMs": 189
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 609
+    },
+    {
+     "id": "S2",
+     "type": "starter",
+     "question": "How many rows of ord_hdr are there for each sts?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "sts",
+        "type": "char"
+       },
+       {
+        "name": "num_orders",
+        "type": "int"
+       }
+      ],
+      "row_count": 4,
+      "rows": [
+       [
+        "S",
+        "700"
+       ],
+       [
+        "N",
+        "100"
+       ],
+       [
+        "R",
+        "100"
+       ],
+       [
+        "C",
+        "100"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.6,
+     "sql": "SELECT \n    sts, \n    COUNT(*) AS num_orders\nFROM \n    dbo.ord_hdr\nGROUP BY \n    sts\nORDER BY \n    num_orders DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2067,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 524,
+      "dbMs": 31,
+      "promptTokens": 612,
+      "outputTokens": 40,
+      "loadMs": 0,
+      "promptMs": 96,
+      "outputMs": 426
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 612
+    },
+    {
+     "id": "S3",
+     "type": "starter",
+     "question": "Show the 10 newest rows of pay_txn by pay_dt",
+     "expect": "answer",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.5,
+     "sql": "SELECT pay_id, o_id, pay_dt, amt, pay_mode\nFROM pay_txn\nORDER BY pay_dt DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "Not allowed in a query: LIMIT (SQL Server has TOP and OFFSET FETCH).",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2063,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 494,
+      "promptTokens": 613,
+      "outputTokens": 35,
+      "loadMs": 0,
+      "promptMs": 112,
+      "outputMs": 379
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 613
+    },
+    {
+     "id": "S4",
+     "type": "starter",
+     "question": "How many rows are in ord_ln?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "2000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) AS row_count\nFROM dbo.ord_ln",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2047,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 270,
+      "dbMs": 29,
+      "promptTokens": 608,
+      "outputTokens": 18,
+      "loadMs": 0,
+      "promptMs": 81,
+      "outputMs": 187
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 608
+    },
+    {
+     "id": "S5",
+     "type": "starter",
+     "question": "Show the 10 newest rows of ord_hdr by o_dt",
+     "expect": "answer",
+     "asked": false,
+     "outcome": "blocked",
+     "seconds": 0.4,
+     "sql": "SELECT *\nFROM dbo.ord_hdr\nORDER BY o_dt DESC\nLIMIT 10",
+     "repairs": 0,
+     "reason": "Not allowed in a query: LIMIT (SQL Server has TOP and OFFSET FETCH).",
+     "explanation": "",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2061,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 364,
+      "promptTokens": 613,
+      "outputTokens": 24,
+      "loadMs": 0,
+      "promptMs": 110,
+      "outputMs": 251
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 613
+    },
+    {
+     "id": "S6",
+     "type": "starter",
+     "question": "How many rows are in prd_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "30"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) AS row_count\nFROM dbo.prd_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.prd_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2048,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 294,
+      "dbMs": 30,
+      "promptTokens": 610,
+      "outputTokens": 19,
+      "loadMs": 0,
+      "promptMs": 93,
+      "outputMs": 199
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 610
+    },
+    {
+     "id": "S7",
+     "type": "starter",
+     "question": "How many rows are in v_order_total?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) AS row_count FROM v_order_total",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.v_order_total.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2054,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 235,
+      "dbMs": 32,
+      "promptTokens": 609,
+      "outputTokens": 16,
+      "loadMs": 0,
+      "promptMs": 69,
+      "outputMs": 164
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 609
+    },
+    {
+     "id": "S8",
+     "type": "starter",
+     "question": "How many rows are in pay_txn?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "700"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) AS row_count\nFROM dbo.pay_txn",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2048,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 234,
+      "dbMs": 35,
+      "promptTokens": 608,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 58,
+      "outputMs": 174
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 608
+    },
+    {
+     "id": "S9",
+     "type": "starter",
+     "question": "How many rows are in ord_hdr?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "row_count",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 0.3,
+     "sql": "SELECT COUNT(*) AS row_count\nFROM dbo.ord_hdr",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2048,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 244,
+      "dbMs": 32,
+      "promptTokens": 608,
+      "outputTokens": 18,
+      "loadMs": 0,
+      "promptMs": 57,
+      "outputMs": 184
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 608
+    }
+   ],
+   "memory": [
+    "qwen2.5-coder:1.5b d7372fd82851 1.5 GB 97%/3% CPU/GPU 8192 llamacpp 9 minutes from now"
+   ]
+  },
+  {
+   "set": "shop-sqlserver-starters",
+   "model": "qwen3.5:2b-q4_K_M",
+   "model_id": "qwen35-2b",
+   "digest": "1e2d21a4f03a",
+   "questions": 9,
+   "workspace": {
+    "tables": 6,
+    "joins": 4,
+    "joins_confirmed_by_test": 0
+   },
+   "records": [
+    {
+     "id": "S1",
+     "type": "starter",
+     "question": "How many rows are in cust_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "50"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM dbo.cust_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.cust_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2059,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2867,
+      "dbMs": 34,
+      "promptTokens": 640,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 2603,
+      "outputMs": 259
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 640
+    },
+    {
+     "id": "S2",
+     "type": "starter",
+     "question": "How many rows of ord_hdr are there for each sts?",
+     "expect": "answer",
+     "asked": false,
+     "outcome": "db_error",
+     "seconds": 3.4,
+     "sql": "SELECT o_id, c_id, o_dt, ship_dt, sts FROM dbo.ord_hdr GROUP BY o_id, c_id, o_dt, ship_dt ORDER BY sts",
+     "repairs": 0,
+     "reason": "The database returned error 8120. Column 'dbo.ord_hdr.sts' is invalid in the select list because it is not contained in either an aggregate function or the GROUP BY clause.",
+     "explanation": "Read from: dbo.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2077,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 3299,
+      "dbMs": 36,
+      "promptTokens": 643,
+      "outputTokens": 43,
+      "loadMs": 0,
+      "promptMs": 2579,
+      "outputMs": 717
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 643
+    },
+    {
+     "id": "S3",
+     "type": "starter",
+     "question": "Show the 10 newest rows of pay_txn by pay_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "pay_id",
+        "type": "int"
+       },
+       {
+        "name": "o_id",
+        "type": "int"
+       },
+       {
+        "name": "pay_dt",
+        "type": "date"
+       },
+       {
+        "name": "amt",
+        "type": "decimal"
+       },
+       {
+        "name": "pay_mode",
+        "type": "varchar"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "98",
+        "98",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "458",
+        "458",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "818",
+        "818",
+        "2027-01-03",
+        "2025.25",
+        "Cash"
+       ],
+       [
+        "196",
+        "196",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "229",
+        "229",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "556",
+        "556",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "589",
+        "589",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "916",
+        "916",
+        "2026-12-31",
+        "3401.05",
+        "Card"
+       ],
+       [
+        "949",
+        "949",
+        "2026-12-31",
+        "793.05",
+        "Card"
+       ],
+       [
+        "294",
+        "294",
+        "2026-12-28",
+        "662.30",
+        "UPI"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT TOP 10 * FROM dbo.pay_txn ORDER BY pay_dt DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2073,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2989,
+      "dbMs": 32,
+      "promptTokens": 644,
+      "outputTokens": 23,
+      "loadMs": 0,
+      "promptMs": 2611,
+      "outputMs": 376
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 644
+    },
+    {
+     "id": "S4",
+     "type": "starter",
+     "question": "How many rows are in ord_ln?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "2000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM dbo.ord_ln",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_ln.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2057,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2894,
+      "dbMs": 31,
+      "promptTokens": 639,
+      "outputTokens": 16,
+      "loadMs": 0,
+      "promptMs": 2656,
+      "outputMs": 235
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 639
+    },
+    {
+     "id": "S5",
+     "type": "starter",
+     "question": "Show the 10 newest rows of ord_hdr by o_dt",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "o_id",
+        "type": "int"
+       },
+       {
+        "name": "c_id",
+        "type": "int"
+       },
+       {
+        "name": "o_dt",
+        "type": "date"
+       },
+       {
+        "name": "ship_dt",
+        "type": "date"
+       },
+       {
+        "name": "sts",
+        "type": "char"
+       }
+      ],
+      "row_count": 10,
+      "rows": [
+       [
+        "229",
+        "4",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "589",
+        "24",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "949",
+        "44",
+        "2026-12-26",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "98",
+        "37",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "458",
+        "7",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "818",
+        "27",
+        "2026-12-25",
+        "2027-01-03",
+        "S"
+       ],
+       [
+        "327",
+        "40",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "687",
+        "10",
+        "2026-12-24",
+        "2026-12-28",
+        "S"
+       ],
+       [
+        "196",
+        "23",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ],
+       [
+        "556",
+        "43",
+        "2026-12-23",
+        "2026-12-31",
+        "S"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.1,
+     "sql": "SELECT TOP 10 * FROM dbo.ord_hdr ORDER BY o_dt DESC",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2071,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 3007,
+      "dbMs": 35,
+      "promptTokens": 644,
+      "outputTokens": 24,
+      "loadMs": 0,
+      "promptMs": 2646,
+      "outputMs": 359
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 644
+    },
+    {
+     "id": "S6",
+     "type": "starter",
+     "question": "How many rows are in prd_mst?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "30"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM dbo.prd_mst",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.prd_mst.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2058,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2860,
+      "dbMs": 30,
+      "promptTokens": 641,
+      "outputTokens": 17,
+      "loadMs": 0,
+      "promptMs": 2610,
+      "outputMs": 248
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 641
+    },
+    {
+     "id": "S7",
+     "type": "starter",
+     "question": "How many rows are in v_order_total?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM dbo.v_order_total",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.v_order_total.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2064,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2832,
+      "dbMs": 19,
+      "promptTokens": 640,
+      "outputTokens": 16,
+      "loadMs": 0,
+      "promptMs": 2585,
+      "outputMs": 245
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 640
+    },
+    {
+     "id": "S8",
+     "type": "starter",
+     "question": "How many rows are in pay_txn?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "700"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 2.9,
+     "sql": "SELECT COUNT(*) FROM dbo.pay_txn",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.pay_txn.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2058,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2826,
+      "dbMs": 31,
+      "promptTokens": 639,
+      "outputTokens": 15,
+      "loadMs": 0,
+      "promptMs": 2595,
+      "outputMs": 229
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 639
+    },
+    {
+     "id": "S9",
+     "type": "starter",
+     "question": "How many rows are in ord_hdr?",
+     "expect": "answer",
+     "asked": false,
+     "result": {
+      "columns": [
+       {
+        "name": "",
+        "type": "int"
+       }
+      ],
+      "row_count": 1,
+      "rows": [
+       [
+        "1000"
+       ]
+      ]
+     },
+     "outcome": "unjudged",
+     "seconds": 3.0,
+     "sql": "SELECT COUNT(*) FROM dbo.ord_hdr",
+     "repairs": 0,
+     "reason": "",
+     "explanation": "Read from: dbo.ord_hdr.",
+     "assumptions": [],
+     "details": {
+      "promptChars": 2058,
+      "tableCount": 6,
+      "modelCalls": 1,
+      "modelMs": 2905,
+      "dbMs": 31,
+      "promptTokens": 639,
+      "outputTokens": 16,
+      "loadMs": 0,
+      "promptMs": 2663,
+      "outputMs": 241
+     },
+     "views_sent": [],
+     "through_view": false,
+     "prompt_tokens_per_call": 639
+    }
+   ],
+   "memory": [
+    "qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 96%/4% CPU/GPU 8192 llamacpp 9 minutes from now"
+   ]
+  }
+ ],
+ "notes": [
+  "Models already loaded in Ollama at the start: qwen3.5:2b-q4_K_M 1e2d21a4f03a 2.2 GB 96%/4% CPU/GPU 8192 llamacpp 9 minutes from now; qwen2.5-coder:1.5b d7372fd82851 1.3 GB 100% GPU 8192 llamacpp 6 minutes from now"
+ ],
+ "views": {},
+ "settings": {
+  "threads": 4,
+  "gpu_layers": 0,
+  "think": false,
+  "num_ctx": 8192,
+  "max_output": 512,
+  "time_limit_s": 180,
+  "temperature": 0,
+  "max_repairs": 0,
+  "data_sharing": "on",
+  "views": "off",
+  "limit": "none"
+ }
+}

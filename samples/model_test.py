@@ -53,6 +53,10 @@ SETS = {"shop": ("shop", SHOP, SHOP / "questions.md"),
         "bigshop-easy": ("bigshop", BIG, BIG / "questions-easy.md"),
         "bigshop-hard": ("bigshop", BIG, BIG / "questions.md")}
 MSSQL_SET = "shop-sqlserver"  # the shop questions on SQL Server; named on its own, not part of "all"
+# The starter questions of web/starters.js on the shop sample (PLAN.md 16.5, E1). Made from the app's stored knowledge,
+# no reference SQL: the answers are kept with their rows and judged by reading. Named on their own, not part of "all".
+STARTER_SETS = {"shop-starters": "postgres", "shop-sqlserver-starters": "sqlserver"}
+STARTER_MOST_ASKED = 12
 CLOUD_PROVIDERS = ("openrouter", "ollama-cloud")
 CLOUD_LIST = "crates/dbsc-ai/cloud_models.json"  # inside the app; no name is typed by a user (ADR 0002, section 3)
 CLOUD_DAILY_LIMIT = 1000  # CloudDailyLimit of the app under test only (ADR 0002, section 7)
@@ -63,7 +67,7 @@ OUTCOMES = [("correct", "Correct"), ("wrong", "Wrong result"), ("no-clarify", "S
             ("asked-not-cannot", "Asked, should have said it cannot answer"), ("cannot_answer", "Said it cannot answer (wrongly)"),
             ("blocked", "Blocked by the guard"), ("unusable", "Output the app could not use"),
             ("db_error", "Database error after retry"), ("timeout", "Timeout"), ("too_big", "Prompt too big"),
-            ("error", "Other error")]
+            ("error", "Other error"), ("unjudged", "Answered, to be judged by reading")]
 
 
 class Stop(Exception):
@@ -204,6 +208,8 @@ def run_bounded(env, db, sql):
 
 def set_of(name):
     """(database, folder, question file, kind) of a set name."""
+    if name in STARTER_SETS:
+        return "shop", SHOP, None, STARTER_SETS[name]
     return (*SETS["shop"], "sqlserver") if name == MSSQL_SET else (*SETS[name], "postgres")
 
 
@@ -284,6 +290,18 @@ def questions(path, kind="postgres"):
         sql = {k.strip() or "both": v.strip() for k, v in re.findall(r"^```sql([^\n]*)\n(.+?)\n```", block, flags=re.M | re.S)}
         item["sql"] = sql.get(kind) or sql.get("both")
         yield item
+
+
+def starter_questions(app, base):
+    """The screen's own starterMade() of the commit under test, run by node on the stored knowledge."""
+    script = (app.folder / "src/web/starters.js").read_text() + (
+        "\nprocess.stdout.write(JSON.stringify(starterMade(JSON.parse(require('fs').readFileSync(0, 'utf8')))))")
+    run = subprocess.run(["node", "-e", script], input=json.dumps(app.call("GET", base + "/knowledge")["doc"]),
+                         capture_output=True, text=True)
+    if run.returncode:
+        raise Stop(f"web/starters.js did not run: {run.stderr.strip()[-500:]}")
+    return [{"id": f"S{n}", "type": "starter", "question": text, "expect": "answer", "sql": None}
+            for n, text in enumerate(json.loads(run.stdout)[:STARTER_MOST_ASKED], 1)]
 
 
 def comparer():
@@ -856,6 +874,9 @@ def one_question(app, base, q, expected, same, limit, execute=None):
                 if q["expect"] == "clarify" and not record["asked"]:
                     record["matches_intended"] = outcome == "correct"
                     outcome = "no-clarify"
+        elif status == "answered" and q["type"] == "starter":
+            outcome = "unjudged"
+            record["result"] = {"columns": answer["columns"], "row_count": len(answer["rows"]), "rows": answer["rows"][:25]}
         elif status == "answered":
             right = expected is not None and not answer["truncated"] and same(expected, answer["rows"])
             if q["expect"] == "clarify" and not record["asked"]:
@@ -917,7 +938,11 @@ def summarise(run):
         records = block["records"]
         lines += [f"## {block['set']}: {block['model']}" + (f" ({mode})" if mode else ""), ""]
         good = sum(r["outcome"] == "correct" for r in records)
-        lines.append(f"**{good} correct of {len(records)} asked** (set has {block['questions']} scored questions).")
+        if block["set"] in STARTER_SETS:
+            answered = sum(r["outcome"] == "unjudged" for r in records)
+            lines.append(f"**{answered} of {len(records)} ran.** No reference SQL: each answer is judged by reading its SQL and rows (in the .json).")
+        else:
+            lines.append(f"**{good} correct of {len(records)} asked** (set has {block['questions']} scored questions).")
         if block.get("stopped"):
             lines.append(f"Stopped: {block['stopped']}.")
         lines.append("")
@@ -959,12 +984,16 @@ def save(run, stem):
 
 def run_set(app, env, args, run, stem, name, model, same):
     db, folder, file, kind = set_of(name)
-    chosen = [q for q in questions(file, kind) if "void" not in q]
+    starter = name in STARTER_SETS
+    chosen = [] if starter else [q for q in questions(file, kind) if "void" not in q]
     total = len(chosen)
     if args.limit:
         chosen = chosen[:args.limit]
     expected = {q["id"]: expected_rows(env, db, kind, q["sql"]) if q["sql"] else None for q in chosen}
-    base, info = app.workspace(db, folder, env, kind=kind, name=db if name == MSSQL_SET else name)
+    base, info = app.workspace(db, folder, env, kind=kind, name=db if name == MSSQL_SET or starter else name)
+    if starter:
+        chosen = starter_questions(app, base)
+        total, expected = len(chosen), {q["id"]: None for q in chosen}
     if app.no_connection:
         run["schema_files"][name] = app.schema_used[name]
     if db in app.saved_views:
@@ -1012,7 +1041,7 @@ def run_questions(app, env, args, models, sets):
         kind += f"-{started:%Y%m%d-%H%M%S}-noconn"
     else:
         kind += f"-{started:%Y%m%d-%H%M%S}"
-    stem = ANALYSIS / f"{kind}-{'all' if len(sets) == len(SETS) else '-'.join(sets)}{tail}"
+    stem = ANALYSIS / f"{kind}-{'all' if sets == list(SETS) else '-'.join(sets)}{tail}"
     version = "" if app.cloud else subprocess.run(["ollama", "--version"], capture_output=True, text=True).stdout.strip()
     run = {"started": f"{started:%Y-%m-%d %H:%M}", "commit": app.commit, "ollama": version, "sets": [], "notes": [],
            "views": {},  # by sample database; empty with --no-views
@@ -2083,7 +2112,8 @@ def arguments():
     p = argparse.ArgumentParser(prog="model-test.command", description="Test local Ollama models, or with --cloud one cloud model, on the sample databases.")
     p.add_argument("models", nargs="*", help="built-in model ids or Ollama names; none shows a menu (question runs) or means all")
     p.add_argument("--list", action="store_true", help="show the app's built-in models and whether each is installed")
-    p.add_argument("--set", default="all", help="shop, bigshop-easy, bigshop-hard or all; shop-sqlserver (not in all); several with commas")
+    p.add_argument("--set", default="all", help="shop, bigshop-easy, bigshop-hard or all; shop-sqlserver, shop-starters, shop-sqlserver-starters "
+                   "(not in all); several with commas")
     p.add_argument("--limit", type=int, default=0, help="first N questions of each set, for a quick check")
     p.add_argument("--check-engine", action="store_true", help="engine check per model, no scoring")
     p.add_argument("--record-prompts", action="store_true", help="record the requests the app sends, against a stub engine")
@@ -2200,10 +2230,10 @@ def main():
         if missing:
             raise Stop(f"Not installed in Ollama: {', '.join(missing)}.")
     sets = list(SETS) if sets == "all" else sets.split(",")
-    if [s for s in sets if s not in [*SETS, MSSQL_SET]]:
+    if [s for s in sets if s not in [*SETS, MSSQL_SET, *STARTER_SETS]]:
         raise Stop(f"Unknown set. Choose from {', '.join([*SETS, MSSQL_SET])} or all.")
     env = load_env()
-    if MSSQL_SET in sets and MSSQL not in running_containers():
+    if any(set_of(s)[3] == "sqlserver" for s in sets) and MSSQL not in running_containers():
         raise Stop(f"{MSSQL} is not up.")
     if sets != [MSSQL_SET]:
         check_databases(args.reseed)
