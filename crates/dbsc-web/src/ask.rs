@@ -80,8 +80,8 @@ struct AskResponse {
     message_id: i64,
     status: &'static str,
     sql: String,
-    /// The checker's printed text of `sql`, of an answer that is not run: what a person can run elsewhere. `sql` is
-    /// the model's own text, which the database may refuse where this one runs.
+    /// The checker's printed text of `sql`, of an answer that ran or is not run: what a person can run elsewhere. `sql`
+    /// is the model's own text, which the database may refuse where this one runs.
     #[serde(skip_serializing_if = "Option::is_none")]
     checked_sql: Option<String>,
     explanation: String,
@@ -672,6 +672,7 @@ impl Target<'_> {
             Ok(result) => {
                 line.close("allowed", "", Some(result.rows.len() as i64), Some(result.ms as i64))?;
                 (response.status, response.reason) = ("answered", String::new());
+                response.checked_sql = Some(safe.as_str().to_string());
                 (response.columns, response.rows) = (result.columns, result.rows);
                 (response.truncated, response.ms) = (result.truncated, result.ms);
                 Ok(Ran { read, printed: Some(safe.as_str().to_string()), fix: None, db_ms })

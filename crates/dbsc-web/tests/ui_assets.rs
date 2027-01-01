@@ -988,7 +988,8 @@ fn a_prepared_demo_workspace_offers_no_delete_and_says_why() {
 fn a_draft_not_run_shows_the_checked_sql() {
     // Shown, edited and copied from one place: the checked text, or the model's own for an older answer.
     let block = part("const sqlBlock = ", "const show = ");
-    assert!(block.contains("const shown = answer.checkedSql ?? answer.sql;"));
+    // An answer that ran carries the checked text too, and still shows the model's.
+    assert!(block.contains("const shown = answer.status === 'not_run' ? answer.checkedSql ?? answer.sql : answer.sql;"));
     assert!(block.contains("el('pre', {}, highlight(shown))"));
     assert!(block.contains("value: shown,"));
     assert!(!block.contains("highlight(answer.sql)"));

@@ -1523,3 +1523,63 @@ async fn a_refused_limit_on_sql_server_is_repaired_with_the_top_form() {
         assert!(!repair.contains("SQL Server has no LIMIT"), "{repair}");
     }
 }
+
+#[tokio::test]
+async fn an_answer_that_ran_gives_the_checked_text_too_also_after_a_reload() {
+    let app = TestApp::new();
+    let (client, id) = app.connected("a@example.com").await;
+    {
+        let mut db = app.db.state.lock().unwrap();
+        db.allow_sql = true;
+        db.printed = Some("SELECT COUNT(*) FROM public.ord_hdr");
+    }
+    app.model.push(sql_reply("SELECT COUNT(*) FROM ord_hdr"));
+    let answer = post(&client, &ask_url(id), json!({ "question": "How many orders?" })).await;
+
+    assert_eq!((&answer["status"], &answer["sql"]), (&json!("answered"), &json!("SELECT COUNT(*) FROM ord_hdr")));
+    assert_eq!(answer["checkedSql"], "SELECT COUNT(*) FROM public.ord_hdr");
+    let chat = format!("/api/workspaces/{id}/conversations/{}", answer["conversationId"]);
+    assert_eq!(client.get(&chat).await.ok()[0]["checkedSql"], answer["checkedSql"]);
+
+    // "Run this SQL" gives the checked text of what was run, not of what is stored.
+    app.db.state.lock().unwrap().printed = Some("SELECT 2 AS two");
+    let url = format!("/api/workspaces/{id}/run");
+    let run = post(&client, &url, json!({ "messageId": answer["messageId"], "sql": "SELECT 2 two" })).await;
+    assert_eq!((&run["status"], &run["checkedSql"]), (&json!("answered"), &json!("SELECT 2 AS two")), "{run}");
+
+    // A refused or failed run has none.
+    app.db.state.lock().unwrap().errors.push_back(pg_error("no", false));
+    let run = post(&client, &url, json!({ "messageId": answer["messageId"], "sql": "SELECT 3" })).await;
+    assert_eq!(run["status"], "failed", "{run}");
+    assert!(run.get("checkedSql").is_none(), "{run}");
+    app.db.state.lock().unwrap().allow_sql = false;
+    let run = post(&client, &url, json!({ "messageId": answer["messageId"], "sql": "DELETE FROM ord_hdr" })).await;
+    assert_eq!(run["status"], "blocked", "{run}");
+    assert!(run.get("checkedSql").is_none(), "{run}");
+}
+
+#[tokio::test]
+async fn a_question_that_fails_or_is_refused_has_no_checked_text() {
+    let app = TestApp::new();
+    let (client, id) = app.connected("a@example.com").await;
+    {
+        let mut db = app.db.state.lock().unwrap();
+        db.allow_sql = true;
+        db.errors.push_back(pg_error("no", false));
+    }
+    app.model.push(sql_reply("SELECT 1"));
+    let failed = post(&client, &ask_url(id), json!({ "question": "q" })).await;
+    assert_eq!(failed["status"], "failed", "{failed}");
+
+    app.db.state.lock().unwrap().allow_sql = false;
+    app.model.push(sql_reply("DELETE FROM ord_hdr"));
+    let blocked = post(&client, &ask_url(id), json!({ "question": "q" })).await;
+    assert_eq!(blocked["status"], "blocked", "{blocked}");
+
+    for answer in [failed, blocked] {
+        assert!(answer.get("checkedSql").is_none(), "{answer}");
+        let chat = format!("/api/workspaces/{id}/conversations/{}", answer["conversationId"]);
+        let history = client.get(&chat).await.ok();
+        assert!(history[0].get("checkedSql").is_none(), "{history}");
+    }
+}

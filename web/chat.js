@@ -27,8 +27,8 @@ async function ask(view, id) {
   const noRun = !workspace.hasConnection;
   const sqlBlock = (answer, after, first, reread, ran) => {
     // A draft that is not run shows the text the check printed, which is what the app would send to a database.
-    // Older answers have only the model's own text.
-    const shown = answer.checkedSql ?? answer.sql;
+    // Older answers have only the model's own text. An answer that ran shows that text, as before.
+    const shown = answer.status === 'not_run' ? answer.checkedSql ?? answer.sql : answer.sql;
     const view = el('pre', {}, highlight(shown));
     const editor = el('textarea', { rows: 6, value: shown, ariaLabel: 'SQL', hidden: true, spellcheck: false });
     const asShown = editor.value; // a text box turns every line end into one kind
