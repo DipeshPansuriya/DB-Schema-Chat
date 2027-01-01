@@ -1,6 +1,10 @@
 //! Public mode only: what one account may keep and send, so that it cannot fill the disk or the memory of a small
 //! server. On one computer nothing here refuses.
 
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
 use axum::http::StatusCode;
 use dbsc_core::rusqlite::{Connection, OptionalExtension};
 
@@ -17,6 +21,35 @@ const STORED_BYTES: i64 = 5 * 1024 * 1024;
 const LOG_LINES: i64 = 1_000;
 /// Chat turns of one account; deleting a workspace frees them.
 const TURNS: i64 = 1_000;
+
+/// New questions one account may put to the model in an hour. An answer takes several seconds of a small server, and
+/// one question at a time is answered in the whole app. A saved answer is not counted.
+const QUESTIONS_AN_HOUR: usize = 30;
+const HOUR: Duration = Duration::from_secs(3600);
+
+/// When each account asked the model within the last hour. In memory: a restart starts the count again.
+pub(crate) type Asked = Mutex<HashMap<i64, VecDeque<Instant>>>;
+
+/// Counts one new question of `user` for the model; `Err` when the hour's share is used up.
+pub(crate) fn question(app: &App, user: i64) -> Result<(), Fail> {
+    if app.public_host.is_none() {
+        return Ok(());
+    }
+    let now = (app.clock)();
+    let mut asked = app.asked.lock().unwrap_or_else(PoisonError::into_inner);
+    let times = asked.entry(user).or_default();
+    while times.front().is_some_and(|&at| now.duration_since(at) >= HOUR) {
+        times.pop_front();
+    }
+    if times.len() >= QUESTIONS_AN_HOUR {
+        let message = format!(
+            "This demo takes {QUESTIONS_AN_HOUR} new questions an hour from one account. Saved questions still work. Try again later."
+        );
+        return Err(Fail::Api(StatusCode::TOO_MANY_REQUESTS, "TOO_MANY", message));
+    }
+    times.push_back(now);
+    Ok(())
+}
 
 /// The longest a statement may run, the default of a workspace: a longer one would hold one of the few run places.
 const TIMEOUT_SECONDS: i64 = 30;

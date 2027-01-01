@@ -9,7 +9,7 @@ use dbsc_core::AiOptions;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::ask::for_account;
+use crate::ask::{engine_fail, for_account};
 use crate::http::{Body, Fail, Owner, Reply, User, is_owner, parse};
 use crate::{Shared, cloud};
 
@@ -20,7 +20,11 @@ fn store_failed<T>(_: T) -> Fail {
 pub(crate) async fn status(State(app): State<Shared>, User(user): User) -> Reply {
     let owner = is_owner(&app, user.user)?;
     let found = app.ai.status().await.map_err(|error| for_account(error, owner))?;
+    let unusable = found.engine.state != "running" || found.selected.is_none();
     let mut status = serde_json::to_value(found)?;
+    if let Some(away) = app.model_away().filter(|_| unusable) {
+        status["engine"]["message"] = away.into();
+    }
     status["cloud"] = cloud::view(&app, owner)?;
     Ok(Json(status).into_response())
 }
@@ -46,13 +50,16 @@ pub(crate) async fn download(State(app): State<Shared>, _: Owner, Path(id): Path
 }
 
 pub(crate) async fn stop(State(app): State<Shared>, _: Owner, Path(id): Path<String>) -> Reply {
+    if app.ai.remote() {
+        return Err(Fail::unprocessable("CANNOT_DOWNLOAD", dbsc_ai::OTHERS_ADD_MODELS));
+    }
     app.ai.stop(&id);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 pub(crate) async fn load(State(app): State<Shared>, User(user): User) -> Reply {
     let owner = is_owner(&app, user.user)?;
-    app.ai.warm(app.ai.require().await.map_err(|error| for_account(error, owner))?);
+    app.ai.warm(app.ai.require().await.map_err(|error| engine_fail(&app, error, owner))?);
     Ok(StatusCode::ACCEPTED.into_response())
 }
 

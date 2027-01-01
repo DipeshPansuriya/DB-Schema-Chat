@@ -100,6 +100,7 @@ struct App {
     cloud_models: Vec<CloudModelEntry>,
     cloud_daily_limit: u32,
     busy: ask::Busy,
+    asked: caps::Asked,
     uploads: sources::Uploads,
     attempts: auth::Attempts,
     /// The places of `http::off_thread` for password hashes and for the checks of saved questions.
@@ -121,6 +122,17 @@ impl App {
     /// What a person is told the app runs on.
     fn place(&self) -> &'static str {
         if self.public_host.is_some() { "this server" } else { "this computer" }
+    }
+
+    /// What is said when no model can answer and the person asking cannot start or add one. `None` where they can.
+    fn model_away(&self) -> Option<&'static str> {
+        if self.public_host.is_some() {
+            Some("The AI model of this demo is not available right now. Your saved questions still work. Try again later.")
+        } else if self.ai.remote() {
+            Some("The AI model is not available right now. Your saved questions still work. Try again later.")
+        } else {
+            None
+        }
     }
 }
 
@@ -169,6 +181,7 @@ fn build(parts: Parts, public_host: Option<String>) -> Result<Router, String> {
         cloud_models: parts.cloud_models,
         cloud_daily_limit: parts.cloud_daily_limit,
         busy: ask::Busy::default(),
+        asked: Default::default(),
         uploads: sources::Uploads::new(uploads),
         attempts: auth::Attempts::default(),
         hashing: Arc::new(Semaphore::new(HASHES_AT_ONCE)),

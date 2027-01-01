@@ -294,6 +294,8 @@ pub struct ModelState {
     /// Set to make every call wait until the test adds a permit for it.
     pub holds: Option<Arc<Semaphore>>,
     pub running: bool,
+    /// The engine is on another host, run by someone else.
+    pub remote: bool,
     pub installed: Vec<InstalledModel>,
     pub downloads: Vec<String>,
     pub loads: Vec<String>,
@@ -329,6 +331,7 @@ impl Default for FakeModel {
                 hanging: false,
                 holds: None,
                 running: true,
+                remote: false,
                 installed: catalog_installed(),
                 downloads: Vec::new(),
                 loads: Vec::new(),
@@ -382,6 +385,10 @@ impl FakeModel {
 impl LocalEngine for FakeModel {
     fn id(&self) -> &'static str {
         "ollama"
+    }
+
+    fn remote(&self) -> bool {
+        self.state.lock().unwrap().remote
     }
 
     fn status(&self) -> BoxFuture<'_, Result<EngineStatus, LlmError>> {

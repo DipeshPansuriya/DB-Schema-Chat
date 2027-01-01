@@ -100,6 +100,21 @@ async fn a_second_question_waits_and_can_cancel() {
 }
 
 #[tokio::test]
+async fn an_engine_on_another_host_also_answers_one_question_at_a_time() {
+    let app = TestApp::new();
+    app.model.state.lock().unwrap().remote = true;
+    let (a, b) = two(&app).await;
+    let first = writing(&app, &a, "first").await;
+
+    let second = asking(&b, "second");
+    stage(&b, "waiting").await;
+    assert_eq!(app.model.calls(), 1);
+    app.model.push(sql_reply("SELECT 2"));
+    cancel(first).await;
+    assert_eq!(soon(second).await.unwrap()["status"], "answered");
+}
+
+#[tokio::test]
 async fn cancel_frees_the_model() {
     let app = TestApp::new();
     let (a, b) = two(&app).await;

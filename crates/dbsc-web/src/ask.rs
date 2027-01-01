@@ -452,6 +452,23 @@ pub(crate) fn for_account(error: LlmError, owner: bool) -> LlmError {
     }
 }
 
+/// `for_account` as the answer of a request. Where the person cannot start or add a model, and in public mode cannot
+/// act on advice about the machine either, they read what still works instead.
+pub(crate) fn engine_fail(app: &App, error: LlmError, owner: bool) -> Fail {
+    let missing = matches!(error, LlmError::EngineNotRunning | LlmError::NoModel);
+    let mut fail = Fail::from(for_account(error, owner));
+    if let (Some(away), Fail::Api(_, _, message)) = (app.model_away(), &mut fail) {
+        let visitor = app.public_host.is_some() && !owner;
+        let machine = ["Close other programs", "The AI engine returned HTTP", "connection to the AI engine broke"];
+        if missing || (visitor && machine.iter().any(|said| message.contains(said))) {
+            *message = away.into();
+        } else if visitor && message.contains("did not finish within") {
+            *message = "The AI did not finish in time. Ask a shorter question, or try again later.".into();
+        }
+    }
+    fail
+}
+
 /// An unreadable reply is asked again with one more line. A reply cut at the length limit is not: at temperature 0 it
 /// would come out the same.
 async fn generate(app: &Shared, model: &Answerer, asker: &cloud::Asker<'_>, request: &LlmRequest) -> Result<Generated, Fail> {
@@ -467,7 +484,7 @@ async fn generate(app: &Shared, model: &Answerer, asker: &cloud::Asker<'_>, requ
         let result = match &model.by {
             By::Local(local) => match app.engine.generate(local, &request, schema.as_ref()).await {
                 Ok(result) => result,
-                Err(error) => return Err(for_account(error, is_owner(app, asker.user)?).into()),
+                Err(error) => return Err(engine_fail(app, error, is_owner(app, asker.user)?)),
             },
             By::Cloud(entry) => cloud::send(app, asker, entry, &request).await?,
         };
@@ -763,7 +780,7 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     // Read first for its `send_tables` and `send_views`; its error waits, so asking back needs no engine.
     // The engine can also fail while it is asked how it is, before any model call.
     let owner = is_owner(&app, user)?;
-    let model = answerer(&app, to_cloud).await.map_err(|error| for_account(error, owner));
+    let model = answerer(&app, to_cloud).await.map_err(|error| engine_fail(&app, error, owner));
     let send = model.as_ref().map(|m| m.send_tables).unwrap_or_default();
     let offered = if app.offer_views || model.as_ref().is_ok_and(|m| m.send_views) { usable.as_slice() } else { &[] };
     let chosen = match schema_prompt::select(&doc, offered, &questions, asked_before, schema_prompt::BUDGET, send) {
@@ -787,6 +804,9 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
         return Err(Fail::unprocessable("NO_SCHEMA", "No usable tables. Read the schema again, or untick some exclusions."));
     }
     let model = model?;
+    if matches!(model.by, By::Local(_)) {
+        caps::question(&app, user)?;
+    }
     let options = app.ai_settings.options().map_err(store_failed)?;
     let live = claim.live.clone();
     live.typical_seconds.store(typical_seconds(&app, &model.name)?, Relaxed);

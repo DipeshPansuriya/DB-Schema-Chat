@@ -17,6 +17,8 @@ Base `http://127.0.0.1:5080/api`. JSON. Sign-in is the cookie `dbsc` together wi
 - The history of one account keeps its newest 1,000 lines: each further one drops the oldest, and no query is refused for it. The name and date of a deleted workspace are kept only while one of its lines is.
 - A statement gets at most 30 seconds: `timeoutSeconds` over 30 is 400 `INVALID`, and a longer stored one is cut to 30.
 - An uploaded file is at most 512 KB, a SQL file 128 KB; PNG, JPG and PDF are refused (422 `BAD_FILE`); a file that would make the stored schema knowledge larger than 768 KB is refused the same way. The same 768 KB holds for every other way of saving it (`PUT knowledge`, `PUT views`, `introspect`): 422 `DEMO_LIMIT`, also when the account's 5 MB would be passed; a save that does not make it larger is always taken. One upload at a time for the owner and one for all other accounts together (409 `BUSY`, before the body is read, with a message that says to try again in a minute); a body that has not arrived within 60 seconds gives the place up.
+- One account puts at most 30 new questions an hour to the model on this server: the next is 429 `TOO_MANY`. A saved answer is not counted, nor is a question that is refused because no model can answer. The count is kept in memory, so a restart starts it again.
+- Where no model can answer, `ENGINE_NOT_RUNNING` and `NO_MODEL` (and `engine.message` of `GET /ai`) say that the AI model of this demo is not available right now, that saved questions still work and to try again later. Accounts other than the owner read no advice about the machine when the model fails.
 - Nobody can register (403 `REGISTRATION_CLOSED`, `/auth/registration` says `open: false`). With no account, the owner is made from `OwnerEmail` and `OwnerPassword` before the app listens, by the rules of registration; with an account both are ignored.
 - The app does not start when `BindAddress` is not a loopback address and `PublicHost` is empty, when `PublicHost` is set and `AllowRegistration` is `true`, or when there is no account and `OwnerEmail` or `OwnerPassword` is missing or invalid.
 
@@ -53,7 +55,7 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | PUT /workspaces/{wid}/views/{name} | version, meaning, sql, notes, columns `[{name, meaning}]`, confirmed | `{version, view}`: the view as stored; 409 `STALE` or `BUSY`; 422 `VIEW_INVALID`, `NO_CONNECTION` or `NO_SCHEMA` ([Virtual views](#virtual-views)) |
 | DELETE /workspaces/{wid}/views/{name}?version=n | | `{version}`; 404 when no view has this name; 409 `STALE`; 400 without `version` |
 | PUT /workspaces/{wid}/settings | settings_json shape, notice?, shown? | saved settings; 409 `STALE` ([Workspace settings](#workspace-settings-put-body)) |
-| GET /ai | | engine `{id, state, version, message}`, machine `{memoryGb, cores, freeDiskGb, message}`, selected, models `[{id, name, model, about, licence, licenceUrl, downloadBytes, memoryMb, state, percent, doneBytes, message}]`, and `cloud` for every account ([Cloud models](#cloud-models)); no key |
+| GET /ai | | engine `{id, state, version, message}` (also `remote: true` for an [engine on another host](#an-engine-on-another-host)), machine `{memoryGb, cores, freeDiskGb, message}`, selected, models `[{id, name, model, about, licence, licenceUrl, downloadBytes, memoryMb, state, percent, doneBytes, message}]`, and `cloud` for every account ([Cloud models](#cloud-models)); no key |
 | PUT /ai/cloud | on, provider, model, notice | Owner only. 200 with the `cloud` object ([Cloud models](#cloud-models)) |
 | PUT /ai/cloud/keys/{provider} | key | Owner only. 204; `provider` is `openrouter` or `ollama-cloud`, else 404; 400 `INVALID` unless 1 to 512 printable ASCII characters (outer blanks trimmed, none inside). Calls nobody |
 | DELETE /ai/cloud/keys/{provider} | | Owner only. 204; turns the cloud off when it was that provider's |
@@ -78,7 +80,18 @@ No route takes a model file, URL or engine address from the client. A blocked or
 
 **Database servers (PLAN.md 12.3, F7).** An account that is not the owner reaches only a host and port that a saved connection of the owner uses (host as text without the case of its ASCII letters, port as a number). Else 403 `FORBIDDEN` "Ask the person who installed the app to connect this server first.", before anything is sent to a server. In public mode the database and user must also be those of that saved connection of the owner, letter for letter, and the message is "In this demo only the sample connection can be used.". This holds on `PUT connection`, `POST introspect`, `ask`, `run`, `PUT views` and `POST examples`. A question that waits for the model is checked again before its SQL runs. The routes that only check SQL (`GET knowledge`, `GET examples`) reach no server and are not limited.
 
-The owner is the account with the lowest user id (the first one registered). Every other account gets 403 `FORBIDDEN` "Only the first account on this computer can do this." on the routes marked "Owner only". The owner's account cannot be turned off or reset by a route, and no route deletes an account; it may still read `/ai` and `/ai/options`, call `/ai/load` and ask ([ADR 0004](adr/0004-security-fix-round.md), N1). The engine's port on `127.0.0.1` is the setting `EnginePort` (project `.env` or environment, default 11434), read once at start. Still open: a local program that takes that port first receives the prompts.
+The owner is the account with the lowest user id (the first one registered). Every other account gets 403 `FORBIDDEN` "Only the first account on this computer can do this." on the routes marked "Owner only". The owner's account cannot be turned off or reset by a route, and no route deletes an account; it may still read `/ai` and `/ai/options`, call `/ai/load` and ask ([ADR 0004](adr/0004-security-fix-round.md), N1). The engine's port on `127.0.0.1` is the setting `EnginePort` (project `.env` or environment, default 11434), read once at start. Its host is the setting `EngineHost` ([below](#an-engine-on-another-host)). Still open: a local program that takes that port first receives the prompts.
+
+## An engine on another host
+
+`EngineHost` (project `.env` or environment, default `127.0.0.1`) is a host name or an IP address, without scheme, port or path; anything else and the app does not start. It is read once at start and no route changes it. The app speaks plain http to it, on `EnginePort`, follows no redirect and uses no proxy.
+
+With a host that is not a loopback address (`localhost` counts as this computer) the engine is **remote**:
+
+- `POST` and `DELETE /ai/models/{id}/download` answer 422 `CANNOT_DOWNLOAD`, "The person who runs the server adds models." The app never starts or stops the engine; loading and unloading an installed model stay.
+- Only the lightest built-in model is offered: the memory and disk the app can read are not the engine's. It is `ready` when the engine reports it, else `not_installed`; the others are `not_offered`.
+- Questions and schema details go to that host. Without public mode some screen texts still say "on this computer".
+- `ENGINE_NOT_RUNNING` and `NO_MODEL` do not ask anyone to start the engine.
 
 ## Progress
 
@@ -183,7 +196,7 @@ Rules: name `v_` and 1 to 40 of `a-z 0-9 _`, not the name of a table or column o
 
 ## AI options (PUT /ai/options body; app-wide)
 
-`contextTokens` 2048-262144 (8192), `maxOutputTokens` 128-32768 (512; options saved earlier keep their value), `keepAlive` `0` or a time such as `30s`, `10m`, `1h` (`10m`), `think` (false), `gpuLayers` 0-999 or null, `threads` 1-256 or null, `modelTimeoutSeconds` 10-3600 (300), `maxRepairs` 0-3 (0; options saved earlier keep their value). The engine port is not one of them (`EnginePort` above).
+`contextTokens` 2048-262144 (8192), `maxOutputTokens` 128-32768 (512; options saved earlier keep their value), `keepAlive` `0` or a time such as `30s`, `10m`, `1h` (`10m`), `think` (false), `gpuLayers` 0-999 or null, `threads` 1-256 or null, `modelTimeoutSeconds` 10-3600 (300), `maxRepairs` 0-3 (0; options saved earlier keep their value). The engine host and port are not among them (`EngineHost`, `EnginePort`).
 
 ## Designed, not built
 
