@@ -93,8 +93,29 @@ function starterRow(box) {
   fit();
 }
 
+// The tables a question is about, said under it on its tile.
+function starterReads(doc, question, sql) {
+  const tables = doc.tables.filter(t => !t.excluded);
+  const words = question.split(/[\s?,]+/);
+  const found = sql && sql.length <= longestNamedSql ? namedInSql(sql, doc).tables.map(t => t.item)
+    : tables.filter(t => words.includes(t.name) || words.includes(`${t.schema}.${t.name}`));
+  const names = found.map(t => t.name).join(', ');
+  const meaning = found.length === 1 ? found[0].meaning : '';
+  return [names && `Reads ${names}`, meaning].filter(Boolean).join(': ');
+}
+
+// A large starter question of a new or short chat.
+function starterTile(text, mark, reads, pick) {
+  const about = [mark === 'check' ? 'Checked answer' : '', reads].filter(Boolean).join(' · ');
+  const node = el('button', { type: 'button', className: 'starter-tile', title: about ? `${text} (${about})` : text }, icon(mark ?? 'chat'),
+    el('span', {}, el('span', { className: 'starter-question' }, text), about ? el('small', {}, about) : ''));
+  node.addEventListener('click', () => pick(text));
+  return node;
+}
+
 // Saved questions that still work come first, under their own heading; made ones fill up to STARTER_MOST.
-function starters({ box, heading, saved, doc, pick }) {
+// `box` is the row above the question box, `tiles` the large ones of a new or short chat.
+function starters({ box, tiles, heading, saved, doc, pick }) {
   const mine = saved.filter(q => !q.problem).slice(0, STARTER_SAVED).map(q => q.question);
   const made = starterMade(doc).filter(text => !mine.includes(text)).slice(0, STARTER_MOST - mine.length);
   // The row above the question box has no room for headings: a checked one says so by its mark and its title.
@@ -105,4 +126,8 @@ function starters({ box, heading, saved, doc, pick }) {
     ...(mine.length && made.length ? [el('h3', { className: 'try-heading sr' }, 'Try these')] : []),
     ...made.map(text => chip(text)));
   starterRow(box);
+  const sqlOf = text => saved.find(q => q.question === text)?.sql;
+  const large = [...mine.map(text => [text, 'check']), ...made.map(text => [text])];
+  tiles.replaceChildren(...(large.length ? [el('h3', {}, 'Try these'), el('div', { className: 'starter-grid' },
+    ...large.map(([text, mark]) => starterTile(text, mark, starterReads(doc, text, sqlOf(text)), pick)))] : []));
 }

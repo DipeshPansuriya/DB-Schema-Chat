@@ -26,16 +26,26 @@
 
 /* The conversation */
 .talk { display: flex; flex-direction: column; min-width: 0; }
-.log { flex: 1; min-width: 0; padding: var(--s3) var(--s4); }
+/* A column: the title at the top, the conversation at the foot, by the question box. 64rem is a comfortable width to read. */
+.log { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: var(--s3) max(var(--s4), (100% - 64rem) / 2); }
+.flow { margin-top: auto; min-width: 0; }
+/* A new chat: the welcome and its questions in the middle of the room. */
+.talk:has(#log:empty) .flow { margin-block: auto; padding-bottom: var(--s6); }
 .log .title > h1 { overflow-wrap: anywhere; }
 .welcome { text-align: left; margin-bottom: var(--s4); }
 .welcome h2 { margin-bottom: var(--s2); overflow-wrap: anywhere; }
 .welcome button { margin-top: var(--s2); }
+/* The welcome is a heading, not an empty box. */
+.chatwrap .welcome.empty { border: 0; background: none; padding: 0; text-align: left; color: var(--text); }
+.talk:has(#log:empty) .welcome h2 { font-size: var(--fs-xxl); }
+/* Nothing in the chat screen is smaller than the text size. */
+.chatwrap .small, .chatwrap small, .chats h2, .chats .chat-open, .chat-note, .chat-name input:not([type=checkbox]) { font-size: var(--fs-m); }
 #log > article { margin-bottom: var(--s4); }
 .you { width: fit-content; max-width: 85%; margin: 0 0 var(--s3) auto; padding: var(--s1) var(--s4); background: var(--you); color: var(--you-text); border-radius: var(--r-you); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The question box, with the starter questions in one row above it */
-.composer { position: sticky; bottom: var(--bottom); z-index: 3; background: var(--bg); padding: var(--s2) var(--s4); }
+.composer { position: sticky; bottom: var(--bottom); z-index: 3; background: var(--bg); padding: var(--s2) max(var(--s4), (100% - 64rem) / 2); }
+.talk.tiled .composer .chips { display: none; }
 .composer .setup-link { margin-bottom: var(--s2); }
 /* The padding keeps the focus outline of a chip inside the row that scrolls. */
 .composer .chips { flex-wrap: nowrap; overflow-x: auto; padding: calc(2 * var(--focus)); margin: calc(-2 * var(--focus)) calc(-2 * var(--focus)) calc(var(--s2) - 2 * var(--focus)); }
@@ -51,7 +61,20 @@
 .ask:focus-within { outline: var(--focus) solid var(--accent); outline-offset: 1px; }
 .ask textarea:not([hidden]) { border: 0; outline: 0; resize: none; background: transparent; padding-inline: var(--s1); }
 .send { width: var(--tap); padding: 0; flex: none; }
-.meta { font-size: .8125rem; margin: var(--s1) 0 0; }
+.meta { font-size: .875rem; margin: var(--s1) 0 0; }
+
+/* Large starter questions of a new or short chat */
+.starter-tiles { margin: var(--s3) 0; }
+.starter-tiles h3 { margin: 0 0 var(--s2); color: var(--muted); font-size: var(--fs-m); }
+.starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--s4); }
+button.starter-tile { display: flex; gap: var(--s4); align-items: flex-start; justify-content: flex-start; height: auto; min-height: 6rem; padding: var(--s5); text-align: left; white-space: normal; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); box-shadow: var(--shadow); }
+button.starter-tile:hover { border-color: var(--accent); background: var(--accent-soft); }
+.starter-tile > svg { flex: none; width: 2.25rem; height: 2.25rem; padding: var(--s2); border-radius: var(--r-avatar); background: var(--avatar-bg); color: var(--avatar-text); }
+.starter-tile > span { min-width: 0; overflow-wrap: anywhere; }
+.starter-question { display: block; font-size: var(--fs-l); font-weight: 600; line-height: 1.35; }
+.starter-tiles.fewer .starter-tile:nth-child(n+4) { display: none; }
+.starter-tile small { margin-top: var(--s2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.welcome .info-tip { font-size: var(--fs-m); font-weight: 400; }
 
 /* About this answer: a drawer, and from 80rem a column of the screen */
 .details-panel { margin: 0 0 0 auto; padding: 0; width: min(28rem, 100%); max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; overflow: auto; }
@@ -86,6 +109,9 @@
   .details-panel.docked { display: block; position: sticky; inset: var(--bar-h) auto auto; align-self: start; width: auto; height: calc(100dvh - var(--bar-h)); max-height: none; margin: 0; border-left: 1px solid var(--line); box-shadow: none; }
   .details-panel.docked > form { min-height: calc(var(--tap) + var(--s3)); }
   .details-panel.docked > form button { display: none; }
+  /* Nothing to say yet: the panel gives its room to the conversation. */
+  .chatwrap:has(.panel-none:not([hidden])) { grid-template-columns: 13.75rem minmax(0, 1fr); }
+  .chatwrap:has(.panel-none:not([hidden])) .details-panel.docked { display: none; }
   /* Both ways of looking at the example are on the screen. */
   .example .links { display: none; }
   [data-open=details]:not(.show-details) { display: none; }
@@ -96,6 +122,11 @@
   button.ghost.show-details { background: var(--surface); }
   article:hover .show-details, .show-details:focus-visible { opacity: 1; }
   article.selected .show-details:not(:focus-visible) { opacity: 0; pointer-events: none; }
+}
+@media (min-width: 100rem) {
+  /* A very wide window: whole chat names, and more room beside the answer. */
+  .chatwrap { grid-template-columns: 18rem minmax(0, 1fr) minmax(24rem, 28%); }
+  .chatwrap:has(.panel-none:not([hidden])) { grid-template-columns: 18rem minmax(0, 1fr); }
 }
 @media (max-width: 79.98rem) {
   article:has([data-open=details]:not(.show-details)) .show-details { display: none; }
@@ -113,6 +144,9 @@
 @media (max-width: 40rem) {
   .log, .composer { padding-inline: var(--s3); }
   .composer .meta.local { display: none; }
+  /* A phone shows three large questions; the others are in the row of a conversation. */
+  .starter-tile:nth-child(n+4) { display: none; }
+  button.starter-tile { min-height: var(--tap); padding: var(--s4); }
   .composer .chips button { flex: 1 1 0; min-width: 0; max-width: none; gap: var(--s1); padding-inline: var(--s2); }
   /* Two lines at most, as on the sample. */
   .composer .chips button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }

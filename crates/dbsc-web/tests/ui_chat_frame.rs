@@ -157,3 +157,17 @@ fn the_line_under_the_box_says_the_ai_is_not_running() {
     has(&["'AI not set up' : 'The AI is not running';"]);
     assert!(!APP_JS.contains("AI engine not running"));
 }
+
+/// The newest answer stands by the question box, and a free room offers large starter questions.
+#[test]
+fn a_short_chat_uses_the_room_above_the_question_box() {
+    assert!(matches(r"\.log \{[^}]*flex-direction: column", APP_CSS));
+    assert!(matches(r"\.flow \{ margin-top: auto", APP_CSS));
+    let tiles = part("function starterTile(", "function starters(");
+    assert!(tiles.contains("pick(text)") && !tiles.contains("requestSubmit"));
+    // Tiles go when the conversation needs the room, and the row above the box comes back.
+    has(&["document.documentElement.scrollHeight > innerHeight", "talk.classList.toggle('tiled', !tiles.hidden);"]);
+    assert!(matches(r"\.talk\.tiled \.composer \.chips \{ display: none", APP_CSS));
+    // The keys are behind "!", the place the question goes to stays in sight.
+    has(&["info('Press Enter to ask. Shift+Enter starts a new line.')"]);
+}

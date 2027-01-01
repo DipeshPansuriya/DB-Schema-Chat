@@ -151,8 +151,9 @@ async function ask(view, id, next) {
   const local = chosen && !where.here && !where.cloud.far;
   const examples = el('div', { className: 'chips' });
   const checked = el('h3', { hidden: true, className: 'sr' }, 'Checked questions');
+  const tiles = el('div', { className: 'starter-tiles', hidden: true });
   const send = el('form', { className: 'composer' }, status, checked, examples, el('div', { className: 'ask' }, question, action),
-    el('p', { className: `muted meta${local ? ' local' : ''}` }, `${source} - Enter to ask, Shift+Enter for a new line`),
+    el('p', { className: `muted meta${local ? ' local' : ''}` }, source, info('Press Enter to ask. Shift+Enter starts a new line.')),
     ...[!where.here && (!chosen || ai.engine.state !== 'running')
       && el('p', { className: 'muted meta' }, 'New questions cannot be answered now. Saved questions still work.')].filter(Boolean));
   send.addEventListener('submit', async event => {
@@ -201,8 +202,8 @@ async function ask(view, id, next) {
 
   const pick = { value: '' }; // the chat chosen in the list, '' for a new one
   // A reopened chat has no rows: the server keeps none.
-  const earlier = el('p', { className: 'muted small', hidden: true },
-    workspace.hasConnection ? 'Earlier chat. Result rows are not kept: run the SQL to see them again.' : 'Earlier chat. Result rows are not kept.');
+  const earlier = el('p', { className: 'muted small', hidden: true }, 'Earlier chat.', info(workspace.hasConnection
+    ? 'Result rows are not kept: press Show the result to see them again.' : 'Result rows are not kept.'));
   let loads = 0;
   // `pressed`: the chat was opened by a press in the app, not by an address alone.
   const load = async pressed => {
@@ -225,6 +226,8 @@ async function ask(view, id, next) {
       if (mine !== loads || !view.isConnected) return;
       messages.forEach(m => show(m.userText, m));
       earlier.hidden = !messages.some(m => m.sql);
+      // The newest question is what a person came back to.
+      log.lastElementChild?.scrollIntoView({ block: 'start' });
       // The latest answer reads its rows again by itself, once each time the chat is pressed open.
       const again = log.lastElementChild?.rerun;
       if (!again || !pressed) return;
@@ -281,12 +284,12 @@ async function ask(view, id, next) {
     checked.hidden = !mine.length;
     examples.replaceChildren(...(mine.length ? mine : generated).map(text =>
       button(text, 'chip', null, () => { question.value = text; fit(); question.focus(); })));
-    starters({ box: examples, heading: checked, saved: kept, doc: known.doc, workspace, pick: fill });
+    starters({ box: examples, tiles, heading: checked, saved: kept, doc: known.doc, workspace, pick: fill });
   };
   offer(kept);
-  empty.append(...[el('h2', {}, `What do you want to know about ${workspace.name}?`),
-    workspace.hasConnection
-      ? el('p', { className: 'muted' }, 'Saved questions give checked answers. A new question gets a draft that you must check.')
+  empty.append(...[el('h2', {}, `What do you want to know about ${workspace.name}?`,
+    workspace.hasConnection ? info('Saved questions give checked answers. A new question gets a draft that you must check.') : ''),
+    workspace.hasConnection ? false
       : workspace.schemaSource
       ? el('p', {}, 'No database is connected. A new question gets SQL as a draft, checked against your schema and not run.')
       : el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Connect a database'), takesSchemaFile() ? ' or add a schema file before you ask your first question.' : ' before you ask your first question.'),
@@ -308,9 +311,33 @@ async function ask(view, id, next) {
 
   view.classList.add('chat');
   const title = titleRow('New chat', workspace);
+  // The conversation stands at the foot of its column, by the question box.
+  const flow = el('div', { className: 'flow' }, earlier, empty, sample, log);
   area.append(...[title, !past.length && steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: hasSchema(workspace) }),
-    earlier, empty, sample, log].filter(Boolean));
-  view.append(el('div', { className: 'chatwrap' }, chats, el('div', { className: 'talk' }, area, send), panel.node));
+    flow].filter(Boolean));
+  const talk = el('div', { className: 'talk' }, area, send);
+  view.append(el('div', { className: 'chatwrap' }, chats, talk, panel.node));
+  // A new chat has the large starter questions under its welcome. A short one has them over the conversation, as long
+  // as the page needs no scroll for them; then the row above the question box stands in their place.
+  const room = () => {
+    if (!view.isConnected) return removeEventListener('resize', room);
+    const short = log.childElementCount > 0 || sample.childElementCount > 0;
+    if (!short) flow.append(tiles);
+    else if (tiles.nextSibling !== flow) area.insertBefore(tiles, flow);
+    tiles.hidden = !tiles.childElementCount;
+    tiles.classList.remove('fewer');
+    const full = () => short && document.documentElement.scrollHeight > innerHeight;
+    // All of them, else the first three, else none.
+    if (full()) tiles.classList.add('fewer');
+    if (full()) tiles.hidden = true;
+    talk.classList.toggle('tiled', !tiles.hidden);
+  };
+  const sized = new ResizeObserver(() => requestAnimationFrame(room));
+  sized.observe(log);
+  sized.observe(sample);
+  sized.observe(empty);
+  addEventListener('resize', room);
+  room();
   onWidth(CHATS_FOLD, chats, narrow => { chats.open = !narrow; });
   chatChanged = chatTools({ id, side: chats, fresh, heading: title.querySelector('h1'), past, current: () => chat.number, open: openChat });
 
