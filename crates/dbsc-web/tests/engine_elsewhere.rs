@@ -252,3 +252,109 @@ async fn one_computer_has_no_limit_on_questions() {
         client.post(&format!("/api/workspaces/{id}/ask"), &json!({ "question": format!("question {n}") })).await.ok();
     }
 }
+
+/// Options no small server can run: each is above what public mode allows.
+fn heavy() -> Value {
+    json!({ "contextTokens": 32768, "maxOutputTokens": 32768, "keepAlive": "24h", "think": false, "gpuLayers": null,
+            "threads": 256, "modelTimeoutSeconds": 3600, "maxRepairs": 0 })
+}
+
+fn bounded() -> Value {
+    json!({ "contextTokens": 8192, "maxOutputTokens": 2048, "keepAlive": "30m", "think": false, "gpuLayers": null,
+            "threads": 2, "modelTimeoutSeconds": 120, "maxRepairs": 0 })
+}
+
+#[tokio::test]
+async fn public_mode_saves_no_ai_option_above_its_bounds() {
+    let demo = Demo::new();
+    let owner = demo.owner().await;
+    for (name, value, said) in [
+        ("contextTokens", json!(8193), "context size"),
+        ("maxOutputTokens", json!(2049), "longest answer"),
+        ("keepAlive", json!("31m"), "model loaded"),
+        ("keepAlive", json!("1h"), "model loaded"),
+        ("keepAlive", json!("1801s"), "model loaded"),
+        ("threads", json!(3), "Threads"),
+        ("modelTimeoutSeconds", json!(121), "time limit"),
+    ] {
+        let mut options = bounded();
+        options[name] = value.clone();
+        let (status, body) = owner.call("PUT", "/api/ai/options", options).await;
+        assert_eq!((status.as_u16(), body["error"]["code"].as_str()), (400, Some("INVALID")), "{name} {value}: {body}");
+        assert!(body["error"]["message"].as_str().unwrap().contains(said), "{body}");
+    }
+    for keep in ["30m", "1800s", "0"] {
+        let mut options = bounded();
+        options["keepAlive"] = keep.into();
+        assert_eq!(owner.call("PUT", "/api/ai/options", options).await.0, 200, "{keep}");
+    }
+}
+
+#[tokio::test]
+async fn public_mode_uses_no_stored_ai_option_above_its_bounds() {
+    let demo = Demo::new();
+    // Saved on one computer, before the app became public.
+    let local = demo.app.client();
+    local.post("/api/auth/login", &json!({ "email": OWNER, "password": PASSWORD })).await.ok();
+    let id = demo.owner().await.connected().await;
+    local.put("/api/ai/options", &heavy()).await.ok();
+    let owner = demo.owner().await;
+    demo.app.model.push(sql_reply("SELECT 1"));
+    assert_eq!(owner.ask(id, "how many").await.0, 200);
+    let used = demo.app.model.request(0).options;
+    assert_eq!(serde_json::to_value(used).unwrap(), bounded());
+    let shown = owner.call("GET", "/api/ai/options", Value::Null).await.1;
+    assert_eq!(shown["options"], bounded());
+    assert_eq!(shown["defaults"]["modelTimeoutSeconds"], 120);
+}
+
+#[tokio::test]
+async fn one_computer_keeps_the_ai_options_as_saved() {
+    let app = TestApp::new();
+    let client = app.signed_in(OWNER).await;
+    client.put("/api/ai/options", &heavy()).await.ok();
+    assert_eq!(client.get("/api/ai/options").await.ok()["options"], heavy());
+}
+
+async fn settle() {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+}
+
+#[tokio::test]
+async fn public_mode_does_not_load_a_model_that_is_loaded() {
+    let demo = Demo::new();
+    let owner = demo.owner().await;
+    let tag = dbsc_ai::catalog::models()[0].ollama.tag.clone();
+    demo.app.model.state.lock().unwrap().loaded = Some(tag.clone());
+    assert_eq!(owner.call("POST", "/api/ai/load", Value::Null).await.0, 202);
+    settle().await;
+    assert!(demo.app.model.state.lock().unwrap().loads.is_empty());
+    demo.app.model.state.lock().unwrap().loaded = None;
+    assert_eq!(owner.call("POST", "/api/ai/load", Value::Null).await.0, 202);
+    settle().await;
+    assert_eq!(demo.app.model.state.lock().unwrap().loads, std::slice::from_ref(&tag));
+
+    // One computer: as before.
+    let app = TestApp::new();
+    app.model.state.lock().unwrap().loaded = Some(tag.clone());
+    let client = app.signed_in(OWNER).await;
+    assert_eq!(client.send("POST", "/api/ai/load", None, Vec::new()).await.status, 202);
+    settle().await;
+    assert_eq!(app.model.state.lock().unwrap().loads, [tag]);
+}
+
+#[tokio::test]
+async fn public_mode_tells_a_visitor_nothing_about_the_machine_or_the_engine_version() {
+    let demo = Demo::new();
+    let owner = demo.owner().await;
+    let (status, made) = owner.call("POST", "/api/admin/accounts", json!({ "email": "v@example.com" })).await;
+    assert!(status.is_success(), "{made}");
+    let visitor = demo.sign_in("v@example.com", made["password"].as_str().unwrap()).await;
+    let seen = visitor.call("GET", "/api/ai", Value::Null).await.1;
+    assert_eq!((&seen["engine"]["version"], &seen["machine"]), (&Value::Null, &Value::Null), "{seen}");
+    assert_eq!(seen["engine"]["state"], "running");
+    assert!(seen["models"].is_array());
+    let seen = owner.call("GET", "/api/ai", Value::Null).await.1;
+    assert_eq!(seen["engine"]["version"], "0.0-fake");
+    assert_eq!(seen["machine"]["cores"], 8);
+}

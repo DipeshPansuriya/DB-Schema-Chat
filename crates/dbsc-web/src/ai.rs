@@ -25,6 +25,11 @@ pub(crate) async fn status(State(app): State<Shared>, User(user): User) -> Reply
     if let Some(away) = app.model_away().filter(|_| unusable) {
         status["engine"]["message"] = away.into();
     }
+    // A visitor of a public installation learns nothing about the machine behind it.
+    if app.public_host.is_some() && !owner {
+        status["engine"]["version"] = Value::Null;
+        status["machine"] = Value::Null;
+    }
     status["cloud"] = cloud::view(&app, owner)?;
     Ok(Json(status).into_response())
 }
@@ -59,7 +64,15 @@ pub(crate) async fn stop(State(app): State<Shared>, _: Owner, Path(id): Path<Str
 
 pub(crate) async fn load(State(app): State<Shared>, User(user): User) -> Reply {
     let owner = is_owner(&app, user.user)?;
-    app.ai.warm(app.ai.require().await.map_err(|error| engine_fail(&app, error, owner))?);
+    let model = app.ai.require().await.map_err(|error| engine_fail(&app, error, owner))?;
+    // In public mode any account may call this: a model that is loaded is not loaded, and so kept, again.
+    let loaded = match app.public_host {
+        Some(_) => app.engine.status().await.map_err(|error| engine_fail(&app, error, owner))?.loaded_model,
+        None => None,
+    };
+    if loaded.as_deref() != Some(model.ollama.tag.as_str()) {
+        app.ai.warm(model);
+    }
     Ok(StatusCode::ACCEPTED.into_response())
 }
 
@@ -67,7 +80,8 @@ pub(crate) async fn options(State(app): State<Shared>, User(user): User) -> Repl
     let options = app.ai_settings.options().map_err(store_failed)?;
     // `canChange` only tells the screen what to offer; `Owner` is what refuses.
     let can_change = is_owner(&app, user.user)?;
-    Ok(Json(json!({ "options": options, "defaults": AiOptions::default(), "canChange": can_change })).into_response())
+    let defaults = app.ai_settings.bounded(AiOptions::default());
+    Ok(Json(json!({ "options": options, "defaults": defaults, "canChange": can_change })).into_response())
 }
 
 pub(crate) async fn save_options(State(app): State<Shared>, _: Owner, Body(mut body): Body<Value>) -> Reply {
@@ -76,7 +90,8 @@ pub(crate) async fn save_options(State(app): State<Shared>, _: Owner, Body(mut b
         body["keepAlive"] = "".into();
     }
     let options: AiOptions = parse(body)?;
-    if let Some(problem) = options.problem() {
+    let public = app.public_host.is_some();
+    if let Some(problem) = options.problem().or_else(|| options.public_problem().filter(|_| public)) {
         return Err(Fail::invalid(problem));
     }
     app.ai_settings.save(&options).map_err(store_failed)?;

@@ -8,18 +8,32 @@ const OPTIONS_KEY: &str = "ai.options";
 
 pub struct AiSettings {
     store: Store,
+    /// Public mode: no option above its bound is ever handed out.
+    public: bool,
 }
 
 impl AiSettings {
     pub fn new(store: Store) -> Self {
-        Self { store }
+        Self { store, public: false }
+    }
+
+    /// `public`: whatever is stored, what is read stays within the bounds of public mode.
+    pub fn for_public(mut self, public: bool) -> Self {
+        self.public = public;
+        self
+    }
+
+    /// `options` as this installation would use them.
+    pub fn bounded(&self, options: AiOptions) -> AiOptions {
+        if self.public { options.within_public_limits() } else { options }
     }
 
     pub fn options(&self) -> rusqlite::Result<AiOptions> {
-        match self.read(OPTIONS_KEY)? {
-            None => Ok(AiOptions::default()),
-            Some(json) => serde_json::from_str(&json).map_err(|e| Error::FromSqlConversionFailure(0, Type::Text, Box::new(e))),
-        }
+        let stored = match self.read(OPTIONS_KEY)? {
+            None => AiOptions::default(),
+            Some(json) => serde_json::from_str(&json).map_err(|e| Error::FromSqlConversionFailure(0, Type::Text, Box::new(e)))?,
+        };
+        Ok(self.bounded(stored))
     }
 
     pub fn save(&self, options: &AiOptions) -> rusqlite::Result<()> {

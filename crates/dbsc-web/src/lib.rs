@@ -159,7 +159,7 @@ fn build(parts: Parts, public_host: Option<String>) -> Result<Router, String> {
     if history::end_old(&parts.store).is_err() {
         tracing::error!("Old running lines of the log could not be ended.");
     }
-    let ai_settings = Arc::new(AiSettings::new(parts.store.clone()));
+    let ai_settings = Arc::new(AiSettings::new(parts.store.clone()).for_public(public_host.is_some()));
     let auth_body = DefaultBodyLimit::max(AUTH_BODY_BYTES);
     // A server has little memory, and its sample schema is small.
     let knowledge_body = DefaultBodyLimit::max(if public_host.is_some() { JSON_BODY_BYTES } else { UPLOAD_BODY_BYTES });

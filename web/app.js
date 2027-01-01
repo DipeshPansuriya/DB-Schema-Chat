@@ -823,7 +823,7 @@ async function aiSetup(view, id) {
     const where = whereOf(ai, settings);
     const { to, name: model } = where.cloud;
     lead.textContent = !where.cloud.on && away(ai)
-      ? `The AI runs on ${hosted ? 'a server set up for this demo' : 'another computer, set by the person who runs this app'}. Your questions and details of your schema are sent to it. Result rows are not sent.`
+      ? `The AI runs on ${hosted ? 'a server set up for this demo' : 'another computer, set by the person who runs this app'}. Your questions${settings.shareDataValues ? ', details of your schema and the value lists of columns' : ' and details of your schema'} are sent to it. Result rows are not sent.`
       : !where.cloud.on
       ? here('The AI runs on this computer. This app sends your data to no other computer. Ollama, the program that runs the AI, makes its own internet connections.')
       : where.values

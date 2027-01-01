@@ -299,6 +299,8 @@ pub struct ModelState {
     pub installed: Vec<InstalledModel>,
     pub downloads: Vec<String>,
     pub loads: Vec<String>,
+    /// The model the engine says it holds.
+    pub loaded: Option<String>,
     /// With a gate, a download stops at 50% and again while verifying until the gate is released.
     pub gate: Option<Arc<Semaphore>>,
     pub download_fails: Option<String>,
@@ -335,6 +337,7 @@ impl Default for FakeModel {
                 installed: catalog_installed(),
                 downloads: Vec::new(),
                 loads: Vec::new(),
+                loaded: None,
                 gate: None,
                 download_fails: None,
             }),
@@ -397,7 +400,8 @@ impl LocalEngine for FakeModel {
                 return Err(LlmError::Failed(reason.clone()));
             }
             let running = self.state.lock().unwrap().running;
-            Ok(EngineStatus { running, version: running.then(|| "0.0-fake".into()), loaded_model: None })
+            let loaded_model = self.state.lock().unwrap().loaded.clone();
+            Ok(EngineStatus { running, version: running.then(|| "0.0-fake".into()), loaded_model })
         })
     }
 

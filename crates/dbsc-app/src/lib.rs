@@ -19,7 +19,7 @@ pub fn router(settings: &Settings, root: &Path) -> Result<Router, String> {
     let network = settings.network()?;
     let data = data_folder(settings, root);
     let store = open_store(&data)?;
-    let ai = AiSettings::new(store.clone());
+    let ai = AiSettings::new(store.clone()).for_public(network.public_host.is_some());
     let data_dir = std::path::absolute(&data).unwrap_or(data);
     // Before anything listens: in public mode nobody can register, so the first account comes from the server.
     if network.public_host.is_some() {

@@ -59,6 +59,63 @@ impl AiOptions {
     }
 }
 
+/// The most each option may be where strangers ask questions of a small engine (public mode): a model of about 1.5
+/// billion parameters peaks near 1.55 GB at this context size (docs/analysis/hosted-memory.md), on one processor.
+const PUBLIC_CONTEXT_TOKENS: i32 = 8192;
+const PUBLIC_OUTPUT_TOKENS: i32 = 2048;
+const PUBLIC_THREADS: i32 = 2;
+const PUBLIC_TIMEOUT_SECONDS: i32 = 120;
+const PUBLIC_KEEP_ALIVE: &str = "30m";
+const PUBLIC_KEEP_ALIVE_SECONDS: u32 = 30 * 60;
+
+impl AiOptions {
+    /// `None` when every value is within the bounds of public mode, else the plain reason.
+    pub fn public_problem(&self) -> Option<&'static str> {
+        Some(if self.context_tokens > PUBLIC_CONTEXT_TOKENS {
+            "In this demo the context size is at most 8192."
+        } else if self.max_output_tokens > PUBLIC_OUTPUT_TOKENS {
+            "In this demo the longest answer is at most 2048 tokens."
+        } else if self.threads.is_some_and(|v| v > PUBLIC_THREADS) {
+            "Threads is at most 2 in this demo, or empty."
+        } else if self.model_timeout_seconds > PUBLIC_TIMEOUT_SECONDS {
+            "In this demo the AI time limit is at most 120 seconds."
+        } else if seconds(&self.keep_alive).is_none_or(|s| s > PUBLIC_KEEP_ALIVE_SECONDS) {
+            "In this demo the model loaded time is at most 30m."
+        } else {
+            return None;
+        })
+    }
+
+    /// These options with every value above its public bound brought down to it.
+    pub fn within_public_limits(mut self) -> Self {
+        self.context_tokens = self.context_tokens.min(PUBLIC_CONTEXT_TOKENS);
+        self.max_output_tokens = self.max_output_tokens.min(PUBLIC_OUTPUT_TOKENS);
+        self.threads = self.threads.map(|v| v.min(PUBLIC_THREADS));
+        self.model_timeout_seconds = self.model_timeout_seconds.min(PUBLIC_TIMEOUT_SECONDS);
+        if seconds(&self.keep_alive).is_none_or(|s| s > PUBLIC_KEEP_ALIVE_SECONDS) {
+            self.keep_alive = PUBLIC_KEEP_ALIVE.into();
+        }
+        self
+    }
+}
+
+/// A duration of `is_duration` in seconds; `None` for any other text.
+fn seconds(text: &str) -> Option<u32> {
+    if !is_duration(text) {
+        return None;
+    }
+    let (number, unit) = match text.strip_suffix(['s', 'm', 'h']) {
+        Some(number) => (number, &text[number.len()..]),
+        None => (text, "s"),
+    };
+    let unit = match unit {
+        "h" => 3600,
+        "m" => 60,
+        _ => 1,
+    };
+    number.parse::<u32>().ok()?.checked_mul(unit)
+}
+
 /// `0`, or 1 to 9999 (no leading zero) followed by s, m or h.
 fn is_duration(text: &str) -> bool {
     text == "0"
