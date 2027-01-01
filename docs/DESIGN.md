@@ -25,7 +25,14 @@ Left sidebar: workspace switcher, Chat, Schema knowledge, Files, Connection, His
 
 ## Without a connection
 
-The server takes a schema file in place of a connection and answers with SQL marked `not_run` ([ADR 0006](adr/0006-workspace-without-connection.md), [API.md](API.md#a-workspace-without-a-connection)). The screens for it are not built yet; ADR 0006, section 7 describes them.
+A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-without-connection.md), [API.md](API.md#a-workspace-without-a-connection)).
+
+- **Connection:** a line says where the stored schema came from (file name and date, or the database). With no saved connection two choices: "I can connect the database" and "I have no connection: use a schema file" (database type, one SQL file, "Use this schema"). The result says how many tables, columns and joins were read; what was left out or not understood is in lists that open. A refused file says what to do next.
+- **Adding a connection later:** a warning above the form says that the live read replaces the file's schema. What differs is listed after the read.
+- **Removing a connection:** "Remove the connection" asks first and says what is erased and what stays.
+- **Chat:** an answer has the badge "Draft, not run", its SQL open with "Edit" and "Copy", and "Not run: this workspace has no database connection. Check the SQL, then run it with an account that can only read." No result, no run, no save. History says "Checked, not run"; Saved says that saving works once a database is connected.
+- **Public mode** offers neither the schema file nor the removal.
+- **An engine on another host** (not public mode): texts about the model say "another computer" in place of "this computer".
 
 ## Admin, the installer's sections
 

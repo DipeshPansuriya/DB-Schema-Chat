@@ -204,6 +204,8 @@ const services = { openrouter: 'OpenRouter', 'ollama-cloud': 'Ollama Cloud' };
 function cloudOf(ai) {
   const c = ai?.cloud ?? {};
   return {
+    // The model answers on another computer. In public mode `here` already words that.
+    far: ai?.engine?.remote === true && !hosted,
     on: c.on === true, provider: c.provider ?? null, model: c.model ?? null, name: c.name || c.model || '',
     to: services[c.provider] ?? '', notice: c.notice, problem: c.problem ?? null,
     hasKey: id => c.hasKey?.[id] === true,
@@ -235,10 +237,10 @@ function sourceOf(model, cloud) {
 // A question with two buttons. The one that keeps the data here has the focus; Enter presses it and Escape is the
 // same as pressing it. In a window too small for the whole box the focus is on its first part instead, so that it is
 // read from the top. The focus goes back to where it was.
-function confirmSend(opener, title, paragraphs, yes) {
+function confirmSend(opener, title, paragraphs, yes, far) {
   return new Promise(resolve => {
     const box = el('dialog', {});
-    const keep = button(here('Keep on this computer'), 'primary', null, () => box.close());
+    const keep = button(far ? 'Do not send to the cloud' : here('Keep on this computer'), 'primary', null, () => box.close());
     const text = el('div', { id: 'send-text' }, ...paragraphs.map(p => el('p', {}, p)));
     box.append(...[title && el('h2', { id: 'send-title' }, title), text,
       el('div', { className: 'actions' }, keep, button(yes, '', null, () => box.close('yes')))].filter(Boolean));
@@ -265,6 +267,7 @@ async function cloudLine(line, id) {
   const where = whereOf(ai, id ? workspace.settings : { localOnly: false });
   const { to } = where.cloud;
   line.textContent = !where.cloud.on ? ''
+    : where.kept && where.cloud.far ? 'This workspace is answered without the cloud, by the AI model on another computer.'
     : where.kept ? here('This workspace is answered on this computer only.')
     : where.values ? here(`Cloud AI is on: ${to}. Questions, schema details and sample values leave this computer.`)
     : here(`Cloud AI is on: ${to}. Questions and schema details leave this computer.`);
@@ -329,9 +332,13 @@ async function sidebar(id, tab, page) {
   return me;
 }
 
+const fromFile = workspace => !workspace.hasConnection && workspace.schemaSource === 'file';
+// Ready to ask: a connection, or a stored schema to write SQL from.
+const hasSchema = workspace => workspace.hasConnection || !!workspace.schemaSource;
+
 // First-time setup only: where you are on the way to the first question.
-function steps(id, current, done) {
-  const all = [['ai', 'AI'], ['connect', 'Connect'], ['upload', 'Upload'], ['review', 'Review'], ['ask', 'Ask']];
+function steps(id, current, done, file) {
+  const all = [['ai', 'AI'], ['connect', file ? 'Schema' : 'Connect'], ['upload', 'Upload'], ['review', 'Review'], ['ask', 'Ask']];
   return el('ol', { className: 'steps', ariaLabel: 'Setup steps' }, ...all.map(([key, title], i) => {
     const link = el('a', { href: `#/w/${id}/${key}` },
       el('span', { className: 'dot' }, done[key] && key !== current ? icon('check') : String(i + 1)), title);
@@ -343,7 +350,7 @@ function steps(id, current, done) {
 async function setupSteps(view, id, current) {
   const [workspace, past, files, ai] = await Promise.all([api('GET', `/workspaces/${id}`),
     api('GET', `/workspaces/${id}/conversations`), api('GET', `/workspaces/${id}/sources`), api('GET', '/ai')]);
-  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: workspace.hasConnection, upload: files.length > 0 }));
+  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: hasSchema(workspace), upload: files.length > 0 }, fromFile(workspace)));
 }
 
 // ---- screens ----
@@ -372,13 +379,14 @@ async function login(view) {
 async function workspaces(view) {
   const list = await api('GET', '/workspaces');
   await Promise.all(list.filter(w => w.hasConnection).map(async w => { w.unread = (await connectionOf(w.id))?.schemaRead === false; }));
-  const state = w => !w.hasConnection ? badge('Not connected')
+  const state = w => fromFile(w) ? badge('Schema file, not connected')
+    : !w.hasConnection ? badge('Not connected')
     : w.unread ? badge('Connected, schema not read', 'warn') : badge('Connected', 'good');
   const [nameRow, name] = field('New workspace name', { required: true, maxLength: 100, placeholder: 'Shop, Finance, ...' });
   view.append(
     head('Workspaces', 'One workspace per database.'),
     list.length ? el('ul', { className: 'tiles' }, ...list.map(w => el('li', {},
-      el('a', { className: 'tile', href: `#/w/${w.id}/${w.hasConnection && !w.unread ? 'ask' : 'connect'}` },
+      el('a', { className: 'tile', href: `#/w/${w.id}/${hasSchema(w) && !w.unread ? 'ask' : 'connect'}` },
         el('strong', {}, w.name),
         el('span', { className: 'muted' }, `${w.tableCount} tables`),
         state(w)))))
@@ -390,17 +398,137 @@ async function workspaces(view) {
     }, nameRow)));
 }
 
+// A file input with its drop area.
+function dropArea(props, prompt, hint) {
+  const file = el('input', { type: 'file', required: true, ...props });
+  const chosen = el('strong', {}, prompt);
+  const drop = el('label', { className: 'drop' }, icon('upload'), chosen, el('small', {}, hint), file);
+  file.addEventListener('change', () => { chosen.textContent = file.files[0]?.name ?? prompt; });
+  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, () => drop.classList.add('over'));
+  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('over'));
+  return [file, drop];
+}
+
+// A list that can be opened; nothing when it is empty. The names come from a file or a database.
+const listed = (title, items) => items?.length > 0 && el('details', { className: 'sql' }, el('summary', {}, `${title} (${items.length})`),
+  el('ul', {}, ...items.map(text => el('li', {}, text))));
+
+// Where the stored schema came from; empty when there is none.
+function schemaLine(workspace) {
+  if (!workspace.schemaSource) return '';
+  const day = workspace.schemaReadAt ? `, ${dayOf(workspace.schemaReadAt)}` : '';
+  const from = workspace.schemaSource === 'file' ? `Schema from the file ${workspace.schemaFile ?? 'you gave'}${day}.`
+    : `${'Schema read from the database'}${day}.`;
+  return workspace.hasConnection ? from : `${from} No database is connected, so SQL is not run.`;
+}
+
+// What a schema read changed, as short lists.
+function changes(differences) {
+  if (!differences) return null;
+  return el('div', {}, el('p', {}, 'The database differs from the schema stored before:'),
+    ...[listed('Tables no longer there', differences.tablesGone), listed('New tables', differences.tablesNew),
+      listed('Columns no longer there', differences.columnsGone), listed('New columns', differences.columnsNew),
+      listed('Types changed', differences.typesChanged?.map(t => `${t.column}: ${t.was} to ${t.now}`)),
+      listed('Joins no longer there', differences.joinsGone?.map(j => `${j.from} to ${j.to}`))].filter(Boolean));
+}
+
+// What the person can do about a refused schema file.
+const fileAdvice = {
+  BAD_FILE: 'Export the schema only (tables, keys and comments) as SQL, check the database type, then try again.',
+  TOO_LARGE: 'Export the schema without its data, then try again.',
+  HAS_CONNECTION: 'Reload this page. To use a file instead, remove the connection first.',
+  DEMO_LIMIT: 'Connect the sample database instead.',
+};
+
+// The form for a schema file; `done` redraws what depends on the stored schema.
+function schemaFile(id, workspace, ai, done) {
+  const again = !!workspace.schemaSource;
+  const [kindRow, dialect] = select('Database the SQL is for',
+    [['', 'Choose one'], ['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], workspace.dialect ?? '');
+  dialect.required = true;
+  const [file, drop] = dropArea({ accept: '.sql' }, 'Drop one SQL file here or click to choose', 'Tables, keys and comments (DDL), up to 2 MB. Nothing in it is run.');
+  // The measured numbers are of a model that answers on this computer.
+  const measured = !away(ai) && !cloudOf(ai).on && el('p', { className: 'muted' });
+  const say = () => {
+    if (measured) {
+      measured.textContent = dialect.value === 'sqlserver' ? 'SQL Server questions are not measured.'
+        : 'In our test with a connected PostgreSQL sample, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.';
+    }
+  };
+  dialect.addEventListener('change', say);
+  say();
+  return card(null,
+    el('p', {}, 'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'),
+    measured,
+    again && el('p', { className: 'muted' }, 'A new file replaces the stored tables. What you wrote is kept for tables and columns with the same name.'),
+    form('Use this schema', async () => {
+      const data = new FormData();
+      data.append('file', file.files[0]);
+      let report;
+      try {
+        report = await api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data);
+      } catch (error) {
+        const advice = fileAdvice[error.code];
+        if (!advice) throw error;
+        return el('div', {}, formError(error), el('p', {}, advice));
+      }
+      await done();
+      return callout('good', `${report.tables} tables, ${report.columns} columns and ${report.joins} joins read.`,
+        ...[(report.added > 0 || report.removed > 0) && el('p', {}, `${report.added} tables added, ${report.removed} removed.`),
+          listed('Tables left out', report.leftOut), listed('Statements not understood', report.skipped),
+          listed('Keys or comments for something the file does not give', report.unknown),
+          report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
+          el('p', {}, el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data'))].filter(Boolean));
+    }, kindRow, drop));
+}
+
 async function connect(view, id) {
-  const saved = await connectionOf(id);
+  let [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
+  // A demo takes no schema file and changes no connection.
+  const offerFile = !hosted && !saved;
+  const offerRemove = !hosted;
+  const from = el('p', { className: 'muted' });
+  const warn = el('div', {});
+  const draw = () => {
+    from.textContent = schemaLine(workspace);
+    from.hidden = !from.textContent;
+    warn.replaceChildren(fromFile(workspace) ? callout('warn',
+      'Saving a connection replaces the schema from the file with a live read of the database. What you wrote is kept by name, and the differences are listed.') : '');
+  };
+  const refresh = async () => {
+    workspace = await api('GET', `/workspaces/${id}`);
+    draw();
+  };
+  draw();
   const unread = saved && !saved.schemaRead && badge('Schema not read', 'warn');
   const read = async () => {
     const summary = await api('POST', `/workspaces/${id}/introspect`);
     if (unread) unread.remove();
+    await refresh();
     return callout('good', `Read-only confirmed. ${summary.tables} tables and ${summary.joins} joins read.`,
-      el('p', {}, el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data')));
+      ...[changes(summary.differences), el('p', {}, el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data'))].filter(Boolean));
   };
-  const again = card(null, el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
-    form('Read the schema again', read));
+  const status = el('div', { role: 'status' });
+  const remove = offerRemove && button('Remove the connection', 'small', null, async () => {
+    const question = [
+      'Remove the connection of this workspace?',
+      'Erased: the saved host, user and password.',
+      'Kept: the schema as last read, your descriptions, files, chats and saved questions. New questions get SQL that is not run.',
+      'Nothing in your database is touched.',
+    ].join('\n\n');
+    if (!confirm(question)) return;
+    remove.disabled = true;
+    try {
+      await api('DELETE', `/workspaces/${id}/connection`);
+      await route();
+      main.focus();
+    } catch (error) {
+      status.replaceChildren(formError(error));
+      remove.disabled = false;
+    }
+  });
+  const again = card(null, ...[el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
+    form('Read the schema again', read), remove && el('div', { className: 'actions' }, remove), status].filter(Boolean));
   again.hidden = !saved;
   const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
   const [hostRow, host] = field('Host', { required: true, value: saved?.host ?? '127.0.0.1' });
@@ -411,20 +539,41 @@ async function connect(view, id) {
   const [tlsRow, useTls] = check('Use TLS', saved?.useTls ?? true);
   const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
   kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
-  await setupSteps(view, id, 'connect');
-  view.append(...[
-    head('Connection', 'Use a database account that can only read. An account that can change data is refused.',
-      saved && badge('Saved', 'good'), unread),
-    hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.'),
-    again,
+  const note = hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.');
+  const live = el('div', {}, ...[note, again, warn,
     card(null, form('Test and save', async () => {
       await api('PUT', `/workspaces/${id}/connection`, {
         kind: kind.value, host: host.value, port: Number(port.value), database: database.value,
         username: username.value, password: password.value, useTls: useTls.checked, trustCert: trustCert.checked,
       });
       again.hidden = false;
+      // The schema of a file went with the save.
+      await refresh();
       return read();
     }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean));
+  // The two ways, for a workspace that has no connection.
+  let ways = '', file = '';
+  if (offerFile) {
+    file = schemaFile(id, workspace, ai, refresh);
+    const way = (label, useFile) => {
+      const node = button(label, 'chip', null, () => show(useFile));
+      node.dataset.file = useFile ? 'yes' : '';
+      return node;
+    };
+    ways = el('div', { className: 'chips', role: 'group', ariaLabel: 'How to give the schema' },
+      way('I can connect the database', false), way('I have no connection: use a schema file', true));
+    const show = useFile => {
+      file.hidden = !useFile;
+      live.hidden = useFile;
+      for (const node of ways.children) node.setAttribute('aria-pressed', String(!!node.dataset.file === useFile));
+    };
+    show(fromFile(workspace));
+  }
+  await setupSteps(view, id, 'connect');
+  view.append(
+    head('Connection', 'Use a database account that can only read. An account that can change data is refused.',
+      saved && badge('Saved', 'good'), unread),
+    from, ways, live, file);
 }
 
 async function upload(view, id) {
@@ -438,16 +587,11 @@ async function upload(view, id) {
       ? list.map(f => el('li', {}, icon('check'), el('div', {}, el('strong', {}, f.fileName), el('span', { className: 'muted' }, describe(f.report)))))
       : [el('li', { className: 'muted' }, 'No files yet.')]));
   };
-  const file = el('input', { type: 'file', required: true, accept: '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql,.png,.jpg,.jpeg,.pdf' });
-  const chosen = el('strong', {}, 'Drop a file here or click to choose');
-  const drop = el('label', { className: 'drop' }, icon('upload'), chosen,
-    el('small', {}, hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL (DDL). SQL files up to 128 KB, others up to 512 KB.'
-      : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL (DDL), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.'), file);
+  const [file, drop] = dropArea({ accept: '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql,.png,.jpg,.jpeg,.pdf' }, 'Drop a file here or click to choose',
+    hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL (DDL). SQL files up to 128 KB, others up to 512 KB.'
+      : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL (DDL), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.');
   // A demo stores no file that it does not read.
   if (hosted) file.accept = '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql';
-  file.addEventListener('change', () => { chosen.textContent = file.files[0]?.name ?? 'Drop a file here or click to choose'; });
-  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, () => drop.classList.add('over'));
-  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('over'));
   const [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
   const where = whereOf(ai, workspace.settings);
   const { to } = where.cloud;
@@ -485,7 +629,7 @@ async function review(view, id) {
   view.append(notRead(saved) || '');
   if (!doc.tables.length) {
     view.append(el('p', { className: 'empty' }, 'No tables yet. ',
-      !saved && el('a', { href: `#/w/${id}/connect` }, 'Connect a database first.')));
+      !saved && el('a', { href: `#/w/${id}/connect` }, hosted ? 'Connect a database first.' : 'Connect a database or add a schema file first.')));
     return;
   }
   const edits = [];
@@ -744,13 +888,14 @@ function cloudCard(onDraw) {
       const to = services[entry.provider];
       const model = entry.name;
       const yes = await confirmSend(opener, 'Turn on a cloud model?', [
-        here(`Workspaces that allow it will be answered by ${model} at ${to}, over the internet, not on this computer. Every workspace stays on this computer until its owner allows the cloud for it in Settings.`),
+        cloud.far ? `Workspaces that allow it will be answered by ${model} at ${to}, over the internet. No workspace uses the cloud until its owner allows it in Settings.`
+          : here(`Workspaces that allow it will be answered by ${model} at ${to}, over the internet, not on this computer. Every workspace stays on this computer until its owner allows the cloud for it in Settings.`),
         'With each question the app sends: the names and types of the tables and columns it picks, how they join, their meanings, the description and glossary, your question, and in a follow-up the earlier question and its SQL.',
         'Lists of column values are not sent. The owner of a workspace can allow them in its Settings.',
         'The app never sends result rows, the database address or login, or the SQL of a view. Descriptions, meanings and questions are sent as written, so a name or number typed into them is sent too.',
         `What was sent cannot be taken back. ${to} charges your account for each question, and its terms decide what it keeps.`,
         'Saved questions are still answered here, with nothing sent.',
-      ], 'Turn on');
+      ], 'Turn on', cloud.far);
       if (yes) await act(() => api('PUT', '/ai/cloud', { on: true, provider: entry.provider, model: entry.model, notice: cloud.notice }));
     });
     const ready = () => {
@@ -785,7 +930,8 @@ function cloudCard(onDraw) {
     node.replaceChildren(...[
       cloud.problem && callout('warn', cloud.problem),
       problem && formError(problem),
-      el('p', {}, cloud.on ? `On: ${cloud.name} at ${cloud.to}.` : here('Off. Every question is answered on this computer.')),
+      el('p', {}, cloud.on ? `On: ${cloud.name} at ${cloud.to}.`
+        : cloud.far ? 'Off. Every question is answered by the AI model on another computer.' : here('Off. Every question is answered on this computer.')),
       !canChange && el('p', { className: 'muted owner-only' }, ownerOnly),
       cloud.on && canChange && el('p', {}, control('cloud-off', 'Turn off', '', () =>
         act(() => api('PUT', '/ai/cloud', { on: false, provider: cloud.provider, model: cloud.model, notice: cloud.notice })))),
@@ -805,7 +951,7 @@ function cloudCard(onDraw) {
 async function aiSetup(view, id) {
   const next = button('Continue', 'primary', null, async () => {
     const workspace = await api('GET', `/workspaces/${id}`);
-    location.hash = `#/w/${id}/${workspace.hasConnection ? 'ask' : 'connect'}`;
+    location.hash = `#/w/${id}/${hasSchema(workspace) ? 'ask' : 'connect'}`;
   });
   next.disabled = true;
   const { settings } = await api('GET', `/workspaces/${id}`);
@@ -868,15 +1014,19 @@ async function settings(view, id) {
   const [timeoutRow, timeout] = slider('Query timeout (seconds)', hosted ? 30 : 300, s.timeoutSeconds, 30);
   // Its hint is written by `explain`, which follows the boxes.
   const [shareRow, share] = check('Share data values with the AI', s.shareDataValues, ' ');
-  const [localRow, localOnly] = check(here('Answer this database on this computer only'), s.localOnly !== false);
+  const [localRow, localOnly] = check(cloud.far ? 'Answer this database without the cloud' : here('Answer this database on this computer only'), s.localOnly !== false);
   const [valuesRow, cloudValues] = check('Also send sample values to the cloud model', s.shareDataValuesCloud === true);
   const localNote = el('p', { className: 'muted', role: 'status' });
   const explain = () => {
-    localNote.textContent = localOnly.checked
+    localNote.textContent = localOnly.checked && cloud.far
+      ? `Nothing about this database is sent to ${to}. Questions are answered by the AI model on another computer.`
+      : localOnly.checked
       ? here(`Nothing about this database is sent to ${to}. Questions are answered by the AI on this computer.`)
       : `Questions about this database are sent to ${to}, with the names and meanings of its tables and columns. Result rows are never sent.`;
     cloudValues.disabled = localOnly.checked;
-    shareRow.querySelector('small').textContent = !cloud.on || localOnly.checked
+    shareRow.querySelector('small').textContent = (!cloud.on || localOnly.checked) && cloud.far
+      ? 'Sample values. They only reach the AI model on another computer. Default: on.'
+      : !cloud.on || localOnly.checked
       ? here('Sample values. They only reach the AI on this computer. Default: on.')
       : share.checked && cloudValues.checked
         ? `Sample values. They are sent to ${to} with your questions. Default: on.`
@@ -886,7 +1036,7 @@ async function settings(view, id) {
   const lets = (box, out, title, paragraph) => box.addEventListener('change', async () => {
     if (box.checked !== out) return explain();
     box.checked = !out;
-    box.checked = await confirmSend(box, title, [paragraph], 'Allow') ? out : !out;
+    box.checked = await confirmSend(box, title, [paragraph], 'Allow', cloud.far) ? out : !out;
     explain();
   });
   lets(localOnly, false, `Send questions about this database to ${to}?`,
@@ -928,7 +1078,7 @@ async function settings(view, id) {
   // While the cloud is on, the switch for sample values stands with the two boxes it belongs to.
   const goes = cloud.on && card('Where questions are answered', localRow, localNote, shareRow, valuesRow);
   const advanced = el('details', { className: 'card advanced' }, el('summary', {}, 'Advanced'),
-    !cloud.on && shareRow, el('h3', {}, 'How the AI runs'), el('p', { className: 'muted' }, here(`These apply to every workspace on this computer.${canChange ? '' : ` ${ownerOnly}`}`)),
+    !cloud.on && shareRow, el('h3', {}, 'How the AI runs'), el('p', { className: 'muted' }, cloud.far ? `These apply to every workspace of this app.${canChange ? '' : ` ${ownerOnly}`}` : here(`These apply to every workspace on this computer.${canChange ? '' : ` ${ownerOnly}`}`)),
     el('div', { className: 'grid' }, ...numbers.map(n => n.row), aliveRow), thinkRow, engine,
     el('div', { className: 'actions' }, reset, note));
   // A wrong value in the closed part must not stop Save silently.
@@ -937,8 +1087,9 @@ async function settings(view, id) {
   const about = el('p', { className: 'muted' });
   const say = () => {
     about.textContent = where.here ? `Answers come from ${model} at ${to}. The models below are not used while the cloud is on.`
+      : cloud.far ? 'Runs on another computer. Choosing a model applies at once, from the next question.'
       : here('Runs on this computer. Choosing a model applies at once, from the next question.');
-    if (where.kept) about.append(' ', here('Workspaces kept on this computer use the model chosen below.'));
+    if (where.kept) about.append(' ', cloud.far ? 'Workspaces that do not use the cloud use the model chosen below.' : here('Workspaces kept on this computer use the model chosen below.'));
   };
   say();
 
@@ -983,7 +1134,7 @@ async function settings(view, id) {
 
 const statuses = {
   answered: ['Answered', 'good'], clarify: ['Needs your input', 'accent'], cannot_answer: ['Cannot answer', 'warn'],
-  blocked: ['Not run', 'bad'], failed: ['Failed', 'bad'],
+  blocked: ['Not run', 'bad'], failed: ['Failed', 'bad'], not_run: ['Draft, not run', 'warn'],
 };
 const numeric = /^(u?int|tinyint|smallint|bigint|numeric|decimal|float|double|real|money|smallmoney|serial|bigserial)/i;
 
@@ -1061,7 +1212,7 @@ function stageText(p) {
 const hard = /\b(compare|growth|running|rank|never|without)\b/i;
 
 // The waiting bubble: the stage, elapsed time and the usual time, with a way to stop.
-function waitingFor(id, text, bubble, cancel, goesOut) {
+function waitingFor(id, text, bubble, cancel, goesOut, far) {
   const label = el('span', {}, 'Starting...');
   const usual = el('p', { className: 'muted', hidden: true });
   const node = el('article', {}, bubble(text), el('div', { className: 'answer' },
@@ -1074,7 +1225,7 @@ function waitingFor(id, text, bubble, cancel, goesOut) {
     if (!p?.running) return;
     const inView = node.getBoundingClientRect().bottom <= innerHeight;
     label.textContent = stageText(p);
-    usual.textContent = goesOut ? `Usually about ${p.typicalSeconds} s.` : here(`Usually about ${p.typicalSeconds} s on this computer.`);
+    usual.textContent = goesOut || far ? `Usually about ${p.typicalSeconds} s.` : here(`Usually about ${p.typicalSeconds} s on this computer.`);
     // Past the usual time the line would make the app look stuck.
     usual.hidden = !(p.typicalSeconds > 0) || p.seconds > p.typicalSeconds;
     // New lines push Cancel down; follow them, unless the user has scrolled away.
@@ -1104,6 +1255,8 @@ async function ask(view, id) {
   question.addEventListener('input', fit);
 
   const bubble = text => el('p', { className: 'you' }, text);
+  // Without a connection there is nothing to run SQL on.
+  const noRun = !workspace.hasConnection;
   const sqlBlock = (answer, after, first) => {
     const view = el('pre', {}, highlight(answer.sql));
     const editor = el('textarea', { rows: 6, value: answer.sql, ariaLabel: 'SQL', hidden: true, spellcheck: false });
@@ -1133,7 +1286,7 @@ async function ask(view, id) {
       }
     });
     return el('details', { className: 'sql' }, el('summary', {}, 'Show SQL'), view, editor,
-      el('div', { className: 'toolbar' }, run, toggle, copyButton(() => editor.value)));
+      el('div', { className: 'toolbar' }, !noRun && run, toggle, copyButton(() => editor.value)));
   };
 
   const show = (userText, answer) => {
@@ -1146,7 +1299,8 @@ async function ask(view, id) {
     const free = answer.model !== 'saved';
     // The words under an answer follow the model that wrote it, not the state of today.
     const from = sourceOf(answer.model, where.cloud);
-    const [label, tone] = free && answer.status === 'answered' ? ['Draft', 'warn'] : statuses[answer.status] ?? [answer.status, ''];
+    const [label, tone] = free && answer.status === 'answered' ? ['Draft', 'warn']
+      : !free && answer.status === 'not_run' ? ['Not run', 'warn'] : statuses[answer.status] ?? [answer.status, ''];
     // A saved answer that ran says one thing: it is the checked one.
     const checked = !free && answer.status === 'answered';
     const reply = el('div', { className: `answer ${answer.status}` }, !checked && badge(label, tone),
@@ -1168,13 +1322,21 @@ async function ask(view, id) {
       if (answer.sql) {
         const after = el('div', {}, outcome(answer), correct(id, answer, first));
         // Saved conversations keep no rows and no refusal reason.
-        if (!answer.columns && !answer.reason) {
-          after.append(el('p', { className: 'muted' }, answer.status === 'answered'
-            ? 'Results are not stored. Run the SQL to see them again.' : 'History shows the reason.'));
+        if (answer.status === 'not_run') {
+          after.append(el('p', {}, noRun
+            ? 'Not run: this workspace has no database connection.'
+            : 'Not run: no database was connected when this was written.', ' Check the SQL, then run it with an account that can only read.'));
+        } else if (!answer.columns && !answer.reason) {
+          after.append(el('p', { className: 'muted' }, answer.status !== 'answered' ? 'History shows the reason.'
+            : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
         }
-        reply.append(sqlBlock(answer, after, first), after);
+        const block = sqlBlock(answer, after, first);
+        // Here the SQL is the answer.
+        block.open = answer.status === 'not_run';
+        reply.append(block, after);
         if (free) reply.append(el('p', { className: 'muted' },
           from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
+            : where.cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
             : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.')));
       } else {
         reply.append(outcome(answer));
@@ -1197,7 +1359,7 @@ async function ask(view, id) {
   const action = el('button', { className: 'primary send', ariaLabel: 'Ask', title: 'Ask (Enter)' }, icon('send'));
   const source = where.values ? here(`${model} at ${to}. Your question and sample values leave this computer.`)
     : where.here ? here(`${model} at ${to}. Your question leaves this computer.`)
-    : chosen ? (ai.engine.remote && !hosted ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
+    : chosen ? (where.cloud.far ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
     : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'AI engine not running';
   const send = el('form', { className: 'composer' }, status, el('div', { className: 'box' }, question, action),
     el('p', { className: 'muted meta' }, `${source} - Enter to ask, Shift+Enter for a new line`));
@@ -1209,7 +1371,7 @@ async function ask(view, id) {
     status.replaceChildren();
     empty.hidden = true;
     const cancel = new AbortController();
-    const [waiting, done] = waitingFor(id, text, bubble, cancel, where.here);
+    const [waiting, done] = waitingFor(id, text, bubble, cancel, where.here, where.cloud.far);
     log.append(waiting);
     waiting.style.scrollMarginBottom = `${send.offsetHeight}px`; // keeps Cancel above the fixed question box
     waiting.scrollIntoView({ block: 'end' });
@@ -1269,16 +1431,19 @@ async function ask(view, id) {
   empty.append(...[el('span', { className: 'mark big' }, icon('chat')), el('h2', {}, `What do you want to know about ${workspace.name}?`),
     workspace.hasConnection
       ? el('p', { className: 'muted' }, 'Saved questions give checked answers. A new question gets a draft that you must check.')
-      : el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Connect a database'), ' before you ask your first question.'),
+      : workspace.schemaSource
+      ? el('p', {}, 'No database is connected. A new question gets SQL as a draft, checked against your schema and not run.')
+      : el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Connect a database'), hosted ? ' before you ask your first question.' : ' or add a schema file before you ask your first question.'),
     notRead(saved),
-    !chosen && where.kept && el('p', {}, here('This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings.'),
+    !chosen && where.kept && el('p', {}, where.cloud.far ? 'This workspace does not use the cloud, and no AI model is ready. Choose one in AI setup, or allow the cloud in Settings.'
+      : here('This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings.'),
       ' ', aiLink(id), ' ', el('a', { href: `#/w/${id}/settings` }, 'Open Settings')),
     !chosen && !where.cloud.on && (away(ai) ? el('p', {}, ai.engine.message)
       : el('p', {}, ai.engine.state === 'running' ? 'No AI model is ready. ' : here(`${ai.engine.message} `), aiLink(id))),
     checked, examples].filter(Boolean));
 
   view.classList.add('chat');
-  if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: workspace.hasConnection }));
+  if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: hasSchema(workspace) }, fromFile(workspace)));
   view.append(el('div', { className: 'chat-head' }, el('h1', {}, 'Chat'), pick, fresh), empty, log, send);
 }
 
@@ -1323,15 +1488,17 @@ async function savedQuestions(view, id) {
     const all = await api('GET', `/workspaces/${id}/examples`);
     list.replaceChildren(...(all.length ? all.map(entry) : [el('p', { className: 'empty' }, 'Nothing saved yet.')]));
   };
-  await refresh();
-  view.append(head('Saved', 'Questions you marked correct. They are answered again without the AI. To change one, delete it and ask again in a new chat.'), status, list);
+  const [workspace] = await Promise.all([api('GET', `/workspaces/${id}`), refresh()]);
+  view.append(head('Saved', 'Questions you marked correct. They are answered again without the AI. To change one, delete it and ask again in a new chat.'),
+    workspace.hasConnection ? '' : el('p', { className: 'callout warn' }, 'Saving works once a database is connected. Until then a saved question gives its SQL, not run.'),
+    status, list);
 }
 
 // Query history lines, of a workspace or of a deleted one.
 function queryList(entries) {
   const verdicts = {
     allowed: ['Ran', 'good'], blocked: ['Blocked', 'bad'], error: ['Error', 'warn'],
-    running: ['No result', 'warn'], cancelled: ['Stopped', ''],
+    running: ['No result', 'warn'], cancelled: ['Stopped', ''], not_run: ['Checked, not run', ''],
   };
   return entries.length ? el('div', {}, ...entries.map(e => {
       const [label, tone] = verdicts[e.verdict] ?? [e.verdict, ''];

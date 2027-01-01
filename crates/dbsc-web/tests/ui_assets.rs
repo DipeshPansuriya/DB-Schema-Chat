@@ -671,3 +671,105 @@ fn a_narrow_window_shows_the_demo_notice_first_and_wraps_a_wide_value() {
     assert!(matches(r"@media \(max-width: 48rem\)[\s\S]*\.signin \.notice \{ order: -1; \}", APP_CSS));
     assert!(matches(r"@media \(max-width: 48rem\)[\s\S]*\.result td \{[^}]*overflow-wrap: anywhere", APP_CSS));
 }
+
+// A workspace without a database connection, ADR 0006.
+
+/// The text of the page from one function to the next.
+fn part(from: &str, to: &str) -> &'static str {
+    let start = APP_JS.find(from).unwrap_or_else(|| panic!("{from}"));
+    &APP_JS[start..start + APP_JS[start..].find(to).unwrap_or_else(|| panic!("{to}"))]
+}
+
+#[test]
+fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
+    has(&[
+        "'I can connect the database'",
+        "'I have no connection: use a schema file'",
+        "'Database the SQL is for'",
+        "['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']",
+        "'Use this schema'",
+        "'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'",
+        "'In our test with a connected PostgreSQL sample, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.'",
+        "'SQL Server questions are not measured.'",
+        "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data)",
+    ]);
+    // Public mode: the server refuses a schema file, so the page never offers one.
+    assert!(APP_JS.contains("const offerFile = !hosted && !saved;"));
+    assert!(APP_JS.contains("const offerRemove = !hosted;"));
+}
+
+#[test]
+fn nc_the_read_result_and_the_errors_are_in_plain_words() {
+    has(&[
+        "`${report.tables} tables, ${report.columns} columns and ${report.joins} joins read.`",
+        "'Tables left out', report.leftOut",
+        "'Statements not understood', report.skipped",
+        "'Keys or comments for something the file does not give', report.unknown",
+        "BAD_FILE:",
+        "TOO_LARGE:",
+        "HAS_CONNECTION:",
+        "DEMO_LIMIT:",
+    ]);
+    // Names from a file are text nodes in a list that can be opened.
+    assert!(APP_JS.contains("el('li', {}, text)"));
+}
+
+#[test]
+fn nc_the_screen_says_where_the_schema_came_from() {
+    has(&[
+        "`Schema from the file ${workspace.schemaFile ?? 'you gave'}",
+        "'Schema read from the database'",
+        "'Schema file, not connected'",
+    ]);
+}
+
+#[test]
+fn nc_a_live_read_is_announced_and_its_differences_are_listed() {
+    has(&[
+        "'Saving a connection replaces the schema from the file with a live read of the database.",
+        "summary.differences",
+        "differences.tablesGone",
+        "differences.tablesNew",
+        "differences.columnsGone",
+        "differences.columnsNew",
+        "differences.typesChanged",
+        "differences.joinsGone",
+    ]);
+}
+
+#[test]
+fn nc_removing_a_connection_asks_first_and_says_what_stays() {
+    assert!(matches(r"confirm\([\s\S]{0,600}api\('DELETE', `/workspaces/\$\{id\}/connection`\)", APP_JS));
+    has(&["Erased: the saved host, user and password.", "Kept: the schema as last read", "Nothing in your database is touched."]);
+}
+
+#[test]
+fn nc_sql_that_is_not_run_has_no_run_no_result_and_no_save() {
+    has(&[
+        "not_run: ['Draft, not run', 'warn']",
+        "'Not run: this workspace has no database connection.'",
+        // No Run button without a connection; the SQL is open and can be copied.
+        "const noRun = !workspace.hasConnection;",
+        "!noRun && run, toggle, copyButton(() => editor.value)",
+        "block.open = answer.status === 'not_run';",
+        "not_run: ['Checked, not run',",
+        "'Saving works once a database is connected.",
+        "'No database is connected. A new question gets SQL as a draft, checked against your schema and not run.'",
+    ]);
+    // The result table needs columns, and a not run answer has none; so has the save.
+    assert!(part("function resultTable(", "function outcome(").contains("if (!answer.columns?.length) return null;"));
+}
+
+#[test]
+fn nc_an_engine_on_another_host_is_not_called_this_computer() {
+    // Outside public mode: there "this computer" already reads "this server".
+    assert!(APP_JS.contains("far: ai?.engine?.remote === true && !hosted,"));
+    has(&[
+        "'This workspace is answered without the cloud, by the AI model on another computer.'",
+        "'Answer this database without the cloud'",
+        "'Sample values. They only reach the AI model on another computer. Default: on.'",
+        "'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'",
+        "'Off. Every question is answered by the AI model on another computer.'",
+        "'Do not send to the cloud'",
+    ]);
+}
