@@ -1,4 +1,4 @@
-# A new look: one simple layout in two styles (planned, not built)
+# A new look: one simple layout in two styles (built, release pending; see section 10)
 
 ## 1. What was asked and decided
 
@@ -475,3 +475,30 @@ Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `ind
 | `ui_answer.rs`, `ui_results.rs`, `ui_superset.rs`, `ui_answermap.rs` | lane C |
 | `ui_tables.rs`, `ui_map.rs`, `ui_map_helpers.rs`, `ui_diagram.rs` | lane D |
 | `ui_rest.rs` | lane E |
+
+## 10. As built
+
+State at commit `ae94762`, read in the code; the `path:line` notes are as of that commit. Sections 1 to 9 are the plan as written. The screens are described in [DESIGN.md](DESIGN.md). The browser check list of section 7 and the measured figures of 3.12 are not repeated here.
+
+| Plan point | Result | What and why |
+|---|---|---|
+| 2 The setup steps become the three steps of Home | Differently | They stand on Home and in the chat of a workspace with no chat yet, not on the setup screens |
+| 3.1 Top bar, More, bottom bar, which workspace, cloud line | As planned | The phone switch is at 52rem, as the samples have it (`web/shell.css:52`); other narrow rules stay at 48rem |
+| 3.1 Workspace named under the page title, not in the bar | As planned | "Workspace: NAME (change)" (`web/shell.js:75-78`) |
+| 3.2 Two styles, light and dark, compact, Appearance card | As planned | No "Comfortable" spacing. Text in fields is 1rem at 48rem and below (`web/app.css:208-211`). Contrast was not checked for this table |
+| 3.3 Full width | Differently | Pages use the whole window and have no upper limit of 100rem (`web/shell.css:21`). Two columns start at 64rem (`web/pages.css:5`) |
+| 3.4 Answer card order and where each function went | As planned | A reopened answer also has "Run this SQL" on the card, and a draft that is not run has "Copy SQL" and "Add my database" (`web/answer.js:313-324`) |
+| 3.4 Nothing on a saved answer that ran | Differently | It keeps one "Saved answer" badge, so that the person sees it is a checked one (`web/answer.js:267-268`) |
+| 3.4 Draft note in the last lines of Details | Differently | It is the first thing in Details and in no fold, so it is read without opening anything (`web/answer.js:328-332`). The mark on the card stays |
+| "This is correct" after a reload | Limit | The app remembers which answers were saved only until the page is reloaded: a stored chat does not say it (`web/answer.js:55-63`) |
+| 3.5 Details panel and drawer | As planned | The panel is at least 20rem, or 26% of the window (`web/chat.css:84`) |
+| 3.6 Chat arrangement | Mostly | On a narrow window the chat list folds out from "Earlier chats". A phone leaves out the line under the question box when the model is on this computer (`web/chat.css:114`) |
+| 3.7 Three steps on Home, and a press on a step | Differently | The steps show only while no workspace is ready, and are not links on Home; the button beside them is the way on (`web/guide.js:59`) |
+| 3.7 Workspace rows, recent and saved questions | As planned, less | Recent questions show no time: the list of chats has none |
+| 3.8 Opened row shows fields and columns in place | Differently | On a wide screen or tablet the columns stand under the list; on a phone they are in the row (`web/review.js:154-162`) |
+| 3.8 Map below 80rem is a fold above the list | Differently | The fold stands after the columns of the picked table, as in the sample (`web/tables.css:146-153`) |
+| 3.9 Wording | Mostly | "What is this table?" became "What is in NAME?". The ticks still say "Do not use". "Meaning" stays for your team's words, and "Joins" in "Used in this answer". A question back has no badge. "AI engine not running" is unchanged (`web/chat.js:123`) |
+| 3.10 Empty states | Mostly | Chat with no database has its own words, and "Add my database" is on the draft, not in the empty chat (`web/chat.js:252-254`) |
+| 3.12 Space use | Partly | Database, Files and Saved have little content and stay above the blank-space target; nothing was added to fill them. No figure is recorded here |
+| 4 Example answer (option A) | As planned | The app knows the sample workspace by its name, with no connection (`web/example.js:7-10`) |
+| 4 Options B and C | Not built | A separate decision |

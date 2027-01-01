@@ -51,8 +51,8 @@ Setup checks for Rust and a C compiler and names what is missing; it installs no
 random `APP_MASTER_KEY` (an existing value is never changed), downloads the packages in `Cargo.lock` from crates.io
 and builds the app. It is safe to run again. Keep `.env`: saved passwords cannot be read without the key.
 
-Then open `http://127.0.0.1:5080` (**not** `localhost`), tick "I am new: create my account" and pick the model in
-the AI step. `DBSC_PORT` chooses another port.
+Then open `http://127.0.0.1:5080` (**not** `localhost`), tick "I am new: create my account" and pick the model under
+AI setup. `DBSC_PORT` chooses another port.
 
 ## Usage example
 1. Create a workspace and connect your database with a read-only login.
@@ -95,9 +95,9 @@ With a cloud model a company outside this computer writes the SQL that is checke
 - What was sent cannot be taken back. The provider charges for each call, and its terms decide what it keeps. Set an OpenRouter account to zero data retention only ("ZDR only").
 
 ## Accounts and workspaces
-The Admin page (link in the sidebar) shows your workspaces, your deleted workspaces with their queries, and lets you change your password. The first account also sees who can sign in there: it can add a person, turn an account off and on, give a new password, and read the server settings. After "Give a new password" the first account knows that password and could sign in as that person, so the person should change it at once (Admin, My password). Turning an account off, a new password, a password change and sign-out also stop what that sign-in had already asked for: no SQL is sent for it after that. A statement already in the database ends by itself.
+The Admin page (under More) shows your workspaces, your deleted workspaces with their queries, and lets you change your password. The first account also sees who can sign in there: it can add a person, turn an account off and on, give a new password, and read the server settings. After "Give a new password" the first account knows that password and could sign in as that person, so the person should change it at once (Admin, My password). Turning an account off, a new password, a password change and sign-out also stop what that sign-in had already asked for: no SQL is sent for it after that. A statement already in the database ends by itself.
 
-To delete a workspace, use Delete on its card, in its Settings or on the Admin page, and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
+To delete a workspace, use Delete on its row on Home, in its Settings or on the Admin page, and type its name. The saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations, messages and saved questions are deleted. The history lines and the workspace's name and date are kept. Your database is not touched. This cannot be undone.
 
 Forgot the password, and you have the files: `./run.command --reset-password <email>` prints a new one once and ends. It opens no port and starts no engine. Every sign-in of that account ends. If the app is running and says to wait after failed sign-ins, stop it and start it again (the count is in its memory).
 

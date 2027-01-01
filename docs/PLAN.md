@@ -3213,3 +3213,9 @@ Each has a recommended answer; the build can start with it.
 3. Diagram: should boxes be movable by hand? Recommended: **not in the first version**. The place would be lost on reload unless it is stored.
 4. Save the diagram as a picture file? Recommended: **no**, only if asked later.
 5. Start step 2 right after step 1? Recommended: **after you have tried step 1**, because step 2 is the large part.
+
+## 18. A new look (built; release pending)
+
+The plan and what was built differently are in [NEW-LOOK.md](NEW-LOOK.md); the screens are in [DESIGN.md](DESIGN.md).
+
+**State:** one layout in two styles (Calm and Friendly) is built and compared with the sample pages; release pending.

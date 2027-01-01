@@ -2,40 +2,57 @@
 
 The files are in `web/` and are built into the program. Plain HTML, one served style sheet (`/app.css`), two served scripts (`/app.js` with hash routes, `theme.js`), one SVG favicon. `/app.js` and `/app.css` are each joined from several files when the program is built (`crates/dbsc-web/src/lib.rs`, in this order):
 
-- script: `core.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `superset.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `main.js`
-- style: `app.css`, `results.css`, `chat.css`, `guide.css`
+- script: `core.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `superset.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `map.js`, `tablemap.js`, `diagram.js`, `answermap.js`, `example.js`, `main.js`
+- style: `app.css`, `shell.css`, `results.css`, `chat.css`, `guide.css`, `tables.css`, `pages.css`, `map.css`, `answermap.css`
 
-The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One main action per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2). The one badge of a saved answer (`0a4af0e`) is covered by those tests only (UNVERIFIED on screen).
+The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One filled button per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The screens were rebuilt for the new look ([NEW-LOOK.md](NEW-LOOK.md); what differs from that plan is in its section 10). The `path:line` notes in this file are as of commit `ae94762`. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2), before the new look. The one badge of a saved answer (`0a4af0e`) is covered by tests only (UNVERIFIED on screen).
 
 ## Look
 
-Calm and spacious. Tokens are CSS variables at the top of `app.css`: one accent (indigo), surface and line colours, good/warn/bad, spacing scale `--s1..--s7`, type scale `--fs-s..--fs-xxl`, system font stack. Colours use `light-dark()`: the theme follows the system, and the Auto/Light/Dark switch sets `data-theme` (saved in `localStorage` as `dbsc-theme`). Focus is always visible; motion stops under `prefers-reduced-motion`. Icons are a few line paths drawn in `app.js`.
+Two styles share one layout and the same words: **Calm** (the default, teal accent) and **Friendly** (berry accent, rounder corners and buttons, heavier headings, slightly larger text). Every colour, space, corner, shadow and font is a CSS variable at the top of `app.css`; screen files use the variables (`web/app.css:4-72`). Spacing is compact: buttons and fields are 2rem high, and 2.5rem (Friendly 2.75rem) on touch or at 40rem and below (`web/app.css:73-77`). There is no roomy density. Pages use the whole width of the window; running text is held to about 75 characters a line (`web/shell.css:21-23`).
+
+Colours use `light-dark()`: the theme follows the system unless a person chose Light or Dark. **Settings**, card **Appearance**, has "Style" (Calm, Friendly) and "Theme" (Auto, Light, Dark). A choice applies at once, is kept in this browser only (`dbsc-style`, `dbsc-theme`) and is put on before the first paint by `theme.js` (`web/shell.js:5-29`, `web/theme.js:3-7`). The sign-in screen has the theme switch only. With no workspace, More > Settings shows the Appearance card alone (`web/main.js:29`). Focus is always visible; motion stops under `prefers-reduced-motion`. Icons are a few line paths drawn in `core.js`.
 
 ## Shell
 
-Left sidebar: workspace switcher, Chat, Your tables, Files, Connection, History, Settings, Saved; then Admin, which shows with no workspace chosen too; theme switch, email and Sign out at the bottom. AI setup is not in the sidebar; Settings links to it ("Open AI setup"). While the cloud is on, a line under the workspace switcher says where questions go (see "Cloud model screens"). Below 48rem it becomes a top bar. Until a workspace has its first conversation, the setup screens show the steps Connect, Upload, Review, Ask.
+A top bar: the brand, then **Home**, **Chat**, **Your tables** and **More** (`web/shell.js:116-121`). At 52rem and below the four places move to a bar at the bottom of the window and the brand stays at the top (`web/shell.css:52-61`). More holds Files, Database, Saved, History, AI setup and Settings (of the workspace), then Admin, the signed-in email and Sign out. It closes on Escape, on a press outside, when the focus leaves it and on a change of screen (`web/shell.js:47-73`). Chat and Your tables use the workspace in the address, else the last one visited, else the one the button of Home would take; with no workspace they go to Home (`web/guide.js:13-22`). With no workspace chosen, More shows Settings, Admin and Sign out.
+
+The bar has no workspace box. The workspace is named under the page title, "Workspace: NAME (change)", and "(change)" goes to Home (`web/shell.js:75-78`). While the cloud is on, a line in the bar says where questions go; on a phone it has its own row and is not put into a menu (see "Cloud model screens"). The three steps of Home, **Add your database**, **Check your tables**, **Ask a question**, also stand in the chat of a workspace that has no chat yet. The setup screens do not show them.
 
 | Screen | Shows | Main action |
 |---|---|---|
 | Sign in | product line and three safety facts beside an email and password card; the create-account tick shows only while an account can be made (the first account, or `AllowRegistration=true`), else "New accounts are closed on this computer." | Continue |
-| Workspaces | cards: name, table count, "Connected", "Connected, schema not read" or "Not connected" (connected and read opens Chat, else Connection) | Create workspace |
-| Connection | type, host, port, database, user, password, TLS options; success note, or a red note with the write rights found; with a saved connection, "Read the schema again" (no password asked) | Test and save |
-| Files | drop area, list of files with what each added or skipped; note that says who reads the uploads (see "Cloud model screens") | Upload |
-| Your tables | description; searchable table cards with meaning, usage, columns, "Do not use" tick; joins with where each came from and "This join is wrong"; glossary; sticky save. No screen for virtual views | Save changes |
-| Chat (home) | conversation, pinned composer, under it "{model name} AI, on this computer" (or "AI not set up", "AI engine not running"). Under a shown result of the first turn: "This is correct", then the button reads "Saved" and stays off, with "Saved. The same question is now answered without the AI." (or "Saved. It replaced an older saved question.") and the link "See saved questions", which gets the focus; on a later turn "To save a question, ask it in a new chat." A free answer (one the AI wrote) is a draft: its badge is "Draft" in place of "Answered", and under its SQL and result: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers." When its question holds compare, growth, running, rank, never or without as a whole word, also a warning: "Questions like this are usually answered wrongly here. Ask someone who knows the data." (after a question back, the first question counts too). A saved answer that ran has one badge, "Saved answer" (green), no "Assumed" heading over its line about the saved query, and none of these texts | Ask |
-| Settings | built-in model list with state and Download, row and query-time sliders; collapsed Advanced: sharing switch, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line, "Reset to defaults". Only the first account can change the AI settings and the models | Save |
-| History | audit entries, newest first: verdict badge ("Ran", "Blocked", "Error", "Stopped", or "No result" with "Still running, or the app stopped before it finished."), time, model, reason, coloured SQL, Copy | - |
-| Saved | the questions marked correct; under the heading "To change one, delete it and ask again in a new chat."; "Works for any month" or "Works for any year"; "Saved 12 Mar 2026. Runs the query exactly as saved." or "... Only the dates of the month (year) change."; "No longer works: reason" with "If you hid this table or column in Schema knowledge, show it again. Else delete this question and ask again."; SQL collapsed, under a pattern's "{from}, {to} and {next} are filled with the dates of the period you ask about."; "Nothing saved yet." when empty | Delete (asks once; accessible name "Delete saved question: {question}") |
+| Home (`#/workspaces`) | see "Home" | by state: try the sample, add the database, or ask |
+| Database (`connect`) | type, host, port, database, user, password, TLS options; success note, or a red note with the write rights found. With a saved connection a second card beside the form: "Read the schema again" (no password asked) and "Remove the connection" | Test and save |
+| Files | two columns: drop area with a note that says who reads the uploads (see "Cloud model screens"), and the list of files with what each added or skipped | Upload |
+| Your tables | see "Your tables" | Save changes |
+| Chat | see "Chat screen" | Ask |
+| Settings | two columns: "Where questions are answered" (while the cloud is on) and AI (built-in model list with state and Download) on one side; Appearance, Limits (max rows, query timeout), Superset and the collapsed Advanced on the other. Only the first account can change the AI settings and the models. "Delete this workspace" under them | Save (the bar stays in sight) |
+| History | dense rows, newest first: Result (verdict badge "Ran", "Blocked", "Error", "Stopped", "Checked, not run" or "No result"), SQL, Written by, When. A row holds the reason, coloured SQL and Copy. "No result" adds "Still running, or the app stopped before it finished." | - |
+| Saved | dense rows of the questions marked correct (Question, Works for, Saved), under "Questions you marked correct. They are answered again without the AI. To change one, delete it and ask again in a new chat."; "Works for any month" or "Works for any year"; "Saved 12 Mar 2026. Runs the query exactly as saved." or "... Only the dates of the month (year) change."; "No longer works: reason" with "If you hid this table or column in Your tables, show it again. Else delete this question and ask again."; SQL under "Show SQL", under a pattern's "{from}, {to} and {next} are filled with the dates of the period you ask about."; "Nothing saved yet." when empty | Delete (asks once; accessible name "Delete saved question: {question}") |
 | Admin (`#/admin`) | "My workspaces" (name, number of tables, "Delete"); "Deleted workspaces" (name, or "Workspace 7" when none was kept; date; number of queries; "Show queries" opens `#/admin/deleted/{id}`, the lines as on History, with "Back to Admin"); "My password" (current, new). For the installer only, "People who can sign in" and "Server"; another account's page neither draws them nor asks their routes | Change |
+
+History and Saved: from 64rem the chosen row's details stand beside the list with the SQL open; narrower, a row opens in place. A saved question that stopped working is chosen or open first (`web/saved.js:57-88`). Files, Database, Settings, AI setup and Admin also use two columns from 64rem (`web/pages.css:3-7`).
+
+## Home
+
+"Ask your data a question" and one line under it (`web/workspaces.js:103-105`).
+
+- **Next step** (`web/guide.js:56-78`). With no workspace: the three steps, "Try the sample shop" and "Add my own database", and "The sample shop has made-up tables and no rows, so you see the SQL but no numbers." While no workspace is ready: the steps, what comes next and "Add the database" or "Read the tables". With a ready workspace the steps are gone: "All set: ask a question." and "Ask a question in {name}". A demo makes no sample.
+- "Add my own database" opens the name field in place ("A workspace is one database."), then goes to Database, or to AI setup when no AI is ready (`web/workspaces.js:82-100`).
+- **Your workspaces:** one compact row each: name, number of tables, last question, a state badge ("Sample", "From a file" (in full: "From a file, no database"), "Not connected", "Not read yet" (in full: "Connected, tables not read yet") or "Ready"), the next step and a Delete icon (`web/workspaces.js:38-57`). A press opens Chat when the workspace is ready, else Database.
+- **Try asking in {name}:** up to 4 saved or made questions. A press opens Chat with the question in the box; it does not send (`web/workspaces.js:149-156`).
+- **Recent questions** (5, with the workspace name and no time) open that chat. **Saved questions** (4) have "Run again", which sends the question in Chat (`web/workspaces.js:139-148`).
+- With no AI ready: "No AI model is ready." with a link to AI setup (not in public mode).
 
 ## Without a connection
 
 A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-without-connection.md), [API.md](API.md#a-workspace-without-a-connection)).
 
-- **Connection:** a line says where the stored schema came from (file name and date, or the database). With no saved connection two choices: "I can connect the database" and "I have no connection: use a schema file" (database type, one SQL file, "Use this schema"). The result says how many tables, columns and joins were read; what was left out or not understood is in lists that open. A refused file says what to do next.
+- **Database:** a line says where the stored schema came from (file name and date, or the database). With no saved connection two choices: "I can connect the database" and "I have no connection: use a schema file" (database type, one SQL file, "Use this schema"). The result says how many tables, columns and joins were read; what was left out or not understood is in lists that open. A refused file says what to do next.
 - **Adding a connection later:** a warning above the form says that the live read replaces the file's schema. What differs is listed after the read.
 - **Removing a connection:** "Remove the connection" asks first and says what is erased and what stays.
-- **Chat:** an answer has the badge "Draft, not run", its SQL open with "Edit" and "Copy", and "Not run: this workspace has no database connection. Check the SQL, then run it with an account that can only read." No result, no run, no save. History says "Checked, not run"; Saved says that saving works once a database is connected.
+- **Chat:** an answer has the badge "Draft: not run", its SQL on the card with "Copy SQL" and "Add my database", and "Not run: this workspace has no database connection. Check the SQL, then run it with an account that can only read." "Edit" is under Details. No result, no run, no save. History says "Checked, not run"; Saved says that saving works once a database is connected.
 - **Public mode** offers the schema file to the owner only (128 KB), and the removal to nobody.
 - **An engine on another host** (not public mode): texts about the model say "another computer" in place of "this computer".
 
@@ -48,7 +65,7 @@ A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-witho
 
 ## Delete a workspace
 
-"Delete" on a row of "My workspaces" opens a box (a modal `dialog`):
+"Delete" on a row of Home or of "My workspaces", or "Delete workspace" in Settings, opens a box (a modal `dialog`):
 
 - **Deleted:** the saved connection with its password, the uploaded files, the schema knowledge and views, the schema as read, conversations and messages, saved questions.
 - **Kept:** the history lines, and the name of the workspace and the date. "Your database is not touched. This cannot be undone."
@@ -59,29 +76,35 @@ A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-witho
 ## Chat screen
 
 ```
-Chat                                          [conversation v] [+ New chat]
-                                                      ( show sales last month )
-[Needs your input]  Which date should "last month" use?
-                    ( Order date )  ( Ship date )
-                                                                 ( order date )
-[Draft]     Total sales for November 2026, cancelled orders left out.
-            Assumed: sales = qty x rate less discount
-            > Show SQL   (coloured SQL)  [Run this SQL] [Edit] [Copy]
-            [ result table: sticky header, numbers right ]   6 rows in 4 ms
-
-[ Ask a question about your data...                                   (^) ]
-Light AI, on this computer - Enter to ask, Shift+Enter for a new line
++ New chat  | Earlier chat's name   Workspace: Shop (change) | About this answer
+Pinned      |                      ( How many customers ...)| What the SQL does
+ ...        | [Draft: check before you use the numbers]     |   ... SQL, Copy SQL, Edit and run
+Recent      |   [ chart | table ]                           | Used in this answer
+ ...        |   5 rows in 4 ms                              | > Keep the result
+            |   One line about the answer.                  | > Technical facts
+            |                        [Good] [Not good]      |
+            |  (starter) (starter) (starter)                |
+            |  [ Ask about your data                  (>) ] |
 ```
 
-States: empty (the line "Saved questions give checked answers. A new question gets a draft that you must check."; then, above the question box, up to 3 saved questions that still work, newest first, under the heading "Checked questions", else three example questions from table names with no heading; they fill the box, they do not send), working (spinner and skeleton, Cancel, and "Starting...", then "Waiting: the AI is answering another question... 4 s", "Reading your question... 4 s", "Writing the query... 4 s, 120 characters so far", "Trying another way... 4 s" for a second attempt, or "Running the query... 4 s"; "Usually about 9 s on this computer." under it when the app knows the usual time, until the counted seconds pass it), running your own SQL ("Run this SQL": spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (accent border, quick replies), cannot answer, blocked and failed (red border, reason in plain words), model or database unreachable (message above the composer, the typed question is kept; with the engine stopped the error adds "Ollama is the program that runs the AI on this computer. Your saved questions still work."). Saved conversations hold no rows, so the answer card offers to run the SQL again. SQL is collapsed by default. A collapsed "Details" shows prompt size, tables sent, tokens and timings. A cut result says "Cut at N rows.".
+Three columns from 80rem: earlier chats, the conversation, and "About this answer". Below 80rem the third is a drawer (from the bottom at 52rem and below); Escape closes it. At 66rem and below the chats fold out from one line, "Earlier chats" (`web/chat.js:1-4`, `web/chat.css:83-111`).
+
+- **Chat list:** "New chat", then Pinned and Recent. Each row has Rename and Pin (`web/chats.js:19-41`). The title of the conversation is the chat's name, or "New chat", with the workspace line. `#/w/{id}/ask?chat={number}` opens that chat.
+- **Draft warning:** on a draft it is the first thing in Details, outside any fold.
+- **Details:** the newest answer is selected. A press on an older one selects it, and "Show details" on it is seen on hover and focus (`web/chat.js:27-80`). With no answer: "Ask a question to see how it was worked out."
+- **Question box:** fixed at the bottom, with starter questions in one row above it (see "Starter questions"). Under it "{model name} AI, on this computer" (or "AI not set up", "AI engine not running") and "Enter to ask, Shift+Enter for a new line"; a phone leaves this line out for the model on this computer (`web/chat.js:120-131`, `web/chat.css:114`). When new questions cannot be answered it says so: "New questions cannot be answered now. Saved questions still work."
+- **Empty chat:** "What do you want to know about {workspace}?" and "Saved questions give checked answers. A new question gets a draft that you must check." With no database: the text for a schema file, or a link to connect (`web/chat.js:249-260`).
+- **Example answer:** the sample workspace has "See an example answer": a made-up chart, table and SQL marked "Example, not from your data". It sends nothing, stores nothing and has no Run and no thumbs. A workspace counts as the sample by its name, with no connection; a demo has none (`web/example.js:7-10`).
+
+States: working (spinner and skeleton, Cancel, and the stages under "Waiting"), running your own SQL ("Run this SQL": spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (the question in bold, quick replies, "Pick one, or type your own answer below." and "Or choose the tables"), cannot answer, blocked and failed (reason in plain words), model or database unreachable (message above the question box, the typed question is kept; with the engine stopped the error adds "Ollama is the program that runs the AI on this computer. Your saved questions still work."). Saved conversations hold no rows, so the answer card offers to run the SQL again ("Results are not stored. Run the SQL to see them again."). A cut result says "Only the first N rows."
 
 # Local model screens (PLAN.md 9 and 11)
 
-No screen takes an address or a model name. The only keys are those of the card "Cloud AI". Context size is only under Settings, Advanced; token counts only under an answer's "Details". No dashboard.
+No screen takes an address or a model name. The only keys are those of the card "Cloud AI". Context size is only under Settings, Advanced; token counts only under an answer's "Technical facts" (and, for a cloud model, the "Sent to" line). No dashboard.
 
 ## AI setup (first step)
 
-Setup steps are **AI, Connection, Files, Check, Ask** ("Schema" in place of "Connection" for a workspace filled from a schema file). AI is for the whole computer: a new workspace opens it until a model is chosen; the same list is a card in Settings.
+AI is for the whole computer. It is not one of the three steps: a new workspace opens this screen until a model is ready to use, and it stays under More > AI setup. The same list is a card in Settings.
 
 ```
 Set up the AI
@@ -106,20 +129,20 @@ This computer: 8 GB memory, 4 cores. Good.
 | failed | plain reason, Try again |
 
 **A demo (public mode) or an engine on another host.** The person looking cannot start an engine or add a model, so:
-- The step shows the state and Continue is always open; in the setup steps AI counts as done.
+- The screen shows the state and Continue is always open.
 - With no model to answer: "The AI model of this demo is not available right now." ("The AI model is not available right now." without public mode), "Saved questions still work. Try again later." and [Try again].
 - No machine line, no "For smaller computers." or size, and for a remote engine no Download or Stop; a model it does not offer says so.
-- Public mode also leaves out the explanation of Ollama, the link "Open AI setup" under a failed question and the pointer to README.md on Connection; Files says the uploads are kept on this server.
+- Public mode also leaves out the explanation of Ollama, the link "Open AI setup" under a failed question and the pointer to README.md on Database; Files says the uploads are kept on this server.
 
 ## Settings
 
-Three parts (a fourth, first, while the cloud is on: see below): **AI** (the same list as above), **Limits** (max rows, query timeout), **Advanced** (collapsed: share data values, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line). Number fields show their default. "Reset to defaults" fills the fields; Save keeps them.
+Parts: **AI** (the same list as above), **Appearance**, **Limits** (max rows, query timeout), **Superset** (not in public mode), **Advanced** (collapsed: share data values, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line). While the cloud is on, "Where questions are answered" comes first. Number fields show their default. "Reset to defaults" fills the fields; Save keeps them.
 
 ## Results
 
 - Six or more zeros at the end of a fraction are not shown (`294937.5000000000000000000000` reads `294937.5`; `100.00` stays). The exact value is the cell's title; the SQL is untouched.
 - A result that is one empty value says "no data"; an empty value among others says "null".
-- Below 48rem a long value wraps in its cell, and on the sign-in card the demo notice comes before the form.
+- At 48rem and below a long value wraps in its cell, and on the sign-in card the demo notice comes before the form. Text in a field is 1rem there, so that a phone does not zoom (`web/app.css:208-211`).
 
 ## Waiting
 
@@ -134,11 +157,30 @@ Stages: "Starting..." -> "Waiting: the AI is answering another question..." -> "
 
 ## Asking and answering
 
-- Answer card: the explanation and assumptions; SQL collapsed under "Show SQL"; **This is correct** saves the query; a saved answer is labelled "Saved answer" and needs no wait.
-- A call that gets no answer shows "The app is not running. Start it, then try again." (a cancelled call does not). Sign out does not show it: it drops the key and goes to the sign-in screen.
-- A free answer has the badge "Draft"; under it: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers."
-- For compare, growth, running, rank, never, without: "Questions like this are usually answered wrongly here. Ask someone who knows the data."
-- Empty state: "Saved questions give checked answers. A new question gets a draft that you must check.", then the saved questions under "Checked questions".
+The card holds the result and one line; the rest is in Details (`web/answer.js:155-356`).
+
+On the card, from top:
+
+1. One badge: "Draft: check before you use the numbers", "Draft: not run", "Saved answer", "Cannot answer", "Not run" or "Failed". A question back has none. An answer the AI did not write, and that ran, has the one badge "Saved answer".
+2. The warning for compare, growth, running, rank, never or without (after a question back, the first question counts too): "Questions like this are usually answered wrongly here. Ask someone who knows the data."
+3. The refusal reason, or the result: a chart first when one fits, else the table. "Chart" and "Table" switch between them below 64rem; from 64rem they stand side by side. Then the row count and time.
+4. The explanation, one line.
+5. A draft that is not run: its SQL, the "Not run" note, "Copy SQL" and "Add my database". A reopened answer: "Results are not stored..." and "Run this SQL".
+6. "See what was assumed" (drafts with assumptions), "Details and SQL" (below 80rem), and two thumbs.
+7. For a cloud answer: "Sent to {Provider}, {model}: {in} tokens in, {out} out", with the cost when reported.
+
+In Details, "About this answer", in this order:
+
+- On a draft: "Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers." (for a cloud model "Written by {model} at {Provider}. Check the SQL and the numbers before using them.").
+- **What the SQL does** (the heading is "SQL" when the SQL cannot be put in words): the sentence, the SQL, "Copy SQL", "Edit and run" ("Edit" with no connection), "Run this SQL" while editing, and the Superset link. The result of a run is drawn on the card.
+- **Assumed** ("About this query" on a saved answer).
+- **Used in this answer**, and "Choose tables and ask again" under a draft.
+- **Keep the result** (closed beside the conversation, open in the drawer): "Download CSV", "Copy table", **This is correct**.
+- **Technical facts**: size sent to the model, tables sent, tokens and timings.
+
+**This is correct** saves the question of a shown result of the first turn only; on a later turn "To save a question, ask it in a new chat." Then the button reads "Saved" and stays off, with "Saved. The same question is now answered without the AI." (or "Saved. It replaced an older saved question.") and the link "See saved questions", which gets the focus. The app remembers which answers were saved until the page is reloaded (`web/answer.js:55-80`).
+
+A call that gets no answer shows "The app is not running. Start it, then try again." (a cancelled call does not). Sign out does not show it: it drops the key and goes to the sign-in screen.
 
 # Cloud model screens (ADR 0002)
 
@@ -162,11 +204,11 @@ While the cloud is on, a first card "Where questions are answered": "Answer this
 - The question carries the notice version, the model and whether sample values go, as the line said them, only then. On a refusal because the state changed, the error has a "Reload" button.
 - Waiting: "Usually about {n} s."
 - When the local model runs out of time or its reply is cut off, the first account reads which setting to raise; any other account reads "Ask the person who installed the app to raise ...". The same for a question that does not fit the context size, and for the time limit while the model is loaded or asked how it is. After an answer that cannot be used, another account reads "... or ask the person who installed the app to choose the other model." The same for the memory advice, for a cloud error that needs the key, the provider account or another model, and for the cloud problem on the AI setup screen: another account reads "Ask the person who installed the app to ...".
-- Under an answer a cloud model wrote: "Written by {model} at {Provider}. Check the SQL and the numbers before using them." and "Sent to {Provider}, {model}: {in} tokens in, {out} out" with the cost when reported. A local answer keeps the "Draft from a small AI" line.
+- Under an answer a cloud model wrote: "Written by {model} at {Provider}. Check the SQL and the numbers before using them." and "Sent to {Provider}, {model}: {in} tokens in, {out} out" with the cost when reported. A local draft keeps the "Draft from a small AI" line. Both lines are the first thing in Details.
 - A workspace kept here with no local model ready: "This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings." with links to both.
 - With the cloud on, "Continue" and a new workspace need no local model.
 
-The cloud screens were checked in Chromium on the fake cloud, at desktop and 360 px width ([report](analysis/e2e-cloud.md), at `b1433ed`; the two failures pass in its re-check at `0bc1177`). Not proven on screen (UNVERIFIED): the tokens and cost line with real figures and a provider's error text (both only with made-up values in the browser), the advice another account reads after a provider error, the "workspace changed while the question was being answered" message of Chat, the dark theme of the cloud screens, Safari, Firefox, a real phone and real providers.
+The cloud screens were checked in Chromium on the fake cloud, at desktop and 360 px width ([report](analysis/e2e-cloud.md), at `b1433ed`; the two failures pass in its re-check at `0bc1177`). Not proven on screen (UNVERIFIED): the tokens and cost line with real figures and a provider's error text (both only with made-up values in the browser), the advice another account reads after a provider error, the "workspace changed while the question was being answered" message of Chat, the dark theme of the cloud screens, Safari, Firefox, a real phone and real providers. That check was before the new look.
 
 ## Not built
 
@@ -178,28 +220,31 @@ Built, not yet checked in a browser, and not yet on the hosted demo.
 
 ## Delete a workspace
 
-- Each card on Workspaces has a small "Delete" under it. Settings ends with a card "Delete this workspace": "Removes this workspace from the app. Your database is not touched." and the button "Delete workspace".
+- Each row on Home has a Delete icon. Settings ends with a card "Delete this workspace": "Removes this workspace from the app. Your database is not touched." and the button "Delete workspace".
 - Both open the box of "Delete a workspace" above, with the same texts. In public mode, for a connected workspace, one more line: "This is a demo. Without the sample password you cannot connect the sample again."
-- Afterwards the Workspaces screen opens with "The workspace {name} was deleted.", and no workspace stays chosen.
-- A workspace prepared for a visitor of the demo has no "Delete" and no way to remove its connection. The card, Settings and Connection say: "This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again."
+- Afterwards Home opens with "The workspace {name} was deleted.", and no workspace stays chosen.
+- A workspace prepared for a visitor of the demo has no "Delete" and no way to remove its connection. The row, Settings and Database say: "This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again."
 
 ## Your tables
 
-The tab is named "Your tables", the heading "What the app knows". Under it: "Correct anything that is wrong, then save."
+Title "Your tables", under it "Read each short description. Change what is wrong, then press Save. Then ask your question." (`web/review.js:66`).
 
-- Under each meaning, one quiet line says where it came from: "You typed this", "From the file {name}", "From an uploaded file" (no name kept), "Comment in the database", "Comment in the schema file", or "No description yet".
-- A join says "Foreign key" or "Guess from a diagram" (with ", from the file {name}" when one is kept), "You typed this", "From the file {name}" or "From an uploaded file". Each has "This join is wrong"; ticked, it shows "Not used in questions". Above the joins: "A wrong join is no longer suggested to the model. SQL that uses it is not refused."
-- A button "Show tables without a description ({n})".
-- Glossary: each word has "Remove".
-- Connected workspace: a card "New tables in the database?" with "Read the database again". The result says how many tables and joins were read, and what differs.
-- A workspace filled from a schema file: a link "Add tables from a file".
+- **List:** a search box "Find a table" and dense rows: table, what is in it, where the text came from ("You typed it", the file name, "Database comment", "Schema file comment", "Uploaded file"), number of columns. A mark says "Left out" or "Needs a description". A long name or description is cut in the closed row. Fifteen rows are in sight (twelve on a tall wide window), the rest scroll in place (`web/tables.css:15-17`, `110-112`).
+- **An opened row:** "What is in {table}?", "What is it used for?", "Do not use this table in questions" and "Show on map". Under the first field "Where this text came from: ...".
+- **Columns** of the picked table stand under the list ("Column", "Type", "What it is", "Text came from"); on a phone they are inside the opened row. "Leave columns out" shows the "Do not use" ticks (`web/review.js:129-171`).
+- **Map:** from 80rem in a column beside the list, open; narrower, a closed fold after the columns (`web/tablemap.js:371-376`, `web/tables.css:146-153`).
+- **Folds:** "How tables connect ({n})", "Your team's words ({n})" and "About this database".
+- A join says "Set in the database" or "Guess from a diagram" (with ", from the file {name}" when one is kept), "You typed this", "From the file {name}" or "From an uploaded file". Each has "This join is wrong" (ticked, it shows "Not used in questions") and "Confirmed"; a join that is not set in the database also has "Remove". Above the joins: "A wrong join is no longer suggested to the model. SQL that uses it is not refused."
+- Your team's words: each has "Word", "Meaning" and "Remove"; "Add a word".
+- Connected workspace, in "About this database": a card "New tables in the database?" with "Read the database again". The result says how many tables and joins were read, and what differs. A workspace filled from a schema file: a link "Add tables from a file".
+- **Save bar**, fixed at the foot: "N tables need a description." (a press shows only those, and "Showing N without a description. Show all." takes it back) or "Every table has a description.", "Saving is safe. Your database is not changed.", "Go to Chat" and "Save changes".
 - "Save changes" answers "Saved. The next question uses it." When someone saved meanwhile: "This was changed somewhere else, so nothing was saved. What you typed is still here: copy it, reload the page and change it again."
 - A save that lists a table or a column twice is refused: "The document lists a table or a column twice."
 - Leaving with unsaved changes asks: "You have changes that are not saved. Leave without saving?"
 
 ## Used in this answer
 
-Under an answer with SQL, one line with a button for each table: "Used: ord_hdr ord_ln". A table opens in place:
+In Details of an answer with SQL, under "Used in this answer", one line for each table: its name, which is a button, and its description. A table opens in place:
 
 ```
 ord_hdr  Order header, one row per order          From the file shop.csv   [Edit]
@@ -216,14 +261,15 @@ Joins
 - On a saved answer, in place of "Ask again": "A saved answer does not change. To get a new one, delete it under Saved and ask again."
 - Changed meanwhile: "This was changed somewhere else. Close the table, open it and try again."
 - A name that is no longer known reads "Not in the stored tables any more."
+- With one table and no join: "How the tables join", "One table was enough, so nothing was joined."
 
 ## A draft that is not run
 
-"Show SQL", "Edit" and the copy button give the SQL as the check printed it, which is what the app would send to a database. No row limit is written into it: the app applies the workspace's limit while it reads the rows. The draft says so: "The row limit is applied when the app runs the SQL. It is not part of this text." Older answers have only the model's own text.
+The card, "Edit" and "Copy SQL" give the SQL as the check printed it, which is what the app would send to a database. No row limit is written into it: the app applies the workspace's limit while it reads the rows. The draft says so: "The row limit is applied when the app runs the SQL. It is not part of this text." Older answers have only the model's own text.
 
 ## Add tables
 
-Only for a workspace filled from a schema file (in public mode the first account only): on Connection, reached also from "Your tables" ("Add tables from a file").
+Only for a workspace filled from a schema file (in public mode the first account only): on Database, reached also from "Your tables" ("Add tables from a file").
 
 - Once a schema is stored, "What should this file do?" offers "Add tables from another file" (chosen; "Tables in the file are added or updated. All other tables stay.") and "Replace with another file" ("Tables that are not in the new file are removed, with their descriptions.").
 - Under the two choices: "What you wrote is kept for tables and columns with the same name." and "A description of a column that is not in the new file is removed."
@@ -235,45 +281,24 @@ Only for a workspace filled from a schema file (in public mode the first account
 
 ## Wording and small screens
 
-- A workspace card says the next step: "Next: connect the database", "Next: read the schema" or "Ready to ask".
-- The tabs and setup steps are "Your tables", "Files", "Connection" and "Check".
+- A row on Home says the next step: "Next: add the database", "Next: read the tables" or "Ask a question".
+- The places are named "Your tables", "Files" and "Database".
 - After the first read of a schema: "Start asking" and "Next: add files that explain the data (optional)".
-- In a narrow window the side bar is one row with a "Menu" button.
+- In a narrow window the four places of the bar stand at the bottom (see "Shell").
 - Public mode: the sign-in page shows the whole demo notice. After sign-in one line shows, "Demo for sample data only. Type nothing private. Check dates in answers." with "More", which opens the whole notice.
 
-# More help for the user (planned, not built)
+# More help for the user (built)
 
-The plan is PLAN.md section 16. The rules at the top of this file hold: one CSS look with its colour tokens, text through `textContent`, no inline script or style, light and dark, focus visible. Below 48rem nothing scrolls sideways except inside a result table. Theme following the system and the Auto, Light and Dark switch are already built and stay as they are.
-
-## Where each part sits
-
-```
-Chat                           [conversation v] [Rename] [Pin] [+ New chat]
-
-  Empty chat:
-    What do you want to know about Shop?
-    Checked questions   ( ... ) ( ... ) ( ... )
-    Try these           ( How many rows are in orders? ) ( Count orders per status )
-
-  Answer:
-    [Draft]  Read from: public.orders.
-    What the SQL does: counts rows of orders for each status, sorted by the count.
-    > Show SQL
-    [Table] [Chart]
-    [ rows ]
-    6 rows in 4 ms        [Download CSV] [Copy table]
-    [This is correct]     Was this useful?  (Good) (Not good)
-    > Used in this answer     [Choose tables and ask again]
-```
+The plan is PLAN.md section 16. The rules at the top of this file hold: CSS variables for the look, text through `textContent`, no inline script or style, light and dark, focus visible. At 48rem and below nothing scrolls sideways except inside a table.
 
 ## Starter questions
 
-- Heading "Checked questions" for saved ones, "Try these" for made ones; at most 6 buttons together. A press fills the box and puts the cursor there; it does not send.
-- No usable table: no buttons and no heading.
+- One row above the question box of whole buttons; those that do not fit wait behind "More" ("Fewer" closes it), and a phone shows two before "More" (`web/starters.js:41-88`). At most 6: up to 3 saved ones that still work, marked with a check (title "Checked question: ..."), then made ones. The headings "Checked questions" and "Try these" are for screen readers (`web/starters.js:90-102`). A press fills the box and puts the cursor there; it does not send.
+- No usable table and nothing saved: no buttons.
 
 ## Picking tables
 
-- Under the buttons of "What is this about?": "Or choose the tables" (a list that opens).
+- Under the buttons of a question back: "Or choose the tables" (a list that opens). In Details of a draft: "Choose tables and ask again".
 - Inside: a field "Find a table", a list with a box for each table (name, then its description), "Chosen: 2 of 4", and "Ask with these tables".
 - Four ticked: the other boxes are off, with "Choose up to 4 tables."
 - Nothing ticked: the button is off. No match: "No table matches." A refused name: "These tables changed. Reload the page."
@@ -282,50 +307,38 @@ Chat                           [conversation v] [Rename] [Pin] [+ New chat]
 
 ## Download and copy
 
-- "Download CSV" and "Copy table" beside the row count. After copy: "Copied", or "Copy failed".
+- "Download CSV" and "Copy table" in Details, under "Keep the result". After copy: "Copied", or "Copy failed".
 - Cut result: "Download CSV (first 500 rows)".
 - The file is named `answer-2027-01-01.csv` (the day of the download).
 - No rows on screen (an old chat, a draft not run): no buttons.
 
 ## Chart
 
-- Two buttons "Table" and "Chart", Table pressed first. The chart is absent when the rows do not fit the rule; nothing is said.
-- Bars lie flat below 48rem, so that labels stay readable; long labels are cut with the full text as title.
+- Tabs "Chart" and "Table", the chart first; from 64rem both are shown and there are no tabs. The chart is absent when the rows do not fit the rule; nothing is said.
+- Bars lie flat, so that labels stay readable; a column of dates is drawn as a line. Long labels are cut with the full text as title.
 - More than one number column: a list "Show" chooses one.
 - Under a cut result: "The chart shows the first 500 rows only." (a cut result over 50 rows has no chart).
 - All values `null`: "No numbers to draw."
 - The picture has a title in words ("Orders by status"); the table holds the same values for a screen reader.
 
-## First steps
-
-A card "First steps" above the workspaces, with a tick for each done item:
-
-1. "Make a workspace" (or "Try the sample shop", or in a demo "Open Shop demo").
-2. "Connect a database or add a schema file".
-3. "Ask a question".
-4. "Check an answer and press This is correct".
-
-It is a list that opens and closes, and is gone when all are done. Under the sample button: "Tables and descriptions only, no rows. The SQL is written but not run." If making it fails: the server's message under the button.
-
 ## What the SQL does
 
-- One line starting "What the SQL does:", in muted text, above "Show SQL". Example: "adds up amount from payments, only rows filtered on paid_on, first 10."
+- In Details, one sentence under the heading "What the SQL does", above the SQL. Example: "Adds up amount from payments, only rows filtered on paid_on, first 10."
 - Nothing when the SQL cannot be read surely, and nothing on a blocked or failed answer.
 - After an edit of the SQL the line follows the edited text, or hides.
 
 ## Thumbs
 
-- "Was this useful?" with two buttons "Good" and "Not good", shown with an icon and the word; the pressed one has `aria-pressed`. A second press takes it back.
-- After "Good", where "This is correct" is shown: "To get this answer again without the AI, press This is correct."
-- After "Not good": "Edit the SQL, or ask in other words."
+- Two icon buttons on the card, named "Good" and "Not good", in a group "Was this useful?"; the pressed one has `aria-pressed`. A second press takes it back ("Rating removed.").
+- After "Good": "Marked good.", and where "This is correct" can be pressed, "To get this answer again without the AI, press This is correct." with "Show it", which opens Details.
+- After "Not good": "Marked not good. Edit the SQL, or ask in other words."
 - A failed save: "Not saved. Try again."
 
 ## Rename and pin
 
-- "Rename" and "Pin" (or "Unpin") act on the open chat; both are off when no chat is open.
-- "Rename" turns the chat list into a field with "Save" and "Cancel". Enter saves, Escape cancels, focus returns to "Rename". Empty: "Type a name." Longer than 80 characters cannot be typed.
+- Each row of the chat list has "Rename" and "Pin" (pressed when pinned). They are seen on the open chat, on hover and on keyboard focus.
+- "Rename" turns the row into a field with "Save" and "Cancel". Enter saves, Escape cancels, focus returns to "Rename". Empty: "Type a name." Longer than 80 characters cannot be typed.
 - Pinned chats are listed first under "Pinned". An 11th pin: "You can pin 10 chats. Unpin one first."
-- 360 px: the head of the chat wraps; the list takes the full width, the buttons stand under it.
 
 ## Open in Superset
 
@@ -335,7 +348,7 @@ Built (PLAN.md 16.9) and checked against Superset 6.1.0. The link form and the p
 - Help text in the card: "Your database must be added in your Superset first. In Superset, open Datasets and choose your database in the Database filter. The page address then shows value:1 (or another number). That is the number to type here." Under it: "If Superset says the database could not be found, the number is wrong." (Seen on Superset 6.1.0, which shows the number in no column or box.)
 - Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there. The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs."
 - A wrong value: the server's message by the form, nothing saved.
-- On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
+- In Details of an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
 - Beside the link, in muted text: "Runs under your Superset rights, without this app's check." A link that carries the SQL adds: "The SQL is put into the link's address, so it can stay in your browser history and in that Superset server's logs."
 - SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." If the copy fails: "Copying did not work. Select this text and copy it." and, under the button, the checked SQL in a read-only box.
 - 360 px: the line wraps; no sideways scroll.
@@ -344,9 +357,9 @@ Built (PLAN.md 16.9) and checked against Superset 6.1.0. The link form and the p
 
 Built (PLAN.md 17); the browser checks of 17.7 are still to be done.
 
-**Table map**, a card at the top of "Your tables" that opens and closes.
+**Table map**, on "Your tables", a card titled "How your tables connect" that opens and closes.
 
-- Title "Table map". Search box "Show a table" with the table names as suggestions; button "Back". No match: "No table with that name."
+- The search box "Find a table" of the list also picks the table on the map (Enter); button "Back". No match: "No table with that name."
 - Group heads: "{table} refers to" and "Refer to {table}".
 - On a line: the columns, "cust_id → cust_id", and "guess", "confirmed" or "marked wrong". A foreign key has no word on the picture; the list says "foreign key".
 - More than 8 on a side: "and {n} more", "Previous", "Next".
