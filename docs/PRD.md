@@ -61,6 +61,15 @@ Local models stay the default, no new package is added, public mode keeps its li
 | FR-31 | Rename and pin chats | pinned first, at most 10 | P2 |
 | FR-32 | Open the checked SQL of an answer in a Superset the person already runs (PLAN.md 16.9) | address and database number set per workspace; SQL Lab opens with the SQL filled in and nothing run; no Superset login stored; not in public mode | P2 |
 
+### 4.2 Planned, not built (PLAN.md 17, added 2027-01-01)
+
+The app draws these itself, with no new package and no server change. Each picture has the same facts as text.
+
+| ID | Requirement | Acceptance | Priority |
+|---|---|---|---|
+| FR-33 | See how tables relate: a map round one table on "Your tables", and a small map under an answer | key columns and kind of each join; no join is drawn that is not stored; keyboard and screen reader reach the same facts; readable at 360 px in light and dark | P1 |
+| FR-34 | One diagram of the whole schema with zoom and drag | after FR-33; at most 100 tables drawn, above that the person filters by schema or search | P2 |
+
 ## 5. Non-functional
 - Security: PLAN.md D4 to D6.
 - Performance: query timeout 30 s default; AI answers may take 20-120 s on an office PC (not measured on such a PC); memory at least 8 GB for the Light model and 12 GB for Standard (PLAN.md 11.8).

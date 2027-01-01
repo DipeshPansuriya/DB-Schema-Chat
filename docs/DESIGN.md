@@ -340,3 +340,35 @@ Built (PLAN.md 16.9); not yet tried with a real Superset.
 - SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." or "Copy failed. Use Copy under Show SQL."
 - 360 px: the line wraps; no sideways scroll.
 
+## How tables relate
+
+Planned, not built (PLAN.md 17).
+
+**Table map**, a card at the top of "Your tables" that opens and closes.
+
+- Title "Table map". Search box "Show a table" with the table names as suggestions; button "Back". No match: "No table with that name."
+- Group heads: "{table} refers to" and "Refer to {table}".
+- On a line: the columns, "cust_id → cust_id", and "guess", "confirmed" or "marked wrong". A foreign key has no word on the picture; the list says "foreign key".
+- More than 8 on a side: "and {n} more", "Previous", "Next".
+- Under the middle box, when it joins to itself: "Refers to itself: mgr_id → emp_id".
+- No joins: "This table has no stored joins."
+- A far end that is not stored: "not stored". An excluded table: "Excluded".
+- Under the picture: the table's meaning (or "No description yet"), the button "Edit description", and the two lists.
+- Each table in the list below has "Show on map".
+- Status after a change: "{table}: refers to {n} tables, {n} refer to it."
+
+**Answer map**, in "Used in this answer", under the "Used:" buttons. Title "How these tables join".
+
+- Each line: "ord_ln.ord_id → ord_hdr.ord_id", then the kind, then "used here" or "not used here" when the SQL could be read.
+- "The SQL also joins {a} to {b}. That join is not stored."
+- "These are the stored joins. Which of them this SQL uses could not be read."
+- "No stored join to the other tables here."
+- More than 8 tables: the list without a picture.
+
+**All tables** (step 2), the second view of the card, buttons "One table" and "All tables".
+
+- "Schema", "Search tables", "Also show the tables they join to".
+- Buttons "Zoom in", "Zoom out", "Fit"; at 360 px "Show diagram" and "Hide diagram".
+- Hint: "Drag to move. Arrows move, + and - zoom, 0 fits."
+- Over the limit: "{n} tables. Choose a schema or search to show 100 or fewer."
+- Head of the tables without a join: "No joins".

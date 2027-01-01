@@ -3074,3 +3074,141 @@ The link is `<address>/sqllab/?dbid=<number>&sql=<SQL, percent-encoded>`, with `
 
 **Order.** E17 and E18 share no code file and can run side by side (both add lines to `docs/API.md` and `docs/DATABASE.md`: one writer). E19 after both, E20 last.
 
+## 17. A picture of how tables relate (planned, not built)
+
+Screen texts are in [DESIGN.md](DESIGN.md), "How tables relate". Tests come first in every build task.
+
+### 17.1 What the project owner asked, 2027-01-01
+
+"In that app, you can show case some visual to relation between tables also." Of four forms offered he chose two, in two steps. **Step 1:** a table map on "Your tables" (one table in the middle, the tables it joins to round it, the key columns on the lines, a press on a neighbour moves on) and an answer map (a small picture under each answer of the tables it used and how they join). **Step 2:** one diagram of the whole schema, with zoom and drag.
+
+It must stay readable on a big schema, at 360 px, in light and dark, and by keyboard and screen reader. The app draws it itself in SVG. No new package.
+
+### 17.2 What exists today
+
+| Topic | Today | Where |
+|---|---|---|
+| A join | `from` and `to` as `schema.table.column`, one column pair each; `kind` (`many-to-one`, `one-to-one`: how many rows match, not where the join came from); `origin` (`fk`, `diagram`, `inferred`, `user`, `dictionary`); `confirmed`; `excluded` (marked wrong); `file` | `dbsc-core/src/knowledge.rs:54-70`; `docs/API.md`, "A join marked wrong", "File behind a text" |
+| Direction | `from` holds the key, `to` is the table it points at | `dbsc-db/src/schema.rs:37-40`; `dbsc-knowledge/src/ddl/schema.rs:1063-1073`; `diagram.rs` (the "many" end is `from`) |
+| Keys of several columns | One join for each column pair. No key name is stored, so two columns of one key cannot be told from two separate keys between the same two tables | `samples/schema-only/README.md`, "Forms a reader meets" |
+| A join end outside the stored tables | Possible from a schema file: the far end is kept as text | `ddl/schema.rs:1075-1079` |
+| "Joins" on Your tables | A flat list, "from to to", with the source, "This join is wrong", "Confirmed", "Remove" | `web/review.js`, the `const joins` block and `card('Joins', ...)`; words from `joinLabel` |
+| "Used in this answer" | `namedInSql` gives the tables and columns a SQL text names. It does **not** read `ON`. The joins listed are all stored joins between the named tables, used by the SQL or not | `web/names.js` `namedInSql`, `usedInAnswer`, `joinsOf` |
+| A reader of `ON` | "What the SQL does" reads `JOIN ... ON a.x = b.y` strictly: every part must be understood and every name belong to one column, else it gives nothing. No subquery, `WITH`, `UNION`, comma list, `USING` or `CROSS JOIN` | `web/explain.js` `sqlRead` (the `joins` loop and its check) |
+| Drawing | The chart is built with `createElementNS`, themed with CSS variables, redrawn by a `ResizeObserver`, with a text table behind it | `web/results.js` `resultsSvg`, `resultsLabel`, `resultsChart`; `web/results.css`; tokens in `web/app.css:2-31` |
+| New screen files | Their own file, a `concat!` line, a call from the old code | PLAN.md 16.4; `dbsc-web/src/lib.rs`, `APP_JS` and `APP_CSS` |
+| Without a connection | The same knowledge document. The schema file gives the foreign keys as joins with `origin` `fk` and the file name | `ddl/schema.rs` `finish`; `docs/API.md`, "File behind a text" |
+| Big sample | `bigshop` file: 101 joins between 97 table pairs; 66 tables have a join; 4 tables join to themselves; one table has 15 neighbours, the next two 12; following keys upward gives 7 levels; one schema | counted from `samples/schema-only/bigshop-postgres.catalog.json` |
+
+### 17.3 Design decisions
+
+**Server: no change.** `GET /workspaces/{wid}/knowledge` already returns every table, column and join with the fields above, and both screens already load it (`web/review.js`, `web/chat.js` `known`). No new request, no API change, no stored data.
+
+**Words for a join**, used by every picture and list: "foreign key" (`origin` `fk`), "confirmed" (another origin, `confirmed`), "guess" (not confirmed), and "marked wrong" (`excluded`, said before the others). Line: solid for the first two, dashed for a guess, dotted in the warning colour for a wrong one. The word is always written too: never colour or dashes alone. The arrow points at `to`.
+
+**A. Table map (step 1)**, a card "Table map" at the top of "Your tables", outside the save form.
+
+1. **Layout, wide** (the card is 40rem or more): three columns. Left, "{table} refers to": the tables its keys point at. Middle, the table. Right, "Refer to {table}": the tables pointing at it. Lines are straight pieces with one bend, and the key columns `a → b` sit on the flat piece next to the neighbour, so labels cannot cross.
+
+```
+ cur_mst  <-- cur_cd -> cur_cd ----+               +---- ord_id -> ord_id ---- ord_ln
+ cust_mst <-- cust_id -> cust_id --+--- ord_hdr ---+---- ord_id -> ord_id ---- shp_hdr
+```
+
+2. **Layout, narrow** (360 px): the table on top, then the two groups as an indented list: a trunk line on the left, one box for each neighbour, its columns written under its name. No sideways scroll.
+3. **Many neighbours:** 8 on each side, then "and {n} more" with "Previous" and "Next". Sorted by name.
+4. **One neighbour, several joins:** one box; each column pair on its own line, 3 shown, then "+{n} more" (all are in the list). The screen never calls them one key (17.2).
+5. **Special cases:** a join of a table to itself is a line of words under the middle box. A table that refers both ways shows on both sides. A far end that is not stored is a dashed box, "not stored", and cannot be pressed. An excluded table says "Excluded". No joins: the middle box alone and "This table has no stored joins."
+6. **Choosing the table:** a search box with the table names as suggestions. Enter takes the exact name, else the first that contains the text; none: "No table with that name." It starts at the table with the most joins. A "Back" button returns to the table before.
+7. **Mouse and keys:** a click or a tap on a neighbour puts it in the middle. The picture is one Tab stop. Up and Down move inside a column, Left and Right between the columns, Home and End to the first and last box of a column, Enter or Space puts the box in the middle and keeps the focus on it. A status line says the new table and its two counts.
+8. **Link to the descriptions:** under the picture the middle table's meaning and "Edit description", which opens that table in the list below, clears the search there if it hides it, and moves the focus to it. Each table in the list has "Show on map".
+9. The map shows what is saved. It is drawn again after "Save changes".
+
+**B. Answer map (step 1)**, inside "Used in this answer", under the "Used:" buttons.
+
+1. **Tables:** those `namedInSql` names. Fewer than two: no map. More than 8: the text list only.
+2. **Picture:** one row for each joined pair: box, line with the column pairs and the word, box. In a narrow card the row stands upright (box, arrow, box). Tables with no stored join to the others follow as single boxes with "No stored join to the other tables here." No crossing lines, no layout to go wrong. The boxes are not buttons: the "Used:" buttons above already open a table.
+3. **Which joins:** the stored joins between the named tables. A stored join is not the same as a join the SQL uses, and `names.js` cannot tell, because it does not read `ON`. So:
+   - `explain.js` gets `sqlJoinPairs(sql, doc)`: the `ON` pairs of a statement it can read fully, else `null`. It is the strict reader of "What the SQL does", not a second one.
+   - Pairs read: a stored join the SQL uses says "used here"; another says "not used here". A pair that is not stored is **not drawn**; it is said in words: "The SQL also joins {a} to {b}. That join is not stored."
+   - `null`: "These are the stored joins. Which of them this SQL uses could not be read."
+4. **It follows an edit:** drawn by the same `draw()` as the "Used" list; the pairs are part of its change key. Marking a join wrong draws it again. Over 20,000 characters: no map, as today.
+
+**C. Whole-schema diagram (step 2)**, the second view of the same card: "One table" and "All tables".
+
+1. **Layout, by direction of the keys:** a table that refers to nothing is in the first column; each other table one column right of the furthest table it refers to. A circle of keys is cut at the first table by name. Inside a column, tables are ordered by the average place of the tables they refer to, then by name. Tables without a join sit in a grid below, under "No joins". The same schema always gives the same picture. A grid by schema was rejected: the big sample has one schema.
+2. **A box holds the name only.** Lines have no labels until a table is chosen: then its lines and neighbours stand out, the rest fade, and its column pairs are written.
+3. **Limit: 100 tables drawn.** Above it: "{n} tables. Choose a schema or search to show 100 or fewer." Filters: a schema list and a search, with "Also show the tables they join to". The big sample (about 70) is under the limit.
+4. **Zoom and drag:** by changing the SVG `viewBox`, no inline style. Buttons "Zoom in", "Zoom out", "Fit". Drag moves the view (mouse or one finger), two fingers zoom, Ctrl or Command with the wheel zooms, so the plain wheel still scrolls the page. Keys, with the picture focused: arrows move, `+` and `-` zoom, `0` fits. Boxes cannot be moved by hand.
+5. **Choosing a table:** a click on a box, or a button in the list beside the picture (the keyboard and screen reader way). The view then moves to it.
+6. **360 px:** the list and the filters first, and "Show diagram" opens the picture, 70% of the screen high, so the page can still be scrolled above and below it.
+7. **Cost and risk, plainly:** this is the large part. A hand-made layout of 70 tables and 101 joins shows the shape, but lines will cross and pass behind boxes; it is not as tidy as a diagram tool with its own layout engine. Names are small when the whole picture fits. Touch zoom differs between browsers and needs checking on a real phone. Build it only after step 1 has been used.
+
+**D. Text for every picture.**
+
+| Picture | What a screen reader gets |
+|---|---|
+| Table map | The picture is `role="group"` with the label "Map of {table}"; each box is `role="button"` with a name such as "cust_mst, ord_hdr refers to it, cust_id to cust_id, foreign key". One box has `tabindex="0"`, the others `-1`. Under it the two lists "refers to" and "Refer to" with every join (all pages), each table a real button. A `role="status"` line after a change |
+| Answer map | The picture is `aria-hidden`. Under it a list, one line for each join, and the sentences of B.3. Always shown |
+| Diagram | The picture is `role="application"` with a label and a description of its keys; its boxes are not read one by one. The list beside it holds every shown table with its joins |
+
+**E. Colours and safety.** Only variables of `app.css`: boxes `--surface` with `--line-strong`, the middle or chosen box `--accent-soft` with `--accent`, lines `--line-strong`, wrong `--warn`, not used `--muted`, text `--text`. Light and dark follow by themselves. Focus has a visible outline. Names come from a database or a file: text nodes only, never parsed as HTML, never put into a selector, an `id`, a `url()` or a `style` attribute. Arrow heads are drawn paths, not shared markers. No animation.
+
+### 17.4 Tasks
+
+Size: S, M, L (relative). No task changes data or the API.
+
+| Order | Task | Kind | Files | Done when | Size | Security look |
+|---|---|---|---|---|---|---|
+| M0 | Empty files, shared helpers, the calls into them. **Starts after the work now open on `chat.js`, `settings.js` and `lib.rs` is committed** | screen | new `web/map.js`, `web/tablemap.js`, `web/answermap.js`, `web/map.css`, `web/answermap.css`; `dbsc-web/src/lib.rs` (`concat!` lines, `map.js` before the two that use it, all before `main.js`); `tests/ui_assets.rs` (the order test) | `map.js` splits a join end by the stored table names (also names with dots), gives the word and line class of a join, and draws a box and a line with `resultsSvg`; all tests pass; each file passes `node --check` | S | no |
+| M1 | Table map (A) | screen | `web/tablemap.js`, `web/map.css`, `web/review.js` (the card, "Show on map", redraw after save), new `tests/ui_map.rs` | A.1 to A.9 on `bigshop`: the table with 15 neighbours pages; self joins and two joins to one table show; keyboard only works; 360 px does not scroll sideways | M | yes |
+| M2 | Read the `ON` pairs | screen | `web/explain.js`, new `tests/ui_answermap.rs` | `sqlJoinPairs` gives the pairs of one and two column joins with and without aliases; `null` for subquery, `WITH`, `UNION`, comma list, `USING`, unknown name, same table twice; "What the SQL does" says the same as before | S | no |
+| M3 | Answer map (B) | screen | `web/answermap.js`, `web/answermap.css`, `web/names.js` (the call, the change key, redraw after a wrong mark), `tests/ui_answermap.rs` | every sentence of B.3 appears in its case; no unstored join is drawn; follows an edit and a wrong mark; old chats and saved answers show it | S | yes |
+| M4 | Browser check of step 1 (17.7, part 1) | check | - | every line written down as seen | S | no |
+| M5 | Diagram layout and drawing, filters, limit, list (C.1 to C.3, C.5) | screen | new `web/diagram.js`, `web/map.css`, `web/tablemap.js` (the view switch), `dbsc-web/src/lib.rs` (one line), `tests/ui_assets.rs`, new `tests/ui_diagram.rs` | same input gives the same places; no two boxes overlap on `bigshop`; a circle of keys ends; 101 tables ask for a filter | M | yes |
+| M6 | Zoom, drag, touch, keys, 360 px (C.4, C.6) | screen | `web/diagram.js`, `web/map.css`, `tests/ui_diagram.rs` | mouse, touch and keyboard each reach every table; the page still scrolls | M | no |
+| M7 | Browser check of step 2 (17.7, part 2), with one real phone | check | - | every line written down as seen | S | no |
+
+M5 and M6 together are the large part (17.3, C.7).
+
+### 17.5 Order and lanes
+
+- **M0 first, alone.** It touches `lib.rs` and `tests/ui_assets.rs`.
+- **Then two lanes side by side**, with no shared file: table map (M1: `tablemap.js`, `map.css`, `review.js`, `ui_map.rs`) and answer map (M2 then M3: `explain.js`, `answermap.js`, `answermap.css`, `names.js`, `ui_answermap.rs`). `map.js` is changed by neither after M0; a need for it goes to the table map lane.
+- `chat.js`, `answer.js`, `settings.js` and every server handler are not touched.
+- M4, then step 2: M5, M6, M7 in order, one builder.
+
+### 17.6 What a public demo shows
+
+| Part | Visitor | Owner | Why |
+|---|---|---|---|
+| Table map | yes | yes | reads the knowledge document the person already sees |
+| Answer map | yes | yes | same, plus the SQL on the card |
+| Diagram | yes | yes | same |
+
+No new request, no new right, nothing stored, no model call. What a person may change stays as today.
+
+### 17.7 Browser check list
+
+**Part 1** (light and dark; desktop and 360 px):
+1. `bigshop`: the map starts at the most joined table; press a neighbour, then "Back".
+2. The table with 15 neighbours: "and {n} more", "Next", "Previous".
+3. A table that joins to itself; a pair with two joins; a table with no joins; an excluded table.
+4. A guessed join (from a diagram file) and a join marked wrong: dashes or dots **and** the word; save, and the map follows.
+5. Keyboard only: search, Enter, arrows, Enter on a box, "Edit description", "Show on map". The focus is always visible and never lost.
+6. Screen reader: the lists give the same facts as the picture; the status line speaks.
+7. Answer with one table (no map), two, four; edit the SQL to add and remove a table; a join on columns that are not stored; a subquery (the "could not be read" sentence); an old chat; a saved answer.
+8. A workspace without a connection; public mode as a visitor.
+9. Long table and column names are cut, with the full name as title; no sideways scroll; no message in the console about the security policy.
+
+**Part 2:** the whole of `bigshop` drawn and fitted; zoom and drag by mouse, by keys, by touch on a real phone; the page still scrolls; choose a table from the list and from the picture; filters; over 100 tables.
+
+### 17.8 Open questions for the project owner
+
+Each has a recommended answer; the build can start with it.
+
+1. Is the table map open when "Your tables" opens? Recommended: **yes on a wide screen, closed at 360 px**, so the table list is not pushed far down on a phone.
+2. Answer map: one row for each join, or one connected picture? Recommended: **rows**. Readable at any width and no crossing lines.
+3. Diagram: should boxes be movable by hand? Recommended: **not in the first version**. The place would be lost on reload unless it is stored.
+4. Save the diagram as a picture file? Recommended: **no**, only if asked later.
+5. Start step 2 right after step 1? Recommended: **after you have tried step 1**, because step 2 is the large part.
