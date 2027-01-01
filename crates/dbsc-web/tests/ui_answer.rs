@@ -122,7 +122,7 @@ fn nc_sql_that_is_not_run_has_no_run_no_result_and_no_save() {
         "'Not run: this workspace has no database connection.'",
         // No Run button without a connection; the SQL is on the card and can be copied.
         "const noRun = !workspace.hasConnection;",
-        "sqlCopy(() => editor.value), toggle, !noRun && run, link.node",
+        "sqlCopy(() => editor.value), toggle, !noRun && run",
         "if (block.onCard) reply.append(block.onCard);",
         "const onCard = answer.status === 'not_run' ? el('pre', {}, highlight(shown)) : null;",
     ]);
@@ -244,8 +244,8 @@ fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
 fn the_line_is_muted_text_that_follows_an_edit_and_stays_off_a_refused_answer() {
     assert!(APP_JS.contains("function sqlMeaning({ answer, sql, known })"));
     assert!(APP_JS.contains("el('p', { className: 'sql-meaning' })"));
-    // The words stand over the line as a heading, as in the approved sample.
-    assert!(APP_JS.contains("'What the SQL does' : 'SQL'"));
+    // It is read first in Details, before any SQL.
+    assert!(APP_JS.contains("el('h3', {}, 'What this answer used'), meaning ?? '', used"));
     assert!(APP_JS.contains("`${text[0].toUpperCase()}${text.slice(1)}.`"));
     assert!(APP_JS.contains("['blocked', 'failed', 'cannot_answer'].includes(answer.status)"));
     assert!(APP_CSS.contains(".sql-meaning"));
@@ -287,8 +287,7 @@ fn the_card_is_short_and_the_rest_stands_in_details() {
     assert!(at.is_sorted(), "{at:?}");
     for text in [
         // The SQL, the tables it used, the table choice and what keeps the result are Details, not the card.
-        "panel.append(block.node);",
-        "panel.append(el('section', {}, used, choice ?? ''), keep);",
+        "panel.append(about, assumed ?? '', choice ? el('section', {}, choice) : '', keep, elsewhere, block.node);",
         "keep.append(el('summary', {}, el('h3', {}, 'Keep the result')), keepRows);",
         "opener.dataset.open = 'details';",
         "button('See what was assumed'",
@@ -303,7 +302,8 @@ fn the_card_is_short_and_the_rest_stands_in_details() {
 fn a_reopened_chat_offers_the_run_on_the_card() {
     has(&[
         "'Results are not stored. Run the SQL to see them again.'",
-        "runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)))",
+        "const showResult = () => button('Show the result', 'primary', 'play', () => block.go(true));",
+        "info('Results are not stored. Run the SQL to see them again.')",
     ]);
 }
 
@@ -313,4 +313,12 @@ fn a_question_saved_from_this_page_is_not_offered_to_save_again() {
     for text in ["savedHere.has(key)", "savedHere.add(key)", "'Saved. '", "className = 'ghost'"] {
         assert!(save.contains(text), "{text}");
     }
+}
+
+/// Words first: the SQL stands folded at the end of Details, with "Edit and run" and "Copy SQL" inside it.
+#[test]
+fn the_sql_is_folded_under_show_sql() {
+    let block = part("const sqlBlock = ", "const chooseTables = ");
+    assert!(block.contains("el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)"));
+    assert!(!block.contains("showsql.open"));
 }

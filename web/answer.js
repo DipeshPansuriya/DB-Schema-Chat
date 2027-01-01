@@ -238,9 +238,8 @@ function answerCard(context, userText, answer) {
         run.disabled = false;
       }
     };
-    const heading = el('h3', {});
-    const links = el('div', { className: 'links' }, sqlCopy(() => editor.value), toggle, !noRun && run, link.node);
-    return { node: el('section', { className: 'sql' }, heading, view, editor, links, status), heading, editor, onCard, go };
+    const links = el('div', { className: 'links' }, sqlCopy(() => editor.value), toggle, !noRun && run);
+    return { node: el('section', { className: 'sql' }, el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)), editor, onCard, go };
   };
 
   const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
@@ -319,6 +318,7 @@ function answerCard(context, userText, answer) {
         tabs.replaceChildren(figure?.resultsTabs ?? '');
         keepRows.replaceChildren(figure?.resultsKeep ?? '', (result && correct(id, result, first, sql)) ?? '');
         keepRows.hidden = !keepRows.textContent;
+        keep.hidden = keepRows.hidden;
       };
       results(after, answer);
       let redraw;
@@ -327,30 +327,34 @@ function answerCard(context, userText, answer) {
       const link = supersetSlot(workspace.settings);
       const block = sqlBlock(answer, first, () => redraw(), ran, link, { after, runSlot, results });
       const { editor } = block;
+      // "Show the result": the one filled action of a card whose rows are not on the screen.
+      const showResult = () => button('Show the result', 'primary', 'play', () => block.go(true));
       const [meaning, redrawMeaning] = sqlMeaning({ answer, sql: () => editor.value, known, workspace }) ?? [];
-      const nameSql = () => { block.heading.textContent = meaning && !meaning.hidden ? 'What the SQL does' : 'SQL'; };
-      if (meaning) block.heading.after(meaning);
       const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
         ? button('Ask again', 'small', null, () => askAgain(asked))
         : el('p', { className: 'muted' }, 'A saved answer does not change. To get a new one, delete it under Saved and ask again.')));
-      redraw = () => { draw(); redrawMeaning?.(); nameSql(); };
-      nameSql();
+      redraw = () => { draw(); redrawMeaning?.(); };
 
       if (block.onCard) reply.append(block.onCard);
       // Saved conversations keep no rows and no refusal reason.
       if (answer.status === 'not_run') {
         reply.append(el('p', { className: 'muted small' }, noRun
           ? 'Not run: this workspace has no database connection.'
-          : 'Not run: no database was connected when this was written.', ' Check the SQL, then run it with an account that can only read.'),
-        el('div', { className: 'links' }, sqlCopy(() => editor.value),
+          : 'Not run: no database was connected when this was written.',
+        info('Check the SQL, then run it with an account that can only read.')));
+        if (!noRun) {
+          runSlot.append(showResult());
+          reply.append(runSlot);
+        }
+        reply.append(el('div', { className: 'links' }, sqlCopy(() => editor.value),
           noRun && el('a', { className: 'answer-add', href: `#/w/${id}/connect` }, 'Add my database')));
-        block.node.append(el('p', { className: 'muted small' }, 'The row limit is applied when the app runs the SQL. It is not part of this text.'));
+        block.node.querySelector('.links').after(el('p', { className: 'muted small' }, 'The row limit is applied when the app runs the SQL. It is not part of this text.'));
       } else if (!answer.columns && !answer.reason) {
-        runSlot.append(el('p', { className: 'muted small' }, answer.status !== 'answered' ? 'History shows the reason.'
-          : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
         if (answer.status === 'answered' && !noRun) {
-          runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)));
+          runSlot.append(showResult(), info('Results are not stored. Run the SQL to see them again.'));
           rerun = cancel => block.go(true, true, cancel);
+        } else {
+          runSlot.append(el('p', { className: 'muted small' }, answer.status !== 'answered' ? 'History shows the reason.' : 'Results are not stored.'));
         }
         reply.append(runSlot);
       }
@@ -361,19 +365,16 @@ function answerCard(context, userText, answer) {
         from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
           : cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
           : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.'))));
-      panel.append(block.node);
-      // The tables the server read from, where the card says it in other words.
-      if (plain) panel.append(el('section', {}, el('p', { className: 'muted small' }, text)));
-      if (assumed) panel.append(assumed);
-      panel.append(el('section', {}, used, choice ?? ''), keep);
+      // Words first: what was used, what was assumed, what can be done with it, and the SQL last, folded.
+      const about = el('section', {}, el('h3', {}, 'What this answer used'), meaning ?? '', used);
+      const elsewhere = el('div', { className: 'links superset-links' }, link.node);
+      panel.append(about, assumed ?? '', choice ? el('section', {}, choice) : '', keep, elsewhere, block.node);
       if (assumed && free) {
         const see = button('See what was assumed', 'ghost small answer-assumed', null, () => opener.click());
         reply.append(see);
       }
       keep.append(el('summary', {}, el('h3', {}, 'Keep the result')), keepRows);
-      // Closed beside the conversation, open in the drawer.
-      keep.open = !matchMedia('(min-width: 80rem)').matches;
-      keep.hidden = !free && keepRows.hidden;
+      keep.open = true;
 
       const rating = thumbs({ id, conversationId: chat.number, answer, keep, openKeep: () => { keep.open = true; opener.click(); } });
       reply.append(el('div', { className: 'links' }, tabs, opener, rating));

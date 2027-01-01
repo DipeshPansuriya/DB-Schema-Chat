@@ -35,8 +35,8 @@ function exampleAnswer() {
     el('div', { className: 'links' }, el('span', { role: 'group', ariaLabel: 'Show the result as' }, ...views), open)]);
   const turn = el('article', { className: 'example' }, youBubble('How many customers are there in each city?'), reply);
   const details = el('div', { className: 'answer-details' },
-    el('section', {}, el('h3', {}, 'What the SQL does'), el('p', {}, 'Counts the rows of cust_mst for each c_city, largest first.'),
-      el('pre', {}, highlight(EXAMPLE_SQL))),
-    el('section', {}, el('p', { className: 'muted small' }, 'Example, not from your data. The rows are made up, and nothing was run.')));
+    el('section', {}, el('p', { className: 'muted small' }, 'Example, not from your data. The rows are made up, and nothing was run.')),
+    el('section', {}, el('h3', {}, 'What this answer used'), el('p', {}, 'Counts the rows of cust_mst for each c_city, largest first.')),
+    el('section', { className: 'sql' }, el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), el('pre', {}, highlight(EXAMPLE_SQL)))));
   return { turn, details };
 }

@@ -360,7 +360,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
       return el('li', {}, el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))),
         badge(joinLabel(j.origin, j.file)), mark, wrongRow);
     };
-    return joins.length ? [el('h3', {}, 'Joins'), el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
+    return joins.length ? [el('h3', {}, 'Joins', info(wrongJoinNote)), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
   };
   // The answer map (answermap.js), under the "Used:" buttons; hidden while there is none.
   const mapBox = el('div', {});
@@ -412,7 +412,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
     // One table and no join in the text: nothing was joined, and that is said.
     const alone = tables.length === 1 && !gone.length && !/\bjoin\b/i.test(text);
     node.replaceChildren(...[
-      tables.length + gone.length > 0 && el('h3', {}, 'Used in this answer'),
+      tables.length + gone.length > 0 && el('h3', { className: 'sr' }, 'Used in this answer'),
       ...rows.flat(), ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', notStored)),
       alone && el('h3', {}, 'How the tables join'),
       alone && el('p', { className: 'muted small' }, 'One table was enough, so nothing was joined.'),

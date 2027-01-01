@@ -9,7 +9,8 @@
 .said { margin: var(--s3) 0 0; max-width: 75ch; }
 .bubble > pre { margin: var(--s3) 0 var(--s2); line-height: 1.55; }
 .bubble .chips { margin-bottom: var(--s2); }
-.answer-rerun { margin-top: var(--s2); }
+.answer-rerun { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); }
+.answer-rerun > p { margin: 0; }
 button.answer-assumed { display: flex; margin: var(--s1) 0 0 calc(-1 * var(--s3)); }
 /* The row of quiet buttons under a line: under the result, and under the SQL. */
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s2); border-top: 1px solid var(--line); padding-top: var(--s2); }
@@ -24,6 +25,10 @@ button.answer-assumed { display: flex; margin: var(--s1) 0 0 calc(-1 * var(--s3)
 /* Details. */
 .answer-details { overflow-wrap: anywhere; }
 .answer-details > section, .answer-details > .keep { padding: var(--s3) var(--s4); }
+.answer-details > section + section, .answer-details > .keep { border-top: 1px solid var(--line); }
+.superset-links { padding: 0 var(--s4); border: 0; margin: 0; }
+.superset-links:has(> .superset-slot:empty) { display: none; }
+.showsql > summary { min-height: var(--tap); line-height: var(--tap); font-weight: 600; cursor: pointer; }
 .answer-details h3 { margin: 0 0 var(--s2); }
 .answer-details section > ul { margin: 0; padding-left: var(--s4); }
 .answer-details pre, .answer-details .sql textarea { margin: 0; line-height: 1.55; }
