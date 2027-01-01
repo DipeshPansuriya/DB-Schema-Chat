@@ -221,6 +221,8 @@ Joins
 Only for a workspace filled from a schema file (in public mode the first account only): on Connection, reached also from "Your tables" ("Add tables from a file").
 
 - Once a schema is stored, "What should this file do?" offers "Add tables from another file" (chosen; "Tables in the file are added or updated. All other tables stay.") and "Replace with another file" ("Tables that are not in the new file are removed, with their descriptions.").
+- Under the two choices: "What you wrote is kept for tables and columns with the same name." and "A description of a column that is not in the new file is removed."
+- After an upload that removed written descriptions with their columns, the result counts them: "2 descriptions were on columns that are not in this file any more."
 - The button reads "Add tables" or "Replace all tables"; before the first file, "Use this schema".
 - Replacing asks first: "Replace all tables? Tables that are not in this file are removed, with their descriptions."
 - Result of adding: "{n} tables, {n} columns and {n} joins read." and "2 tables added, 0 updated, 6 kept."

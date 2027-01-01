@@ -32,7 +32,7 @@ fn keeps_edits_and_own_joins_drops_what_the_database_no_longer_has() {
     assert!(merged.tables[1].excluded);
     assert_eq!(merged.tables[1].meaning, "db comment");
     assert_eq!(merged.joins.iter().map(|j| j.origin.as_str()).collect::<Vec<_>>(), ["user", "fk"]);
-    assert_eq!(summary, MergeSummary { added: 0, removed: 1, tables: 2, joins: 2 });
+    assert_eq!(summary, MergeSummary { added: 0, removed: 1, tables: 2, joins: 2, lost_texts: 0 });
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn keeps_what_people_wrote_and_takes_structure_from_the_database() {
     assert_eq!((a.columns[0].meaning.as_str(), a.columns[0].type_name.as_str(), a.columns[0].excluded), ("key", "int", true));
     assert_eq!(a.columns[0].values.get("1"), Some("one"));
     assert_eq!(merged.description, "d");
-    assert_eq!(summary, MergeSummary { added: 1, removed: 0, tables: 2, joins: 1 });
+    assert_eq!(summary, MergeSummary { added: 1, removed: 0, tables: 2, joins: 1, lost_texts: 0 });
 }
 
 #[test]
@@ -76,4 +76,19 @@ fn a_comment_follows_the_new_one_and_a_written_text_stays() {
     assert_eq!(merged.tables[0].columns[0].meaning, "", "a removed comment goes too");
     assert_eq!(merged.tables[1].meaning, "from a file");
     assert_eq!(merged.tables[1].columns[0].meaning, "typed");
+}
+
+#[test]
+fn a_written_text_on_a_column_that_is_gone_is_counted() {
+    let mut old = live();
+    old.tables[0] = table("public", "a", &["id", "typed", "filed", "commented", "bare"]);
+    for (column, meaning, origin) in [(1, "mine", "user"), (2, "uploaded", "dictionary"), (3, "comment", "")] {
+        old.tables[0].columns[column].meaning = meaning.into();
+        old.tables[0].columns[column].origin = origin.into();
+    }
+
+    let (_, summary) = merge(old, live());
+
+    // A comment goes with its column in the database or the file; a column with no text loses none.
+    assert_eq!(summary.lost_texts, 2);
 }

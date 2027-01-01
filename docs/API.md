@@ -198,11 +198,11 @@ In public mode `PUT /workspaces/{wid}/schema` is for the owner, on the owner's o
 
 ```json
 { "schemaSource": "file", "dialect": "postgres", "fileName": "shop.sql", "readAt": "2027-01-01T10:00:00.0000000Z",
-  "tables": 5, "columns": 23, "joins": 4, "added": 5, "removed": 0,
+  "tables": 5, "columns": 23, "joins": 4, "added": 5, "removed": 0, "lostDescriptions": 0,
   "leftOut": [], "skipped": [], "unknown": [], "ignored": 12 }
 ```
 
-`tables`, `columns` and `joins` count what the file gave. `added` and `removed` count tables against the schema before; descriptions and "Do not use" ticks of tables that stay are kept. `leftOut` lists tables not taken (`schema.table: why`), `skipped` the start of statements that could not be read, `unknown` keys and comments for a table or column the file does not give, `ignored` the count of statements that say nothing about the schema.
+`tables`, `columns` and `joins` count what the file gave. `added` and `removed` count tables against the schema before; descriptions and "Do not use" ticks of tables that stay are kept. `lostDescriptions` counts the descriptions that a person or an uploaded file wrote on columns that a table that stays no longer has: they are gone with the column (also with `mode=add`). The texts of a removed table are not counted; `removed` counts the table. `leftOut` lists tables not taken (`schema.table: why`), `skipped` the start of statements that could not be read, `unknown` keys and comments for a table or column the file does not give, `ignored` the count of statements that say nothing about the schema.
 
 **Add tables** (`mode=add`, a query parameter; left out, the file replaces the schema as before; any other value is 400 `INVALID` "The mode is add, or it is left out."). Tables in the file are added, or take the place of the stored table of the same name (its columns and keys are those of the file; what a person or an uploaded file wrote is kept). All other stored tables stay with their texts. A key in the file may point to a stored table; one without a column list is followed only to a primary key of one column. `ALTER TABLE` and `COMMENT ON` for a table that is not in the file are listed in `unknown`. The database type must be the stored one, else 422 `OTHER_DATABASE` "The stored tables are for PostgreSQL. Choose a file for the same database." (or "SQL Server"). The reader's limits (2,000 tables, 40,000 columns and as many joins: 422 `BAD_FILE`) and the 768 KB of public mode hold for the sum. 409 `STALE` when the schema changed while the file was read. With no stored schema it adds to nothing.
 

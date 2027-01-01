@@ -1032,3 +1032,15 @@ fn a_workspace_without_a_connection_is_not_asked_for_one() {
     assert_eq!(APP_JS.matches("connectionOf(id)").count(), 0);
     assert_eq!(APP_JS.matches("connectionOf(id, own)").count(), 4);
 }
+
+#[test]
+fn texts_of_columns_missing_from_a_new_file_are_announced_and_counted() {
+    has(&[
+        // Before the upload.
+        "'A description of a column that is not in the new file is removed.'",
+        // After it.
+        "report.lostDescriptions > 0",
+        "'1 description was on a column that is not in this file any more.'",
+        "`${report.lostDescriptions} descriptions were on columns that are not in this file any more.`",
+    ]);
+}

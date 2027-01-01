@@ -145,6 +145,7 @@ fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8
         ("readAt", json!(read_at)),
         ("added", json!(summary.added)),
         ("removed", json!(summary.removed)),
+        ("lostDescriptions", json!(summary.lost_texts)),
     ] {
         answer[key] = value;
     }

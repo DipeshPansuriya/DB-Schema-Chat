@@ -9,6 +9,10 @@ pub struct MergeSummary {
     pub removed: usize,
     pub tables: usize,
     pub joins: usize,
+    /// Texts a person or an uploaded file wrote on columns that a kept table no longer has. Not part of the answer to a
+    /// read of a database, which lists the columns that are gone.
+    #[serde(skip)]
+    pub lost_texts: usize,
 }
 
 /// A stored text that a person or an uploaded file wrote. A comment has no origin and follows the new comment.
@@ -21,6 +25,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
     let mut old: HashMap<String, TableInfo> =
         existing.tables.into_iter().map(|t| (format!("{}.{}", t.schema, t.name), t)).collect();
     let mut added = 0;
+    let mut lost_texts = 0;
     for table in &mut live.tables {
         let Some(before) = old.remove(&format!("{}.{}", table.schema, table.name)) else {
             added += 1;
@@ -40,6 +45,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
             column.values = was.values;
             column.excluded = was.excluded;
         }
+        lost_texts += columns.values().filter(|c| written(&c.meaning, &c.origin)).count();
     }
 
     let names: HashSet<String> =
@@ -58,6 +64,6 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
     live.description = existing.description;
     live.glossary = existing.glossary;
     live.views = existing.views;
-    let summary = MergeSummary { added, removed: old.len(), tables: live.tables.len(), joins: live.joins.len() };
+    let summary = MergeSummary { added, removed: old.len(), tables: live.tables.len(), joins: live.joins.len(), lost_texts };
     (live, summary)
 }

@@ -667,3 +667,28 @@ async fn mode_add_keeps_the_stored_rule_about_the_case_of_names() {
                 AND json_array_length(doc_json, '$.tables')=2";
     assert_eq!(count(&app, rule), 1);
 }
+
+#[tokio::test]
+async fn the_answer_counts_the_typed_texts_of_columns_that_are_gone() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let first = "CREATE TABLE cust (id int, nm int, city int);";
+    let answer = put_file(&client, wid, "postgres", first.as_bytes()).await.ok();
+    assert_eq!(answer["lostDescriptions"], 0);
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    let typed = async |column: &str| {
+        let mut stored = knowledge(&client, wid).await;
+        let columns = stored["doc"]["tables"][0]["columns"].as_array_mut().unwrap();
+        columns.iter_mut().find(|c| c["name"] == column).unwrap()["meaning"] = "typed".into();
+        client.put(&path, &json!({ "version": stored["version"], "doc": stored["doc"] })).await.ok();
+    };
+
+    typed("nm").await;
+    let answer = add_file(&client, wid, "postgres", "CREATE TABLE cust (id int, city int);").await.ok();
+    assert_eq!(answer["lostDescriptions"], 1);
+
+    typed("city").await;
+    let answer = put_file(&client, wid, "postgres", b"CREATE TABLE cust (id int);").await.ok();
+    assert_eq!(answer["lostDescriptions"], 1);
+}

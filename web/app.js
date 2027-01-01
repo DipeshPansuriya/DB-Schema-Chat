@@ -490,7 +490,8 @@ function schemaFile(id, workspace, ai, done) {
   const [addRow, add] = way('Add tables from another file', 'Tables in the file are added or updated. All other tables stay.', true);
   const [replaceRow, replace] = way('Replace with another file', 'Tables that are not in the new file are removed, with their descriptions.', false);
   const modes = el('fieldset', { className: 'modes' }, el('legend', {}, 'What should this file do?'), addRow, replaceRow,
-    el('p', { className: 'muted' }, 'What you wrote is kept for tables and columns with the same name.'));
+    el('p', { className: 'muted' }, 'What you wrote is kept for tables and columns with the same name.'),
+    el('p', { className: 'muted' }, 'A description of a column that is not in the new file is removed.'));
   const [kindRow, dialect] = select('Database the SQL is for',
     [['', 'Choose one'], ['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], workspace.dialect ?? '');
   dialect.required = true;
@@ -525,6 +526,9 @@ function schemaFile(id, workspace, ai, done) {
     return callout('good', `${report.tables} tables, ${report.columns} columns and ${report.joins} joins read.`,
       ...[adding ? el('p', {}, `${report.added} tables added, ${report.updated} updated, ${report.kept} kept.`)
         : (report.added > 0 || report.removed > 0) && el('p', {}, `${report.added} tables added, ${report.removed} removed.`),
+        report.lostDescriptions > 0 && el('p', {}, report.lostDescriptions === 1
+          ? '1 description was on a column that is not in this file any more.'
+          : `${report.lostDescriptions} descriptions were on columns that are not in this file any more.`),
         listed('Tables left out', report.leftOut), listed('Statements not understood', report.skipped),
         listed('Keys or comments for something the file does not give', report.unknown),
         report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
