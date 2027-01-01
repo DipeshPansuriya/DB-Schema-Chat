@@ -1013,3 +1013,12 @@ fn the_used_list_follows_the_sql_while_it_is_edited() {
     let list = part("function usedInAnswer(", "async function ask(");
     assert!(list.contains("if (key === drawn) return;"));
 }
+
+#[test]
+fn a_long_file_name_in_a_badge_wraps() {
+    // A file name can be 200 characters with no space, and a join badge shows it.
+    let badge = APP_CSS.lines().find(|line| line.starts_with(".badge {")).expect("the badge rule");
+    assert!(!badge.contains("nowrap"), "{badge}");
+    assert!(badge.contains("max-width: 100%;"));
+    assert!(badge.contains("overflow-wrap: anywhere;"));
+}
