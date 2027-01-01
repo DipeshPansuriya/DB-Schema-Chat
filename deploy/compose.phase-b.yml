@@ -1,0 +1,174 @@
+name: dbchat
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  oom_score_adj: 800
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+# No route out and no host address on the bridge (Docker Engine 28 or later).
+x-closed: &closed
+  internal: true
+  enable_ipv6: false
+  driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}
+
+services:
+  seed:
+    <<: *common
+    image: "${APP_IMAGE:?}"
+    restart: "no"
+    user: "10001:10001"
+    entrypoint: ["cp", "/usr/share/dbsc-seed.sql", "/data/seed/seed.sql"]
+    healthcheck: {disable: true}
+    network_mode: none
+    volumes: ["data:/data"]
+    pids_limit: 16
+    mem_limit: 32m
+    memswap_limit: 32m
+    cpus: 0.25
+
+  db:
+    <<: *common
+    image: postgres:16.16-trixie@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+    user: "999:999"
+    depends_on: {seed: {condition: service_completed_successfully}}
+    # Temporary files go to their own memory area (/pgtmp), so they cannot fill the data area.
+    command:
+      - sh
+      - -c
+      - >-
+        cp /data/seed/seed.sql /docker-entrypoint-initdb.d/ &&
+        echo 'ln -s /pgtmp /var/lib/postgresql/data/base/pgsql_tmp' >/docker-entrypoint-initdb.d/10-tmp.sh &&
+        exec docker-entrypoint.sh postgres -c shared_buffers=32MB -c max_connections=20 -c work_mem=1MB
+        -c temp_file_limit=4MB -c hash_mem_multiplier=1 -c maintenance_work_mem=16MB -c jit=off
+        -c max_parallel_workers=0 -c max_parallel_maintenance_workers=0 -c autovacuum_max_workers=1
+        -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=64MB -c min_wal_size=32MB -c fsync=off
+    environment:
+      POSTGRES_PASSWORD: "${DEMO_PG_PASSWORD:?}"
+      POSTGRES_DB: shop
+      DEMO_RO_PASSWORD: "${DEMO_RO_PASSWORD:?}"
+    volumes: [{type: volume, source: data, target: /data/seed, read_only: true, volume: {subpath: seed}}]
+    tmpfs:
+      - /var/lib/postgresql/data:uid=999,gid=999,mode=0700,size=160m
+      - /pgtmp:uid=999,gid=999,mode=0700,size=48m
+      - /var/run/postgresql:uid=999,gid=999,size=1m
+      - /docker-entrypoint-initdb.d:uid=999,gid=999,size=1m
+      - /tmp:size=8m
+    # After the first success, 6 failures in a row stop the server; the restart policy then reloads it.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if pg_isready -q -h 127.0.0.1 -U postgres && timeout 4 psql -U postgres -d shop -Atqc 'select 1' >/dev/null;
+          then echo 0 >/tmp/bad; exit 0; fi; [ -e /tmp/bad ] || exit 1;
+          n=$$(($$(cat /tmp/bad)+1)); echo $$n >/tmp/bad; [ $$n -lt 6 ] || kill -QUIT 1; exit 1
+      interval: 10s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+    networks: [backend]
+    pids_limit: 100
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+
+  app:
+    <<: *common
+    image: "${APP_IMAGE:?}"
+    user: "10001:10001"
+    depends_on: {db: {condition: service_healthy}, engine: {condition: service_healthy}}
+    environment:
+      EngineHost: engine
+      EnginePort: "11434"
+      BindAddress: 0.0.0.0
+      PublicHost: "${PUBLIC_HOST:?}"
+      DataDir: /data/app
+      APP_MASTER_KEY: "${APP_MASTER_KEY:?}"
+      OwnerEmail: "${OwnerEmail:-}"
+      OwnerPassword: "${OwnerPassword:-}"
+    volumes: [{type: volume, source: data, target: /data/app, volume: {subpath: app}}]
+    tmpfs: ["/tmp:size=64m"]
+    networks: [front, backend]
+    pids_limit: 200
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+
+  # The model engine. No route out. Its model store is read-only; compose.phase-b-model.yml fills it once.
+  engine:
+    <<: *common
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    user: "10002:10002"
+    # First to be stopped when the server runs short of memory, and last in line for the processor.
+    oom_score_adj: 1000
+    cpu_shares: 128
+    environment:
+      HOME: /tmp
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_MODELS: /models
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NOPRUNE: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_MAX_QUEUE: "4"
+      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      # The runner's cache of earlier prompts grows past the memory limit with different questions: off.
+      LLAMA_ARG_CACHE_RAM: "0"
+    volumes: [{type: volume, source: data, target: /models, read_only: true, volume: {subpath: ollama}}]
+    tmpfs: ["/tmp:size=8m"]
+    # Lists the stored models; it does not load one.
+    healthcheck: {test: ["CMD", "ollama", "list"], interval: 30s, timeout: 10s, retries: 5, start_period: 30s}
+    networks: [backend]
+    pids_limit: 128
+    mem_limit: 1900m
+    memswap_limit: 1900m
+    cpus: 1.0
+
+  # The server's proxy cannot reach the app's networks; this forwards TCP to the app, and to nothing else.
+  relay:
+    <<: *common
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+    user: "65534:65534"
+    depends_on: {app: {condition: service_healthy}}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        echo '{"tcp":{"routers":{"r":{"rule":"HostSNI(`*`)","entryPoints":["in"],"service":"a"}},"services":{"a":{"loadBalancer":{"servers":[{"address":"app:5080"}]}}}}}' >/tmp/r.yml &&
+        exec traefik --entrypoints.in.address=:5080 --providers.file.filename=/tmp/r.yml --log.level=ERROR
+        --global.checknewversion=false --global.sendanonymoususage=false
+    tmpfs: ["/tmp:size=1m"]
+    healthcheck: {test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Host: 127.0.0.1:5080", "http://127.0.0.1:5080/health/ready"], interval: 15s, timeout: 5s, retries: 5, start_period: 10s}
+    networks: [edge, front]
+    pids_limit: 64
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dbchat_edge
+      - traefik.http.services.dbchat.loadbalancer.server.port=5080
+      - traefik.http.routers.dbchat.rule=Host(`${PUBLIC_HOST:?}`)
+      - traefik.http.routers.dbchat.entrypoints=websecure
+      - traefik.http.routers.dbchat.tls.certresolver=letsencrypt
+      - traefik.http.routers.dbchat.service=dbchat
+      - traefik.http.routers.dbchat.middlewares=dbchat-body
+      - traefik.http.routers.dbchat-auth.rule=Host(`${PUBLIC_HOST:?}`) && PathPrefix(`/api/auth`)
+      - traefik.http.routers.dbchat-auth.priority=1000
+      - traefik.http.routers.dbchat-auth.entrypoints=websecure
+      - traefik.http.routers.dbchat-auth.tls.certresolver=letsencrypt
+      - traefik.http.routers.dbchat-auth.service=dbchat
+      - traefik.http.routers.dbchat-auth.middlewares=dbchat-limit,dbchat-authbody
+      - traefik.http.middlewares.dbchat-limit.ratelimit.average=30
+      - traefik.http.middlewares.dbchat-limit.ratelimit.period=1m
+      - traefik.http.middlewares.dbchat-limit.ratelimit.burst=15
+      - traefik.http.middlewares.dbchat-authbody.buffering.maxRequestBodyBytes=16384
+      - traefik.http.middlewares.dbchat-body.buffering.maxRequestBodyBytes=1310720
+
+# edge: relay and server proxy. front: relay and app. backend: app, db and engine.
+networks:
+  edge: {name: dbchat_edge, internal: true}
+  front: *closed
+  backend: *closed
+volumes:
+  data: {name: dbchat-data}

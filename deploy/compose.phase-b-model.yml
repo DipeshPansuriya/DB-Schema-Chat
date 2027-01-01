@@ -1,0 +1,76 @@
+# One-time step before compose.phase-b.yml: puts the model file into its own part of the demo's volume.
+# A project of its own, so the running demo is not touched. Remove it after it has finished.
+name: dbchat-model
+x-common: &common
+  image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  oom_score_adj: 1000
+  logging: {driver: json-file, options: {max-size: 1m, max-file: "2"}}
+
+services:
+  # Makes the folder, owned by the engine's user.
+  folder:
+    <<: *common
+    user: "0:0"
+    cap_add: [CHOWN]
+    entrypoint: ["sh", "-c", "mkdir -p -m 0700 /data/ollama && chown 10002:10002 /data/ollama"]
+    network_mode: none
+    volumes: ["data:/data"]
+    pids_limit: 16
+    mem_limit: 32m
+    memswap_limit: 32m
+    cpus: 0.25
+
+  # The only container with a way out. Downloads about 986 MB the first time, and nothing when the model is there.
+  fetch:
+    <<: *common
+    user: "10002:10002"
+    depends_on: {folder: {condition: service_completed_successfully}}
+    environment:
+      HOME: /tmp
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_MODELS: /models
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NOPRUNE: "1"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        ollama serve >/tmp/serve.log 2>&1 &
+        n=0
+        until ollama list >/dev/null 2>&1; do
+          n=$$((n+1)); [ $$n -lt 60 ] || { cat /tmp/serve.log; exit 1; }; sleep 1
+        done
+        have() { ollama list | grep -q '^qwen2.5-coder:1.5b  *d7372fd82851 '; }
+        if have; then echo "model already there"; exit 0; fi
+        ollama pull qwen2.5-coder:1.5b
+        have || { echo "the downloaded model is not the tested version"; exit 1; }
+        echo "model stored"
+    volumes: [{type: volume, source: data, target: /models, volume: {subpath: ollama}}]
+    tmpfs: ["/tmp:size=16m"]
+    networks: [out]
+    pids_limit: 128
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+
+  # Stays up after the others, with no network, so the deploy tool can see that they finished.
+  done:
+    <<: *common
+    restart: unless-stopped
+    user: "10002:10002"
+    depends_on: {fetch: {condition: service_completed_successfully}}
+    entrypoint: ["sleep", "infinity"]
+    network_mode: none
+    pids_limit: 8
+    mem_limit: 16m
+    memswap_limit: 16m
+    cpus: 0.1
+
+networks:
+  out: {enable_ipv6: false}
+volumes:
+  data: {name: dbchat-data, external: true}

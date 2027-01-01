@@ -1,8 +1,17 @@
-# Hosted demo, phase A
+# Hosted demo
 
-The app and a sample PostgreSQL behind a TLS proxy (Traefik), no model. Design: [ADR 0005](../docs/adr/0005-hosted-demo.md).
-`compose.phase-a.yml` is the text sent to the server, at most 8192 characters (5,929 now). Variable names:
-`env.prod.example`. The server needs Docker Engine 28 or later and Compose 2.26 or later.
+The app and a sample PostgreSQL behind a TLS proxy (Traefik). Design: [ADR 0005](../docs/adr/0005-hosted-demo.md).
+Phase A has no model; phase B adds a small one in an engine container of the demo's own ([below](#phase-b-the-model)).
+The text sent to the server is one compose file, at most 8192 characters:
+
+| File | What | Characters |
+|---|---|---|
+| `compose.phase-a.yml` | the demo without a model | 5,929 |
+| `compose.phase-b-model.yml` | one-time project that downloads the model file | 2,497 |
+| `compose.phase-b.yml` | the demo with the model | 7,278 |
+
+Variable names: `env.prod.example` (phase B adds none). The server needs Docker Engine 28 or later and Compose 2.26 or
+later.
 
 ## Services
 
@@ -40,7 +49,8 @@ The app has its own, tighter limits per route. These are a second layer.
 
 One volume, two parts, mounted by subpath: `app` sees only `/data/app` (mode 0700), `db` sees only `/data/seed`,
 read-only. Only the one-shot `seed` service sees both. The server takes no bind mounts and the seed is kept out of the
-compose text, so it travels in the image. A changed seed needs a new image.
+compose text, so it travels in the image. A changed seed needs a new image. Phase B adds a third part, `ollama`, for
+the model file: only `engine` (read-only) and the one-time project use it, and `app` and `db` do not see it.
 
 PostgreSQL temporary files go to their own memory area of 48 MB, apart from the 160 MB data area (`pg_default`'s
 `pgsql_tmp` is a link to it). A statement that fills it fails; the data area is not touched. Both areas count
@@ -131,9 +141,58 @@ Before each deploy, save the project's current compose text and env text.
   the demo and may be removed with it. Remove the DNS record if it was made for this.
 - Later deploys: send the saved compose and env text again (the earlier `APP_IMAGE` digest). Keep `APP_MASTER_KEY`.
 
+## Phase B: the model
+
+Adds the service `engine` (Ollama, pinned by digest) with the model `qwen2.5-coder:1.5b`. The
+app gets `EngineHost=engine` (port 11434); `engine` is only on `backend`, with no published port. For an engine on
+another host the app downloads nothing and offers only the Light model.
+
+| Service | Limit | Notes |
+|---|---|---|
+| `engine` | 1900 MB, 1 CPU (low weight), 128 processes | user 10002, model store read-only, first to be stopped when memory runs short |
+
+| Engine setting | Value |
+|---|---|
+| Models loaded, requests at a time | 1 and 1, at most 4 waiting |
+| Model unloaded when idle | after 5 minutes (the app's own setting wins, see below) |
+| Context size | 8192 |
+| Cloud features | off (`OLLAMA_NO_CLOUD`) |
+| Cache of earlier prompts (`LLAMA_ARG_CACHE_RAM`) | off: with it on, a few different long questions used up the memory |
+
+### Order
+
+1. Build and push the app image that knows `EngineHost`, put its digest in `APP_IMAGE`, and deploy
+   `compose.phase-a.yml` with it. Check that the demo works as before.
+2. Read the server's memory and disk. The limits of phase B must fit beside what is already running, and the model file
+   needs about 1 GB of disk. Do not go on if the deploy tool's memory check fails.
+3. Deploy `compose.phase-b-model.yml` as a project of its own, `dbchat-model`. It makes the folder `ollama` in the
+   volume and downloads the model (986 MB), then `fetch` exits with 0. It refuses a download that is not the tested
+   version. Run again, it finds the model and downloads nothing. Remove the project once `fetch` has exited with 0; the
+   volume stays.
+4. Deploy `compose.phase-b.yml` as the demo's project, with the same env text. Wait until `engine` is healthy.
+5. Sign in as the owner. In AI setup choose the Light model. In Settings, Advanced, set **Processor threads** to 1 and
+   **Keep the model loaded** to `5m`, and leave **Context size** at 8192. These are saved in the app; no setting of the
+   compose sets them. A larger context does not fit the memory limit.
+
+### Check
+
+- `engine` is healthy, was not restarted, and has no out-of-memory stop after several different questions.
+- A new question gets an answer. Note how long the first and the later ones take.
+- `engine` reaches nothing outside.
+- A few idle minutes after the last question the memory of `engine` is low again.
+- Saved questions still work, also while a question is being answered.
+
+### Back to phase A
+
+Deploy `compose.phase-a.yml` again with the same env text, then check that no `engine` container is left. Accounts,
+history and saved questions are kept. The model file stays in the volume, unused.
+
 ## Not yet proven
 
-Tried on a local Docker (Engine 29) with a local proxy, not on a server:
+Phase B was tried on a local Docker on ARM only as far as the engine and the one-time project with the model already
+there. Still to be seen on the server: the download itself, memory and speed on x86, and the app with the engine.
+
+Phase A was tried on a local Docker (Engine 29) with a local proxy before its deploy:
 
 - The server's proxy reaching `relay` over the internal `edge` network, and the routers, limits and certificate there.
 - The networks without a host address on the server's Docker. An Engine older than 28 ignores the option without an
