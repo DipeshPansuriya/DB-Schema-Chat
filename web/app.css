@@ -208,7 +208,7 @@ dialog h3 { margin-top: var(--s3); }
 
 /* The shared popup parts (popup.js). The "!" button and the short explanation behind it. */
 .info-tip { display: inline-flex; vertical-align: middle; margin-inline: var(--s1); }
-button.info-button { position: relative; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; flex: none; border-radius: 50%; color: var(--muted); font-size: var(--fs-s); font-weight: 700; line-height: 1; }
+button.info-button { position: relative; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; flex: none; border-radius: 50%; color: var(--muted); font-size: var(--fs-m); font-weight: 700; line-height: 1; }
 button.info-button:hover, button.info-button[aria-expanded=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .info-pop { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(20rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: var(--s3) var(--s4); background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r2); box-shadow: var(--shadow); font: 400 var(--fs-m)/var(--lh) var(--font); letter-spacing: normal; text-align: left; text-transform: none; white-space: normal; overflow-wrap: anywhere; }
 .info-pop > span { display: block; }
