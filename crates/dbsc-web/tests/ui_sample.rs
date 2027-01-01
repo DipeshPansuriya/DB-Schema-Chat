@@ -43,7 +43,8 @@ fn with_sql(call: &str) -> Value {
     ))
 }
 
-const BY_CITY: &str = "SELECT c_city, count(*) AS customer_count FROM public.cust_mst GROUP BY c_city ORDER BY customer_count DESC";
+const BY_CITY: &str =
+    "SELECT c_city, count(*) AS customer_count FROM public.cust_mst GROUP BY c_city ORDER BY customer_count DESC";
 
 #[test]
 fn the_line_of_the_card_says_what_was_done_with_the_short_description_of_a_column() {
@@ -92,4 +93,30 @@ fn the_latest_answer_of_an_opened_chat_reads_its_rows_once_by_the_run_of_the_but
     assert!(load.contains("const again = log.lastElementChild?.rerun;"), "{load}");
     assert!(load.contains("if (!ok && mine === loads) earlier.hidden = false;"), "{load}");
     assert_eq!(APP_JS.matches("rerun()").count() + APP_JS.matches("again()").count(), 1);
+}
+
+#[test]
+fn a_recent_question_says_when_in_words() {
+    let script = format!(
+        "{}\nconst now = new Date(2026, 5, 20, 12, 0);\nconst ago = (d, h = 12, m = 0) => timeWords(new Date(2026, 5, d, h, m).toISOString(), now);\n\
+         process.stdout.write(JSON.stringify([ago(20, 12, 0), ago(20, 11, 59), ago(20, 11, 50), ago(20, 9), ago(19, 23), ago(17), ago(13), ago(6), ago(1), timeWords('', now), timeWords('nonsense', now)]));\n",
+        marked("time in words"),
+    );
+    assert_eq!(
+        node(&script),
+        json!([
+            "just now",
+            "1 minute ago",
+            "10 minutes ago",
+            "3 hours ago",
+            "Yesterday",
+            "3 days ago",
+            "Last week",
+            "6 Jun 2026",
+            "1 Jun 2026",
+            "",
+            ""
+        ])
+    );
+    has(&["[w.name, timeWords(c.lastAt, new Date())].filter(Boolean).join(', ')"]);
 }

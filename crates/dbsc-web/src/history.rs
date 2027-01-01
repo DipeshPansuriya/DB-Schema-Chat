@@ -23,9 +23,19 @@ const NAME: usize = 80;
 
 pub(crate) async fn conversations(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
     let db = app.store.connect()?;
-    let mut statement =
-        db.prepare("SELECT id, title, pinned FROM conversations WHERE workspace_id=?1 ORDER BY pinned DESC, id DESC LIMIT 20")?;
-    let list = statement.query_map([wid], |r| Ok(chat_item(r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
+    // `lastAt`: when the latest question of the chat was asked.
+    let mut statement = db.prepare(
+        "SELECT id, title, pinned,
+         COALESCE((SELECT created_at FROM messages WHERE conversation_id=conversations.id ORDER BY id DESC LIMIT 1), created_at)
+         FROM conversations WHERE workspace_id=?1 ORDER BY pinned DESC, id DESC LIMIT 20",
+    )?;
+    let list = statement
+        .query_map([wid], |r| {
+            let mut chat = chat_item(r.get(0)?, r.get(1)?, r.get(2)?);
+            chat["lastAt"] = r.get::<_, String>(3)?.into();
+            Ok(chat)
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(list).into_response())
 }
 

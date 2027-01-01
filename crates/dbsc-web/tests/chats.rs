@@ -286,3 +286,24 @@ async fn only_the_own_chat_is_renamed_or_pinned() {
     assert_eq!(list(&client, wid).await, [(cid, "Mine".to_string(), false)]);
     assert_eq!(list(&stranger, strange_wid).await, [(strange_cid, "Theirs".to_string(), false)]);
 }
+
+#[tokio::test]
+async fn the_list_says_when_each_chat_was_last_asked_in() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let (cid, turns) = chat(&app, wid, "Orders", 2);
+    let (empty, _) = chat(&app, wid, "Nothing yet", 0);
+    let db = app.store.connect().unwrap();
+    db.execute("UPDATE conversations SET created_at='2026-01-01T00:00:00Z'", []).unwrap();
+    db.execute("UPDATE messages SET created_at='2026-02-02T00:00:00Z' WHERE id=?1", [turns[0]]).unwrap();
+    db.execute("UPDATE messages SET created_at='2026-03-03T00:00:00Z' WHERE id=?1", [turns[1]]).unwrap();
+
+    let list = client.get(&format!("/api/workspaces/{wid}/conversations")).await.ok();
+    assert_eq!(
+        list,
+        json!([
+            { "id": empty, "title": "Nothing yet", "pinned": false, "lastAt": "2026-01-01T00:00:00Z" },
+            { "id": cid, "title": "Orders", "pinned": false, "lastAt": "2026-03-03T00:00:00Z" },
+        ])
+    );
+}

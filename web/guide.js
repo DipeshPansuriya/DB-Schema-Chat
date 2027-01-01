@@ -1,5 +1,27 @@
 // First steps and the sample: workspaces() in workspaces.js calls firstSteps(); what it returns goes above the list.
 
+// ---- time in words ----
+// How long ago a time from the server was, as a person says it; '' for none.
+function timeWords(at, now) {
+  const then = new Date(at || NaN);
+  if (Number.isNaN(then.getTime())) return '';
+  const minutes = Math.floor((now - then) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
+  // Calendar days, so that last night is "Yesterday" in the morning.
+  const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const days = day(now) - day(then);
+  if (days === 0) {
+    const hours = Math.floor(minutes / 60);
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+  }
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return 'Last week';
+  return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+// ---- end of time in words ----
+
 // ---- first steps state ----
 // Read from what the app holds now; nothing of it is stored.
 // `open`: the ready workspace to ask in; else `next`: the one that still needs its database. `last`: the one visited last.

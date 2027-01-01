@@ -78,7 +78,7 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | DELETE /workspaces/{wid}/examples/{id} | | 204; 404 when the workspace has no row with this id |
 | GET /workspaces/{wid}/progress | | `{running, stage, chars, seconds, attempt, typicalSeconds}` ([Progress](#progress)) |
 | POST /workspaces/{wid}/run | messageId, sql | AskResponse (user-edited SQL or re-run); 409 `BUSY` as for `/ask` |
-| GET /workspaces/{wid}/conversations | | `[{id, title, pinned}]`, 20 at most: the pinned ones first, then the rest, each newest first |
+| GET /workspaces/{wid}/conversations | | `[{id, title, pinned, lastAt}]`, 20 at most: the pinned ones first, then the rest, each newest first; `lastAt` is when the latest question of the chat was asked |
 | GET /workspaces/{wid}/conversations/{cid} | | messages without rows `[{conversationId, messageId, userText, status, sql, explanation, question, assumptions, options, model, details, rating, checkedSql?}]`; `rating` is `"up"`, `"down"` or `null` |
 | PUT /workspaces/{wid}/conversations/{cid} | title?, pinned? (one or both) | `{id, title, pinned}` ([Names, pins and ratings](#names-pins-and-ratings)) |
 | PUT /workspaces/{wid}/conversations/{cid}/messages/{mid}/rating | rating: `"up"`, `"down"` or `null` | `{messageId, rating}` ([Names, pins and ratings](#names-pins-and-ratings)) |

@@ -138,7 +138,8 @@ async function workspaces(view) {
     }
     fillRecent(recent.slice(0, 5).map(c => {
       const w = c.workspace;
-      const words = [el('span', { className: 'q' }, c.title), el('span', { className: 'muted small' }, w.name)];
+      const words = [el('span', { className: 'q' }, c.title),
+        el('span', { className: 'muted small' }, [w.name, timeWords(c.lastAt, new Date())].filter(Boolean).join(', '))];
       // The chat itself when its number is known, else its question in the box of Chat.
       return el('li', {}, c.id ? el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)
         : askLink(w.id, {}, () => askInChat(w.id, c.title), ...words));
