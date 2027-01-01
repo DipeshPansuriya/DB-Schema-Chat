@@ -1653,6 +1653,9 @@ function described(name, item, origin, workspace, save) {
   return el('div', { className: 'column' }, el('div', { className: 'name' }, el('code', {}, name)), body);
 }
 
+// Reading names takes longer than the text is long (each unclosed `[` is read to the end), so a very long one is left.
+const longestNamedSql = 20000;
+
 // Under an answer: the tables its SQL names, each opening in place. `sql` is read again when the person edits it.
 // `after` is what follows a saved change.
 function usedInAnswer(id, sql, workspace, known, after) {
@@ -1702,7 +1705,13 @@ function usedInAnswer(id, sql, workspace, known, after) {
     return joins.length ? [el('h3', {}, 'Joins'), el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
   };
   const draw = () => {
-    const { tables, gone } = namedInSql(sql(), known.doc);
+    const text = sql();
+    if (text.length > longestNamedSql) {
+      node.hidden = false;
+      node.replaceChildren(el('p', { className: 'muted' }, 'This SQL is too long to list its names.'));
+      return;
+    }
+    const { tables, gone } = namedInSql(text, known.doc);
     const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
     const joinBox = el('div', { hidden: true }, ...joinsOf(tables));
     const toggles = tables.map((t, i) => {

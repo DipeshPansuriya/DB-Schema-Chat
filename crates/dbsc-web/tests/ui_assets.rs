@@ -992,3 +992,12 @@ fn a_draft_not_run_shows_the_checked_sql() {
     assert!(!block.contains("highlight(answer.sql)"));
     assert!(block.contains("copyButton(() => editor.value)"));
 }
+
+#[test]
+fn a_very_long_sql_text_is_not_read_for_names() {
+    has(&["const longestNamedSql = 20000;", "'This SQL is too long to list its names.'"]);
+    // The length is looked at before the text is read.
+    let draw = part("function usedInAnswer(", "async function ask(");
+    let limit = draw.find("text.length > longestNamedSql").expect("the limit");
+    assert!(limit < draw.find("namedInSql(text, known.doc)").expect("the reading"));
+}
