@@ -86,8 +86,8 @@ fn a_question_asked_on_home_is_sent_once_and_a_recent_one_only_opens() {
         "el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)",
         "askInChat(w.id, c.title)",
         // Typed, picked from the tiles, or "Run again": sent, and a second press while leaving sends nothing more.
-        "once(() => askInChat(chosen.id, words, told))",
-        "once(() => askInChat(open.id, text, told))",
+        "once(() => askFromHome(chosen.id, words, told ? goes.textContent : '', asking))",
+        "once(() => askFromHome(open.id, text, told ? goes.textContent : '', tiles))",
         "runAgain(q.workspace.id, q.question, savedBox)",
         "if (sent) return;",
         "if (!words) return input.focus();",
@@ -189,4 +189,15 @@ fn run_again_sends_by_itself_only_when_the_ai_is_on_this_computer() {
     );
     // The person has left Home meanwhile: nothing pulls them to Chat.
     assert_eq!(pressed("ai = local; await runAgain(7, 'q', { isConnected: false });"), "[]");
+}
+
+#[test]
+fn a_press_on_home_sends_only_when_the_line_on_screen_still_holds() {
+    let line = "const line = 'Small AI, on this computer';";
+    assert_eq!(
+        pressed(&format!("{line} for (ai of states) await askFromHome(7, 'q', line, screen);")),
+        r#"[[7,"q",true],[7,"q",false],[7,"q",false],[7,"q",false]]"#
+    );
+    // No line on screen yet: the words go to Chat unsent.
+    assert_eq!(pressed("ai = local; await askFromHome(7, 'q', '', screen);"), r#"[[7,"q",false]]"#);
 }

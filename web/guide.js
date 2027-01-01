@@ -87,6 +87,13 @@ async function runAgain(id, question, screen) {
   const now = await whereNow(id).catch(() => null);
   if (screen.isConnected) askInChat(id, question, now?.stays === true);
 }
+
+// The ask box and the tiles send only when the line that was on screen at the press still holds. `shown`: that line,
+// '' when there was none yet.
+async function askFromHome(id, question, shown, screen) {
+  const now = await whereNow(id).catch(() => null);
+  if (screen.isConnected) askInChat(id, question, shown !== '' && now?.line === shown);
+}
 // ---- end of where a press goes ----
 
 // The main thing on Home: one box that asks the chosen workspace, and questions to start with. `ready`: the workspaces
@@ -106,7 +113,8 @@ function askBox(ready, open, read) {
   if (where) where.value = String(open.id);
   const send = el('button', { type: 'submit', className: 'primary' }, icon('send'), el('span', {}, 'Ask'));
   const asking = el('form', { className: 'askform' }, where || el('span', { className: 'where', title: open.name }, open.name), input, send);
-  // Where the question goes is said before the press. Until it is known, a press only takes the words to Chat.
+  // Where the question goes is said before the press. Until it is known, or when it has changed since, a press only
+  // takes the words to Chat.
   const goes = el('p', { className: 'muted small', role: 'status' });
   let told = false;
   const sayWhere = async open => {
@@ -120,7 +128,7 @@ function askBox(ready, open, read) {
     event.preventDefault();
     const words = input.value.trim();
     if (!words) return input.focus();
-    once(() => askInChat(chosen.id, words, told));
+    once(() => askFromHome(chosen.id, words, told ? goes.textContent : '', asking));
   });
   const note = el('p', { className: 'muted small', hidden: !fromFile(open) }, 'Tables from a file: you get the SQL, not the numbers.');
   const tiles = el('div', { className: 'asks', role: 'group', ariaLabel: 'Questions to start with' });
@@ -133,7 +141,7 @@ function askBox(ready, open, read) {
     if (open !== chosen) return;
     const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
     const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
-    tiles.replaceChildren(...texts.map(text => button(text, 'chip', 'chat', () => once(() => askInChat(open.id, text, told)))));
+    tiles.replaceChildren(...texts.map(text => button(text, 'chip', 'chat', () => once(() => askFromHome(open.id, text, told ? goes.textContent : '', tiles)))));
   };
   sayWhere(open).catch(() => {});
   showStarters(open).catch(() => {});
