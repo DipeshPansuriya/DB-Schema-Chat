@@ -27,7 +27,7 @@ Base `http://127.0.0.1:5080/api`. JSON. Sign-in is the cookie `dbsc` together wi
 
 **A sign-in that ends while its request goes on** (the account is turned off, gets a new password, changes its password or signs out): `ask` (also with a saved answer), `run`, `POST examples` and `PUT views` check again where SQL is sent, and `ask` also before each model call and after the model has answered. Then: 401 `UNAUTHORIZED`, no SQL is sent and, for a waiting question, no model is asked and nothing is stored. A statement already in the database ends by itself. Every signed-in route with a body (JSON or upload) also checks again once the body has arrived: a sign-in that ended while it was on its way is 401 `UNAUTHORIZED`, nothing is stored and no database is reached. Accepted limit: a sign-in that ends after the body was read, while the app waits for the database (`PUT connection`, `POST introspect`) or reads an upload's content, still stores the result.
 
-Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED` (401); `FORBIDDEN`, `REGISTRATION_CLOSED`, `ACCOUNT_OFF` (403); `NOT_FOUND` (404); `REQUEST_TIMEOUT`, `UPLOAD_TIMEOUT` (408); `EMAIL_TAKEN`, `HAS_CONNECTION`, `STALE`, `BUSY`, `CLOUD_CHANGED` (409); `TOO_LARGE` (413); `DEMO_LIMIT` (422, public mode); `TOO_MANY`, `CLOUD_LIMIT` (429); `ACCOUNT_CAN_WRITE`, `CLOUD_MODEL`, `CLOUD_NO_KEY`, `NO_CONNECTION`, `NO_SCHEMA`, `BAD_FILE`, `OTHER_DATABASE`, `VIEW_INVALID`, `NOT_SAVEABLE`, `NO_MODEL`, `MODEL_NOT_READY`, `CANNOT_DOWNLOAD` (422); `ERROR` (500); `DB_UNREACHABLE`, `ENGINE_NOT_RUNNING`, `MODEL_ERROR` (502).
+Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED` (401); `FORBIDDEN`, `REGISTRATION_CLOSED`, `ACCOUNT_OFF` (403); `NOT_FOUND` (404); `REQUEST_TIMEOUT`, `UPLOAD_TIMEOUT` (408); `EMAIL_TAKEN`, `HAS_CONNECTION`, `STALE`, `BUSY`, `CLOUD_CHANGED`, `TOO_MANY_PINS` (409); `TOO_LARGE` (413); `DEMO_LIMIT` (422, public mode); `TOO_MANY`, `CLOUD_LIMIT` (429); `ACCOUNT_CAN_WRITE`, `CLOUD_MODEL`, `CLOUD_NO_KEY`, `NO_CONNECTION`, `NO_SCHEMA`, `BAD_FILE`, `OTHER_DATABASE`, `VIEW_INVALID`, `NOT_SAVEABLE`, `NO_MODEL`, `MODEL_NOT_READY`, `CANNOT_DOWNLOAD` (422); `ERROR` (500); `DB_UNREACHABLE`, `ENGINE_NOT_RUNNING`, `MODEL_ERROR` (502).
 
 | Method and path | Body | Returns |
 |---|---|---|
@@ -71,14 +71,16 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | POST /ai/load | | 202, prewarm |
 | GET /ai/options | | `{options, defaults, canChange}`; `canChange` is true for the owner |
 | PUT /ai/options | contextTokens, maxOutputTokens, keepAlive, think, gpuLayers, threads, modelTimeoutSeconds, maxRepairs | Owner only. The saved options; other fields are ignored |
-| POST /workspaces/{wid}/ask | conversationId?, question, replyTo?, notice?, cloudModel?, cloudValues? | AskResponse; `notice`, `cloudModel` and `cloudValues` are sent when the screen says the question goes to the cloud ([Cloud models](#cloud-models)); 409 `BUSY` while the user's previous question or run goes on, or while 4 database runs are going on in the app (this one can come after the model has answered; a run whose request was dropped counts until its statement has ended on the server or its time limit has passed); 409 `STALE` when the connection, catalog, knowledge or settings of the workspace changed while the question waited for or was with the model, and 404 when the workspace was deleted meanwhile: nothing is run or stored; 401 `UNAUTHORIZED` when the sign-in ended meanwhile (see above) |
+| POST /workspaces/{wid}/ask | conversationId?, question, replyTo?, tables?, notice?, cloudModel?, cloudValues? | AskResponse; `tables` [names the tables to use](#picked-tables); `notice`, `cloudModel` and `cloudValues` are sent when the screen says the question goes to the cloud ([Cloud models](#cloud-models)); 409 `BUSY` while the user's previous question or run goes on, or while 4 database runs are going on in the app (this one can come after the model has answered; a run whose request was dropped counts until its statement has ended on the server or its time limit has passed); 409 `STALE` when the connection, catalog, knowledge or settings of the workspace changed while the question waited for or was with the model, and 404 when the workspace was deleted meanwhile: nothing is run or stored; 401 `UNAUTHORIZED` when the sign-in ended meanwhile (see above) |
 | POST /workspaces/{wid}/examples | messageId, sql? or question, sql | 201 `{id, question, period, replaced}`: marked correct, or typed in with its SQL ([Saved queries](#saved-queries)); 400 `INVALID`; 404; 409 `BUSY`; 422 `NOT_SAVEABLE`, `NO_CONNECTION` or `NO_SCHEMA` |
 | GET /workspaces/{wid}/examples | | `[{id, question, sql, period, createdAt, problem}]`, newest first |
 | DELETE /workspaces/{wid}/examples/{id} | | 204; 404 when the workspace has no row with this id |
 | GET /workspaces/{wid}/progress | | `{running, stage, chars, seconds, attempt, typicalSeconds}` ([Progress](#progress)) |
 | POST /workspaces/{wid}/run | messageId, sql | AskResponse (user-edited SQL or re-run); 409 `BUSY` as for `/ask` |
-| GET /workspaces/{wid}/conversations | | `[{id, title}]`, last 20 |
-| GET /workspaces/{wid}/conversations/{cid} | | messages without rows `[{conversationId, messageId, userText, status, sql, explanation, question, assumptions, options, model, details, checkedSql?}]` |
+| GET /workspaces/{wid}/conversations | | `[{id, title, pinned}]`, 20 at most: the pinned ones first, then the rest, each newest first |
+| GET /workspaces/{wid}/conversations/{cid} | | messages without rows `[{conversationId, messageId, userText, status, sql, explanation, question, assumptions, options, model, details, rating, checkedSql?}]`; `rating` is `"up"`, `"down"` or `null` |
+| PUT /workspaces/{wid}/conversations/{cid} | title?, pinned? (one or both) | `{id, title, pinned}` ([Names, pins and ratings](#names-pins-and-ratings)) |
+| PUT /workspaces/{wid}/conversations/{cid}/messages/{mid}/rating | rating: `"up"`, `"down"` or `null` | `{messageId, rating}` ([Names, pins and ratings](#names-pins-and-ratings)) |
 | GET /workspaces/{wid}/audit?take=100 | | `[{at, sql, verdict, reason, rowCount, ms, model}]`, take 1 to 500 |
 | GET /health/ready | | 200 `{status: "ready"}`, no sign-in (also at the root path `/health/ready`) |
 
@@ -87,6 +89,20 @@ No route takes a model file, URL or engine address from the client. A blocked or
 **Database servers (PLAN.md 12.3, F7).** An account that is not the owner reaches only a host and port that a saved connection of the owner uses (host as text without the case of its ASCII letters, port as a number). Else 403 `FORBIDDEN` "Ask the person who installed the app to connect this server first.", before anything is sent to a server. In public mode the database and user must also be those of that saved connection of the owner, letter for letter, and the message is "In this demo only the sample connection can be used.". This holds on `PUT connection`, `POST introspect`, `ask`, `run`, `PUT views` and `POST examples`. A question that waits for the model is checked again before its SQL runs. The routes that only check SQL (`GET knowledge`, `GET examples`) reach no server and are not limited.
 
 The owner is the account with the lowest user id (the first one registered). Every other account gets 403 `FORBIDDEN` "Only the first account on this computer can do this." on the routes marked "Owner only". The owner's account cannot be turned off or reset by a route, and no route deletes an account; it may still read `/ai` and `/ai/options`, call `/ai/load` and ask ([ADR 0004](adr/0004-security-fix-round.md), N1). The engine's port on `127.0.0.1` is the setting `EnginePort` (project `.env` or environment, default 11434), read once at start. Its host is the setting `EngineHost` ([below](#an-engine-on-another-host)). Still open: a local program that takes that port first receives the prompts.
+
+## Names, pins and ratings
+
+A person does this with their own chats only: another account's workspace, a chat of another workspace, and a `{mid}` that is not an answer of `{cid}` are 404 `NOT_FOUND`. It is the same in public mode.
+
+**Name and pin.** `title` is 1 to 80 characters (Unicode characters, counted after the ends are trimmed) on one line; `pinned` is `true` or `false`. A field that is left out or `null` keeps its value. A call with both is done whole or not at all. 400 `INVALID`: "Type a name.", "A name is at most 80 characters.", "A name cannot hold line breaks or other control characters.", "Send a name, a pin or both." (a value of the wrong type is 400 too). A workspace has at most 10 pinned chats: an 11th is 409 `TOO_MANY_PINS` "You can pin 10 chats. Unpin one first." Pinning a pinned chat again is accepted.
+
+**Rating.** `rating` must be there: `"up"`, `"down"`, or `null`, which takes it back. Anything else is 400 `INVALID` "A rating is up, down or null." The rating is kept with the turn and returned with the chat. It is put into no prompt.
+
+## Picked tables
+
+`tables` of `POST /workspaces/{wid}/ask` is optional: 1 to 4 table names as `"schema.table"`. Left out or `null`, the question is answered as before. With it, these tables are the ones sent, with the joins between them, their parents and code tables; nothing is asked back and no saved answer is used. 400 `INVALID`, with no model call: "Choose 1 to 4 tables." or "These tables changed. Reload the page." (a name that is no table of the stored knowledge, or one that is excluded).
+
+**Repair on SQL Server.** When the check refused a `LIMIT` and the model is asked again (`maxRepairs` above 0), that second call also says: "SQL Server has no LIMIT. Write SELECT TOP (10) ... , not LIMIT 10."
 
 ## An engine on another host
 
