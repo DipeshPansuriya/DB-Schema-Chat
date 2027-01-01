@@ -35,8 +35,9 @@ fn a_free_answer_is_a_draft() {
     has(&[
         // A saved answer is not free: it gets none of the draft texts.
         "const free = answer.model !== 'saved';",
-        "free && answer.status === 'answered' ? ['Draft', 'warn']",
-        "if (free) reply.append(el('p', { className: 'muted' },",
+        "free && answer.status === 'answered' ? ['Draft: check before you use the numbers', 'warn']",
+        // The long form of the note, the last lines of Details; the mark stays on the card.
+        "if (free) keep.append(el('p', { className: 'muted small' },",
         "'Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.'",
         "'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'",
         "if (free && hard.test(asked)) reply.append(callout('warn',",
@@ -69,14 +70,14 @@ fn after_a_save_the_button_stays_off_and_the_link_has_the_focus() {
         "action.disabled = spent;",
         "replaced ? 'Saved. It replaced an older saved question.'",
     ]);
-    assert!(matches(r"'See saved questions'\);[\s\S]{0,300}link\.focus\(\);", APP_JS));
+    has(&["'See saved questions'"]);
+    assert!(matches(r"const link = savedLink\(\);[\s\S]{0,300}link\.focus\(\);", APP_JS));
 }
 
 #[test]
 fn notes3292_run_this_sql_has_a_cancel() {
     // The same button, signal and outcome as the Cancel of a question: a dropped call, then "Cancelled.".
-    let run = &APP_JS[APP_JS.find("button('Run this SQL'").unwrap()
-        ..APP_JS.find("return el('details', { className: 'sql' }, el('summary', {}, 'Show SQL')").unwrap()];
+    let run = part("button('Run this SQL'", "return { node: el('section', { className: 'sql' }");
     for text in [
         "const cancel = new AbortController();",
         "button('Cancel', 'small', null, () => cancel.abort())",
@@ -98,10 +99,11 @@ fn notes3292_the_usual_line_hides_once_the_time_is_passed() {
 fn e2e3387_a_saved_answer_has_one_badge_and_no_assumed_heading() {
     for text in [
         "const checked = !free && answer.status === 'answered';",
-        "!checked && badge(label, tone)",
-        "!free && badge('Saved answer', checked ? 'good' : 'accent')",
+        "if (!checked) reply.append(badge(label, tone));",
+        "if (!free) reply.append(checked ? '' : ' ', badge('Saved answer', checked ? 'good' : 'accent'));",
         // The line about the saved query is not something the AI assumed.
-        "free && el('strong', {}, 'Assumed')",
+        "el('h3', {}, free ? 'Assumed' : 'About this query')",
+        "if (assumed && free) {",
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
@@ -115,12 +117,13 @@ fn a_narrow_window_wraps_a_wide_value() {
 #[test]
 fn nc_sql_that_is_not_run_has_no_run_no_result_and_no_save() {
     has(&[
-        "not_run: ['Draft, not run', 'warn']",
+        "not_run: ['Draft: not run', 'warn']",
         "'Not run: this workspace has no database connection.'",
-        // No Run button without a connection; the SQL is open and can be copied.
+        // No Run button without a connection; the SQL is on the card and can be copied.
         "const noRun = !workspace.hasConnection;",
-        "!noRun && run, toggle, copyButton(() => editor.value)",
-        "block.open = answer.status === 'not_run';",
+        "sqlCopy(() => editor.value), toggle, !noRun && run, link.node",
+        "if (block.onCard) reply.append(block.onCard);",
+        "const onCard = answer.status === 'not_run' ? el('pre', {}, highlight(shown)) : null;",
     ]);
     // The result table needs columns, and a not run answer has none; so has the save.
     assert!(part("function resultTable(", "function outcome(").contains("if (!answer.columns?.length) return null;"));
@@ -194,7 +197,7 @@ fn a_draft_not_run_shows_the_checked_sql() {
     assert!(block.contains("el('pre', {}, highlight(shown))"));
     assert!(block.contains("value: shown,"));
     assert!(!block.contains("highlight(answer.sql)"));
-    assert!(block.contains("copyButton(() => editor.value)"));
+    assert!(block.contains("sqlCopy(() => editor.value)"));
 }
 
 #[test]
@@ -226,9 +229,9 @@ fn a_draft_says_that_the_row_limit_is_added_when_it_runs() {
 fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
     // "Read from" names the tables of the answer's own SQL, and the answer of a run does not name them.
     let show = part("const chooseTables = ", "return { turn, details: panel };");
-    assert!(show.contains("const lead = text && el('p', { className: 'lead' }, text);"));
+    assert!(show.contains("const lead = text && el('p', { className: 'said' }, text);"));
     assert!(show.contains("const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };"));
-    assert!(show.contains("sqlBlock(answer, after, first, () => redraw(), ran, link)"));
+    assert!(show.contains("sqlBlock(answer, first, () => redraw(), ran, link, { after, runSlot, results })"));
     // Told before the request, so that the old line is not left over an error or the new rows.
     let block = part("const sqlBlock = ", "const chooseTables = ");
     assert!(block.contains("const asShown = editor.value;"));
@@ -239,8 +242,10 @@ fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
 #[test]
 fn the_line_is_muted_text_that_follows_an_edit_and_stays_off_a_refused_answer() {
     assert!(APP_JS.contains("function sqlMeaning({ answer, sql, known })"));
-    assert!(APP_JS.contains("className: 'muted sql-meaning'"));
-    assert!(APP_JS.contains("`What the SQL does: ${text}.`"));
+    assert!(APP_JS.contains("el('p', { className: 'sql-meaning' })"));
+    // The words stand over the line as a heading, as in the approved sample.
+    assert!(APP_JS.contains("'What the SQL does' : 'SQL'"));
+    assert!(APP_JS.contains("`${text[0].toUpperCase()}${text.slice(1)}.`"));
     assert!(APP_JS.contains("['blocked', 'failed', 'cannot_answer'].includes(answer.status)"));
     assert!(APP_CSS.contains(".sql-meaning"));
 }
@@ -270,4 +275,41 @@ fn thumbs_send_the_rating_and_keep_its_state() {
         assert!(body.contains(words), "{words}");
     }
     assert!(matches(r"\.rate button\[aria-pressed=true\] \{", APP_CSS));
+}
+
+/// docs/NEW-LOOK.md 3.4: the result, one plain line, quiet tabs and thumbs on the card; the rest in Details.
+#[test]
+fn the_card_is_short_and_the_rest_stands_in_details() {
+    let card = part("function answerCard(", "return { turn, details: panel };");
+    let order = ["reply.append(after);", "reply.append(lead);", "el('div', { className: 'links' }, tabs, opener, rating)"];
+    let at: Vec<usize> = order.iter().map(|text| card.find(text).unwrap_or_else(|| panic!("{text}"))).collect();
+    assert!(at.is_sorted(), "{at:?}");
+    for text in [
+        // The SQL, the tables it used, the table choice and what keeps the result are Details, not the card.
+        "panel.append(block.node);",
+        "panel.append(el('section', {}, used, choice ?? ''), keep);",
+        "keep.append(el('summary', {}, el('h3', {}, 'Keep the result')), keepRows);",
+        "opener.dataset.open = 'details';",
+        "button('See what was assumed'",
+        "const facts = modelFacts(answer.details);",
+    ] {
+        assert!(card.contains(text), "{text}");
+    }
+    has(&["el('div', { className: 'bubble' }", "el('span', { className: 'avatar', ariaHidden: 'true' }"]);
+}
+
+#[test]
+fn a_reopened_chat_offers_the_run_on_the_card() {
+    has(&[
+        "'Results are not stored. Run the SQL to see them again.'",
+        "runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)))",
+    ]);
+}
+
+#[test]
+fn a_question_saved_from_this_page_is_not_offered_to_save_again() {
+    let save = part("function correct(", "function stageText(");
+    for text in ["savedHere.has(key)", "savedHere.add(key)", "'Saved. '", "className = 'ghost'"] {
+        assert!(save.contains(text), "{text}");
+    }
 }

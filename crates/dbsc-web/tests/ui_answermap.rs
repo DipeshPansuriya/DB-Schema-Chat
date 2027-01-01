@@ -326,23 +326,22 @@ fn the_map_is_a_hidden_picture_with_a_list_that_says_the_same() {
     let map = drawn(&joined_shop(), "SELECT * FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN cust_mst c ON c.c_nm = o.sts");
     let said = texts(&map);
     for line in [
-        "How these tables join",
+        "How the tables join",
         "ord_ln.o_id → ord_hdr.o_id, foreign key, used here",
         "ord_hdr.c_id → cust_mst.c_id, confirmed, not used here",
         "The SQL also joins cust_mst.c_nm to ord_hdr.sts. That join is not stored.",
     ] {
         assert!(said.lines().any(|l| l == line), "{line}\n{said}");
     }
-    let (mut pictures, mut items) = (Vec::new(), Vec::new());
-    tagged(&map, "svg", &mut pictures);
+    let (mut pictures, mut rows, mut items) = (Vec::new(), Vec::new(), Vec::new());
+    tagged(&map, "div", &mut pictures);
+    tagged(&map, "p", &mut rows);
     tagged(&map, "li", &mut items);
-    // A lying and an upright picture for each row, of which the style sheet shows one.
-    assert_eq!((pictures.len(), items.len()), (4, 2));
-    assert!(pictures.iter().all(|svg| svg["set"]["aria-hidden"] == "true"));
-    // The join that is not stored has no line: one line and its arrow for each stored join in each picture.
-    let mut paths = Vec::new();
-    tagged(&map, "path", &mut paths);
-    assert_eq!(paths.len(), 8);
+    // One picture, not read out, with a row for each stored join: the join that is not stored has none.
+    let pictured = pictures.iter().find(|div| div["ariaHidden"] == "true").expect("a hidden picture");
+    assert_eq!((pictured["inside"].as_array().unwrap().len(), items.len()), (2, 2));
+    assert!(texts(pictured).contains("ord_ln\no_id to o_id\nforeign key, used here\nord_hdr\n"), "{}", texts(pictured));
+    assert!(!texts(pictured).contains("c_nm"), "{}", texts(pictured));
 }
 
 #[test]
@@ -358,10 +357,12 @@ fn one_table_has_no_map_and_more_than_eight_have_the_list_only() {
     assert_eq!(facts(&doc, &sql(8))["picture"], json!(true));
     assert_eq!(facts(&doc, &sql(9))["picture"], json!(false));
     let map = drawn(&doc, &sql(9));
-    let (mut pictures, mut items) = (Vec::new(), Vec::new());
-    tagged(&map, "svg", &mut pictures);
+    let (mut rows, mut items, mut lists) = (Vec::new(), Vec::new(), Vec::new());
+    tagged(&map, "p", &mut rows);
     tagged(&map, "li", &mut items);
-    assert_eq!((pictures.len(), items.len()), (0, 8));
+    tagged(&map, "ul", &mut lists);
+    assert!(rows.iter().all(|p| p["className"] == "muted"), "no picture rows");
+    assert_eq!((items.len(), lists[0]["className"].as_str()), (8, Some("")));
 }
 
 #[test]

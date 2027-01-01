@@ -48,7 +48,7 @@ function answerMapFacts(tables, sql, doc) {
     const { word, line } = mapJoin(join);
     const mark = !pairs ? '' : used.has(either(from, to)) ? 'used here' : 'not used here';
     const [fromName, toName] = [label(from), label(to)];
-    return { from: fromName, to: toName, columns: `${from.column} → ${to.column}`, word, line, used: mark,
+    return { from: fromName, to: toName, columns: `${from.column} to ${to.column}`, word, line, used: mark,
       text: [`${fromName}.${from.column} → ${toName}.${to.column}`, word, mark].filter(Boolean).join(', ') };
   });
 
@@ -70,21 +70,11 @@ function answerMapFacts(tables, sql, doc) {
   return { rows, alone, notes, picture: tables.length <= answerMapMost };
 }
 
-// A picture of one shape ('wide' or 'tall', of which answermap.css shows one). The list says the same in words.
-function answerMapSvg(shape, width, height, ...parts) {
-  return resultsSvg('svg', { class: shape, width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, ...parts);
-}
-
-// A row lying: box, line with the columns above and the words below, box. And standing, for a narrow card.
+// A row of the picture: table, the columns and what is known of the join, table. The list beside it says the same.
 function answerMapRow({ from, to, columns, word, line, used }) {
   const words = [word, used].filter(Boolean).join(', ');
-  return el('div', { className: used === 'not used here' ? 'answermap-row answermap-unused' : 'answermap-row' },
-    answerMapSvg('answermap-wide', 520, 52,
-      mapBox(1, 11, 150, 30, [from]), mapLine([[151, 26], [369, 26]], line), mapBox(369, 11, 150, 30, [to]),
-      resultsLabel(260, 18, 'middle', columns, 210), resultsLabel(260, 43, 'middle', words, 210)),
-    answerMapSvg('answermap-tall', 262, 120,
-      mapBox(1, 1, 260, 30, [from]), mapLine([[24, 31], [24, 89]], line), mapBox(1, 89, 260, 30, [to]),
-      resultsLabel(36, 55, 'start', columns, 224), resultsLabel(36, 73, 'start', words, 224)));
+  return el('p', { className: `answermap-row ${line}${used === 'not used here' ? ' answermap-unused' : ''}` },
+    el('code', {}, from), el('span', { className: 'answermap-how' }, columns, words && el('small', {}, words)), el('code', {}, to));
 }
 
 // Returns the map as one element, or nothing when there is none. Called again after a join is marked.
@@ -93,11 +83,11 @@ function answerMap(tables, sql, doc) {
   if (!facts) return null;
   const { rows, alone, notes, picture } = facts;
   return el('div', { className: 'answermap' },
-    el('h3', {}, 'How these tables join'),
-    picture && el('div', {}, ...rows.map(answerMapRow),
-      ...alone.map(({ name }) => el('div', { className: 'answermap-row' },
-        answerMapSvg('answermap-alone', 152, 32, mapBox(1, 1, 150, 30, [name]))))),
-    el('ul', {}, ...[...rows, ...alone].map(entry => el('li', {}, entry.text))),
+    el('h3', {}, 'How the tables join'),
+    picture && el('div', { className: 'answermap-picture', ariaHidden: 'true' }, ...rows.map(answerMapRow),
+      ...alone.map(({ name }) => el('p', { className: 'answermap-row' }, el('code', {}, name)))),
+    // With a picture the list is read out only.
+    el('ul', { className: picture ? 'answermap-said' : '' }, ...[...rows, ...alone].map(entry => el('li', {}, entry.text))),
     ...notes.map(note => el('p', { className: 'muted' }, note)));
 }
 // ---- end of answer map ----

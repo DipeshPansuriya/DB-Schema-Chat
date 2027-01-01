@@ -61,16 +61,18 @@ fn a_chart_is_offered_by_rule_and_drawn_without_a_library() {
     // 2 to 50 rows, one label column, at least one number column.
     assert!(js.contains("answer.rows.length < 2 || answer.rows.length > 50"));
     assert!(js.contains("labels.length !== 1 || !numbers.length"));
-    // The table is the default, and stays for a screen reader while the chart shows.
-    for text in ["'Table'", "'Chart'", "'Show'", "ariaPressed", "results-unseen", "'No numbers to draw.'"] {
+    // The chart is shown first, and the table stays for a screen reader while it shows.
+    for text in ["'Table'", "'Chart'", "'Show'", "ariaSelected", "results-unseen", "'No numbers to draw.'", "show(true);"] {
         assert!(js.contains(text), "{text}");
     }
     assert!(js.contains("`The chart shows the first ${answer.rows.length} rows only.`"));
     assert!(js.contains("createElementNS") && !js.contains("innerHTML") && !js.contains(".style."));
-    // Flat on a narrow screen, and drawn again when the width changes.
-    assert!(js.contains("matchMedia('(max-width: 48rem)')") && js.contains("ResizeObserver"));
+    // Bars lie flat at every width, as in the approved sample, and are drawn again when the width changes.
+    assert!(js.contains("const draw = rule.line ? resultsLine : resultsFlat;") && js.contains("ResizeObserver"));
+    // From 64rem the chart and its table stand side by side.
+    assert!(js.contains("matchMedia('(min-width: 64rem)')") && APP_CSS.contains(".result.results-charted {"));
     // Colours come from the tokens, so the chart follows the light and the dark theme.
-    for token in [".results-chart rect", "fill: var(--accent)", "fill: var(--text)", "stroke: var(--line-strong)"] {
+    for token in [".results-chart .results-bar", "fill: var(--accent)", "fill: var(--text)", "stroke: var(--line-strong)"] {
         assert!(APP_CSS.contains(token), "{token}");
     }
 }

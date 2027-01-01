@@ -1,13 +1,11 @@
-/* The answer map in "Used in this answer" (answermap.js). */
-.answermap { container-type: inline-size; margin-bottom: var(--s3); }
-.answermap svg { display: block; max-width: 100%; height: auto; }
-.answermap svg text { font-size: var(--fs-s); }
-.answermap-row { margin-bottom: var(--s2); }
-.answermap-row svg > text { fill: var(--text); }
-.answermap-unused svg > text { fill: var(--muted); }
-.answermap svg.answermap-tall { display: none; }
-@container (max-width: 32.5rem) {
-  .answermap svg.answermap-wide { display: none; }
-  .answermap svg.answermap-tall { display: block; }
-}
-.answermap ul { margin: 0 0 var(--s2); padding-left: var(--s4); overflow-wrap: anywhere; }
+/* The answer map in "Used in this answer" (answermap.js), as the sample draws a join: table, columns, table. */
+.answermap { margin-bottom: var(--s3); overflow-wrap: anywhere; }
+.answermap-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.answermap-row code { border: 1px solid var(--line-strong); border-radius: var(--r1); padding: var(--s1) var(--s3); }
+.answermap-how { font-size: var(--fs-s); }
+.answermap-how small { color: var(--muted); }
+.answermap-row.map-guess code { border-style: dashed; }
+.answermap-row.map-wrong code { border-color: var(--bad); }
+.answermap-unused code, .answermap-unused .answermap-how { color: var(--muted); }
+.answermap-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.answermap ul:not(.answermap-said) { margin: 0 0 var(--s2); padding-left: var(--s4); }

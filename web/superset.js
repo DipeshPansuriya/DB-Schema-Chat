@@ -52,7 +52,7 @@ function supersetButton(settings, sql) {
 
 // The place of the link under one answer. It is hidden while the SQL box holds another text than the link was made for.
 function supersetSlot(settings) {
-  const node = el('div', {});
+  const node = el('div', { className: 'superset-slot' });
   let made; // the text of the box the link belongs to
   let now; // the text of the box
   const follow = () => { node.hidden = now !== made; };

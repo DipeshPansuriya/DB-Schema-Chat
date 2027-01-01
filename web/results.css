@@ -1,48 +1,99 @@
-/* The answer card and what belongs to it. */
-.answer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-bubble); padding: var(--s4); box-shadow: var(--shadow); overflow-wrap: anywhere; }
-.answer > .badge { margin-bottom: var(--s3); }
-.answer.clarify { border-color: var(--accent); }
-.answer.blocked, .answer.failed { border-color: var(--bad); }
-.lead { font-size: var(--fs-l); }
-.assumed { font-size: var(--fs-s); color: var(--muted); margin-bottom: var(--s3); }
-.assumed ul { margin: var(--s1) 0 0; padding-left: var(--s4); }
-.result { margin: var(--s4) 0; }
-figcaption { display: flex; gap: var(--s3); align-items: center; margin-top: var(--s2); font-size: var(--fs-s); color: var(--muted); }
-.used { margin-top: var(--s3); }
-.used .chips { align-items: center; margin-bottom: var(--s2); }
-.used h3 { margin-top: var(--s3); }
-.used-table { border-left: 3px solid var(--line); padding-left: var(--s3); margin-bottom: var(--s3); }
-.used .column { grid-template-columns: minmax(7rem, 1fr) 2.4fr auto; align-items: start; }
-.used .column p { margin: 0; }
-.used textarea { font-family: inherit; }
-/* Download, copy and chart (results.js). */
-.result figcaption { flex-wrap: wrap; }
-.results-tools { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-left: auto; }
-.result { position: relative; }
-.results-views { display: inline-grid; margin-bottom: var(--s2); }
+/* The answer card and Details, as in the approved sample. */
+.answer { display: flex; gap: var(--s2); align-items: flex-start; margin-bottom: var(--s4); overflow-wrap: anywhere; }
+.avatar { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: var(--r-avatar); background: var(--avatar-bg); color: var(--avatar-text); }
+.bubble { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-bubble); padding: var(--s4); box-shadow: var(--shadow); }
+:root[data-style="friendly"] .bubble { border-color: transparent; }
+.answer.blocked .bubble, .answer.failed .bubble { border-color: var(--bad); }
+.small { font-size: var(--fs-s); }
+.bubble .callout { margin: var(--s2) 0 0; }
+.said { margin: var(--s3) 0 0; max-width: 75ch; }
+.bubble > pre { margin: var(--s3) 0 var(--s2); line-height: 1.55; }
+.bubble .chips { margin-bottom: var(--s2); }
+.answer-rerun { margin-top: var(--s2); }
+button.answer-assumed { display: flex; margin: var(--s1) 0 0 calc(-1 * var(--s3)); }
+/* The row of quiet buttons under a line: under the result, and under the SQL. */
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-top: var(--s2); border-top: 1px solid var(--line); padding-top: var(--s2); }
+/* The text of a quiet button starts on the same edge as the text above it. */
+.links > button.ghost:first-child, .links > .results-tabslot:empty + button.ghost { margin-left: calc(-1 * var(--s3)); }
+.results-tabslot, .results-tabs { display: contents; }
+.results-tabs button[aria-selected="true"] { background: var(--sunken); color: var(--text); font-weight: 700; }
+/* A row with the Details button alone: from 80rem Details is beside the conversation and the row would be empty. */
+@media (min-width: 80rem) { .links.links-open { display: none; } }
+.answer-add { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); font-size: var(--fs-s); }
+
+/* Details. */
+.answer-details { overflow-wrap: anywhere; }
+.answer-details > section, .answer-details > .keep { padding: var(--s3) var(--s4); }
+.answer-details h3 { margin: 0 0 var(--s2); }
+.answer-details section > ul { margin: 0; padding-left: var(--s4); }
+.answer-details pre, .answer-details .sql textarea { margin: 0; line-height: 1.55; }
+.answer-details .links > form .actions { margin: 0; gap: var(--s2); }
+.keep > summary { min-height: var(--tap); line-height: var(--tap); }
+.keep h3 { display: inline; }
+.keep .links { border: 0; margin: 0; padding: 0; }
+.keep > p { margin-top: var(--s2); }
+.results-tools { display: contents; }
+
+/* The result: table, and chart before it. */
+.result { position: relative; margin: var(--s2) 0 0; }
+.result .scroll { border: 0; border-radius: 0; }
+.result tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+figcaption { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s2); font-size: var(--fs-s); color: var(--muted); }
 /* Behind the chart the table is still read out. */
 .result .results-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
-.results-title { font-size: var(--fs-s); font-weight: 600; margin-bottom: var(--s2); }
+.results-canvas { max-height: 24rem; overflow: auto; }
 .results-canvas svg { display: block; max-width: 100%; }
 .results-chart .field { max-width: 16rem; margin-bottom: var(--s2); }
+.results-chart text { fill: var(--text); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.results-flat text { dominant-baseline: central; }
+.results-chart .results-value { font-weight: 700; }
 /* The edge round each letter keeps a value readable where the line passes under it. */
-.results-chart text { fill: var(--text); font-size: var(--fs-s); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
-.results-chart rect, .results-chart circle { fill: var(--accent); }
+.results-over text { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.results-chart .results-bar, .results-chart circle { fill: var(--accent); }
 .results-chart line { stroke: var(--line-strong); }
-.results-chart path { fill: none; stroke: var(--accent); stroke-width: 2; }
-/* Thumbs: the pressed one takes the accent. */
-.rate { margin-top: var(--s3); font-size: var(--fs-s); }
-.rate .toolbar { align-items: center; margin-top: 0; }
-.rate p { margin: var(--s2) 0 0; }
-.rate p:empty { margin: 0; }
+.results-over > path { fill: none; stroke: var(--accent); stroke-width: 2; }
+@media (min-width: 64rem) {
+  /* A chart and its table side by side: no switching between them. */
+  .result.results-charted { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s2) var(--s5); align-items: start; }
+  .result.results-charted > figcaption { grid-column: 1 / -1; margin-top: 0; }
+  .result.results-charted > .results-chart[hidden] { display: block !important; }
+  .result.results-charted > .scroll { position: static; width: auto; height: auto; overflow: auto; clip-path: none; }
+  /* The table has the smaller part: its words wrap, so that the numbers stay in sight. */
+  .result.results-charted td { white-space: normal; }
+  .results-tabs { display: none; }
+}
+
+/* Used in this answer. */
+.used-row { margin-bottom: var(--s2); }
+button.used-name { min-height: 0; padding: 0; border: 0; background: transparent; font-family: var(--mono); font-size: var(--fs-s); font-weight: 400; text-decoration: underline dotted; text-underline-offset: 3px; vertical-align: baseline; text-align: left; overflow-wrap: anywhere; }
+@media (pointer: coarse), (max-width: 40rem) { button.used-name { min-height: var(--tap); } }
+.used-table { border-left: 3px solid var(--line); padding-left: var(--s3); margin-bottom: var(--s3); }
+.used h3:not(:first-child) { margin-top: var(--s4); }
+.used .column { grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--s1); }
+.used .column p { margin: 0; }
+.used textarea { font-family: inherit; }
+
+/* Thumbs, at the right of the row; the words after a press take a line of their own. */
+.rate { display: contents; }
+.rate .toolbar { margin: 0 0 0 auto; gap: var(--s1); flex-wrap: nowrap; }
+.rate p { flex-basis: 100%; margin: 0; }
+.rate p:empty { display: none; }
+button.results-icon { width: var(--tap); padding: 0; flex: none; }
 .rate button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-/* "Open in Superset" under an answer: the link and its line wrap on a phone. */
-.superset { margin: var(--s2) 0 0; font-size: var(--fs-s); overflow-wrap: anywhere; }
-.superset textarea:not([hidden]) { display: block; width: 100%; margin-top: var(--s2); font-family: var(--mono); }
-.sql-meaning { margin: var(--s2) 0; overflow-wrap: anywhere; }
+/* "Open in Superset": a quiet button in the row under the SQL, its warning on the next line. */
+.superset-slot, .superset { display: contents; }
+.superset > a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--muted); font-size: var(--fs-s); font-weight: 500; text-decoration: none; }
+.superset > a:hover { background: var(--sunken); color: var(--text); }
+.superset > span { order: 1; flex-basis: 100%; font-size: var(--fs-s); overflow-wrap: anywhere; }
+.superset > span:empty { display: none; }
+.superset textarea:not([hidden]) { order: 2; display: block; width: 100%; margin-top: var(--s2); font-family: var(--mono); }
+.sql-meaning { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+  .avatar { display: none; }
+  .bubble { padding: var(--s3); }
+  .rate .toolbar { margin-left: 0; }
+}
 @media (max-width: 48rem) {
   /* A long value wraps in its cell, so that the table is not cut. */
   .result td { white-space: normal; overflow-wrap: anywhere; min-width: 6rem; }
-  .answer { padding: var(--s4); }
-  .used .column { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 }

@@ -297,7 +297,8 @@ fn settings_and_chat_use_the_part_and_only_the_checked_text() {
     assert!(chat.contains("link.put(answer.checkedSql, asShown);"));
     assert!(chat.contains("link.put(result.checkedSql, sql);"));
     assert!(chat.contains("editor.addEventListener('input', () => link.typed(editor.value));"));
-    assert!(chat.contains("block, link.node, after"));
+    // The link stands under the SQL, in Details.
+    assert!(chat.contains("!noRun && run, link.node"));
     // The part takes no SQL of its own, and never asks Superset to run it.
     assert!(!part().contains("answer.sql") && !part().contains("autorun"));
     assert!(APP_CSS.contains(".superset {"));

@@ -319,8 +319,9 @@ function usedInAnswer(id, sql, workspace, known, after) {
     const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
     drawMap(tables, text);
     const joinBox = el('div', { hidden: true }, ...joinsOf(tables));
-    const toggles = tables.map((t, i) => {
-      const toggle = button(t.item.name, 'chip', null, async () => {
+    // A line for each table: its name, which opens it in place, and what it holds.
+    const rows = tables.map((t, i) => {
+      const toggle = button(t.item.name, 'used-name', null, async () => {
         const open = panels[i].hidden;
         if (open) {
           // Read again at each opening: another screen or tab may have changed a text.
@@ -338,12 +339,17 @@ function usedInAnswer(id, sql, workspace, known, after) {
         joinBox.hidden = panels.every(p => p.hidden);
       });
       toggle.setAttribute('aria-expanded', 'false');
-      return toggle;
+      const meaning = (t.view ? t.item : tableIn(known.doc, t.item))?.meaning;
+      return [el('p', { className: 'used-row' }, toggle, meaning ? ` ${meaning}` : ''), panels[i]];
     });
+    // One table and no join in the text: nothing was joined, and that is said.
+    const alone = tables.length === 1 && !gone.length && !/\bjoin\b/i.test(text);
     node.replaceChildren(...[
-      toggles.length > 0 && el('div', { className: 'chips' }, el('span', { className: 'muted' }, 'Used:'), ...toggles),
-      mapBox, ...panels, joinBox, done,
-      ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', notStored)),
+      tables.length + gone.length > 0 && el('h3', {}, 'Used in this answer'),
+      ...rows.flat(), ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', notStored)),
+      alone && el('h3', {}, 'How the tables join'),
+      alone && el('p', { className: 'muted small' }, 'One table was enough, so nothing was joined.'),
+      mapBox, joinBox, done,
     ].filter(Boolean));
     node.hidden = !tables.length && !gone.length;
   };

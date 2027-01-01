@@ -1,5 +1,5 @@
-// Download, copy and chart: resultTable() in answer.js calls resultTools() with each drawn result.
-// Only the rows already on the screen are used.
+// Download, copy and chart: resultTable() in answer.js calls resultTools() with each drawn result, and answerCard()
+// places what it leaves on the figure (resultsTabs, resultsKeep). Only the rows already on the screen are used.
 
 // A spreadsheet reads a cell that starts like this as a formula, also after spaces. A plain number stays a number.
 const resultsFormula = /^\s*[=+\-@＝＋－＠]|^ *[\t\r]/;
@@ -47,10 +47,10 @@ function resultsButtons(answer) {
   const names = answer.columns.map(c => c.name);
   const shown = answer.rows.length;
   const said = el('span', { role: 'status' });
-  const download = button(answer.truncated ? `Download CSV (first ${shown} rows)` : 'Download CSV', 'ghost small', null,
+  const download = button(answer.truncated ? `Download CSV (first ${shown} rows)` : 'Download CSV', 'ghost', null,
     () => resultsSave(resultsFileName(new Date(), answer.truncated ? shown : 0), resultsCsv(names, answer.rows)));
   let clear;
-  const copy = button('Copy table', 'ghost small', 'copy', async () => {
+  const copy = button('Copy table', 'ghost', null, async () => {
     clearTimeout(clear);
     try {
       await navigator.clipboard.writeText(resultsTsv(names, answer.rows));
@@ -102,37 +102,40 @@ function resultsLabel(x, y, anchor, text, room) {
     cut && resultsSvg('title', {}, text));
 }
 
-// Bars lying flat: label, bar, value on one line each.
-function resultsFlat(points, width) {
-  const row = 24;
-  const labelRoom = Math.min(resultsWidest(points.map(p => p.label)), width * 0.35);
-  const valueRoom = Math.min(resultsWidest(points.map(p => p.text)), width * 0.35);
-  const scale = resultsScale(points.map(p => p.value), Math.max(40, width - labelRoom - valueRoom));
-  const zero = labelRoom + scale(0);
-  const shapes = points.flatMap((p, i) => [
-    resultsLabel(0, i * row + 16, 'start', p.label, labelRoom - 8),
-    p.value !== null && resultsSvg('rect', { x: Math.min(zero, labelRoom + scale(p.value)), y: i * row + 4,
-      width: Math.abs(scale(p.value) - scale(0)), height: row - 8 }),
-    resultsLabel(width, i * row + 16, 'end', p.text, valueRoom),
-  ]);
-  return [points.length * row, [...shapes, resultsSvg('line', { x1: zero, x2: zero, y1: 0, y2: points.length * row })]];
+// A size token of the style sheet in pixels.
+const resultsToken = name => {
+  const root = getComputedStyle(document.documentElement);
+  const value = root.getPropertyValue(name).trim();
+  return parseFloat(value) * (value.endsWith('rem') ? parseFloat(root.fontSize) : 1);
+};
+
+// A bar from the zero line to its value, rounded at the value's end only.
+function resultsBar(zero, end, top, height) {
+  const way = end < zero ? -1 : 1;
+  const round = Math.min(resultsToken('--bar-end'), height / 2, Math.abs(end - zero));
+  return resultsSvg('path', { class: 'results-bar', d: `M${zero} ${top}H${end - way * round}`
+    + `Q${end} ${top} ${end} ${top + round}V${top + height - round}Q${end} ${top + height} ${end - way * round} ${top + height}H${zero}Z` });
 }
 
-// Upright bars, where each has room for its value.
-function resultsUpright(points, width) {
-  const plot = 180, top = 20, height = 260, slot = width / points.length;
-  const scale = resultsScale(points.map(p => p.value), plot);
-  const y = value => top + plot - scale(value);
+// Bars lying flat: label, bar, value on one line each. The sizes are those of the approved sample: a 72 px label
+// column, a 40 px value column, 8 px between, rows of 28 px with 4 px between.
+function resultsFlat(points, width) {
+  const row = 28, step = 32, gap = 8, bar = resultsToken('--bar');
+  const labelRoom = Math.min(Math.max(72, resultsWidest(points.map(p => p.label))), width * 0.35) + gap;
+  const valueRoom = Math.min(Math.max(40, resultsWidest(points.map(p => p.text))), width * 0.35) + gap;
+  const scale = resultsScale(points.map(p => p.value), Math.max(40, width - labelRoom - valueRoom));
+  const zero = labelRoom + scale(0);
   const shapes = points.flatMap((p, i) => {
-    const middle = i * slot + slot / 2;
+    const middle = i * step + row / 2;
+    const value = resultsLabel(width, middle, 'end', p.text, valueRoom);
+    value.setAttribute('class', 'results-value');
     return [
-      p.value !== null && resultsSvg('rect', { x: i * slot + slot * 0.2, y: Math.min(y(0), y(p.value)),
-        width: slot * 0.6, height: Math.abs(y(p.value) - y(0)) }),
-      resultsLabel(middle, p.value < 0 ? y(p.value) + 16 : y(p.value ?? 0) - 6, 'middle', p.text, slot),
-      resultsLabel(middle, height - 6, 'middle', p.label, slot - 8),
+      resultsLabel(0, middle, 'start', p.label, labelRoom - gap),
+      p.value !== null && resultsBar(zero, labelRoom + scale(p.value), middle - bar / 2, bar),
+      value,
     ];
   });
-  return [height, [...shapes, resultsSvg('line', { x1: 0, x2: width, y1: y(0), y2: y(0) })]];
+  return [points.length * step - (step - row), shapes];
 }
 
 // A line over dates. A null value leaves a gap. Values and dates are written as often as they fit.
@@ -163,23 +166,29 @@ function resultsPicture(answer, rule, column, width) {
   if (points.every(p => p.value === null)) return el('p', { className: 'muted' }, 'No numbers to draw.');
   // Dates run from left to right, whichever way the query sorted them.
   if (rule.line) points.sort((a, b) => a.label.localeCompare(b.label));
-  const narrow = matchMedia('(max-width: 48rem)').matches;
-  const roomEach = Math.max(56, resultsWidest(points.map(p => p.text)));
-  const draw = rule.line ? resultsLine : !narrow && points.length * roomEach <= width ? resultsUpright : resultsFlat;
+  const draw = rule.line ? resultsLine : resultsFlat;
   const [height, shapes] = draw(points, width);
-  return resultsSvg('svg', { viewBox: `0 0 ${width} ${height}`, width, height, role: 'img',
+  return resultsSvg('svg', { class: rule.line ? 'results-over' : 'results-flat', viewBox: `0 0 ${width} ${height}`,
+    width, height, role: 'img',
     'aria-label': `${answer.columns[column].name} by ${answer.columns[rule.label].name}` }, ...shapes.filter(Boolean));
 }
 
-// The "Table" and "Chart" buttons. The table is the default; behind the chart it stays for a screen reader.
+// From here the chart and the table stand side by side (results.css) and there is nothing to switch.
+const resultsWide = matchMedia('(min-width: 64rem)');
+resultsWide.addEventListener('change', () => {
+  for (const table of document.querySelectorAll('.results-charted .scroll')) {
+    table.tabIndex = resultsWide.matches || !table.classList.contains('results-unseen') ? 0 : -1;
+  }
+});
+let resultsCharts = 0; // for the ids that join each tab to its view
+
+// The "Chart" and "Table" tabs. The chart is shown first; the table stays for a screen reader behind it.
 function resultsChart(figure, answer, rule) {
   const table = figure.querySelector('.scroll');
   let column = rule.numbers[0];
   let width = 0;
-  const title = el('p', { className: 'results-title' });
   const canvas = el('div', { className: 'results-canvas' });
   const draw = () => {
-    title.textContent = `${answer.columns[column].name} by ${answer.columns[rule.label].name}`;
     if (width) canvas.replaceChildren(resultsPicture(answer, rule, column, width));
   };
   let chooser = null;
@@ -188,8 +197,11 @@ function resultsChart(figure, answer, rule) {
     input.addEventListener('change', () => { column = Number(input.value); draw(); });
     chooser = label;
   }
-  const chart = el('div', { className: 'results-chart', hidden: true }, chooser, title, canvas,
-    answer.truncated && el('p', { className: 'muted' }, `The chart shows the first ${answer.rows.length} rows only.`));
+  const number = ++resultsCharts;
+  const chart = el('div', { className: 'results-chart', id: `results-chart-${number}` }, chooser, canvas,
+    answer.truncated && el('p', { className: 'muted small' }, `The chart shows the first ${answer.rows.length} rows only.`));
+  chart.setAttribute('role', 'tabpanel');
+  table.id = `results-table-${number}`;
   // Also called when the chart is first shown, and when a phone is turned.
   new ResizeObserver(() => {
     const now = canvas.clientWidth;
@@ -197,23 +209,40 @@ function resultsChart(figure, answer, rule) {
     width = now;
     draw();
   }).observe(canvas);
+  const tabs = [['Chart', chart.id], ['Table', table.id]].map(([word, controls], i) => {
+    const tab = button(word, 'ghost', null, () => show(i === 0));
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', controls);
+    return tab;
+  });
   const show = charted => {
     chart.hidden = !charted;
     table.classList.toggle('results-unseen', charted);
-    table.tabIndex = charted ? -1 : 0;
-    asTable.ariaPressed = String(!charted);
-    asChart.ariaPressed = String(charted);
+    table.tabIndex = charted && !resultsWide.matches ? -1 : 0;
+    tabs.forEach((tab, i) => {
+      const on = (i === 0) === charted;
+      tab.ariaSelected = String(on);
+      tab.tabIndex = on ? 0 : -1;
+    });
   };
-  const asTable = button('Table', '', null, () => show(false));
-  const asChart = button('Chart', '', null, () => show(true));
-  show(false);
-  figure.prepend(el('div', { className: 'segmented results-views', role: 'group', ariaLabel: 'Show the result as' }, asTable, asChart));
-  table.after(chart);
+  const list = el('span', { className: 'results-tabs', ariaLabel: 'Show the result as' }, ...tabs);
+  list.setAttribute('role', 'tablist');
+  list.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const other = tabs[tabs[0].tabIndex === 0 ? 1 : 0];
+    other.click();
+    other.focus();
+  });
+  show(true);
+  figure.classList.add('results-charted');
+  figure.resultsTabs = list;
+  table.before(chart);
 }
 
 function resultTools(figure, answer) {
   if (!answer.rows?.length) return;
-  figure.querySelector('figcaption').append(resultsButtons(answer));
+  figure.resultsKeep = resultsButtons(answer);
   const rule = resultsChartRule(answer);
   if (rule) resultsChart(figure, answer, rule);
 }

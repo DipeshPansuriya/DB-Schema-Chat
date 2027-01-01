@@ -1,4 +1,4 @@
-// "What the SQL does": show() in chat.js calls sqlMeaning() for an answer with SQL; returns [line above "Show SQL", redraw].
+// "What the SQL does": answerCard() calls sqlMeaning() for an answer with SQL; returns [line over the SQL, redraw].
 // ---- what the SQL does ----
 // Built by rule from the SQL text, never by the model. Every part of the text must be understood: anything else, a
 // sub-query, UNION or WITH among it, gives no line at all, because a missing line is better than a wrong one.
@@ -512,11 +512,12 @@ function sqlRead(sql, doc, pairsOnly) {
 
 function sqlMeaning({ answer, sql, known }) {
   if (['blocked', 'failed', 'cannot_answer'].includes(answer.status)) return;
-  const line = el('p', { className: 'muted sql-meaning' });
+  const line = el('p', { className: 'sql-meaning' });
   const draw = () => {
     const text = sqlInWords(sql(), known.doc);
     line.hidden = !text;
-    line.textContent = text ? `What the SQL does: ${text}.` : '';
+    // The heading over this line says what it is (answer.js).
+    line.textContent = text ? `${text[0].toUpperCase()}${text.slice(1)}.` : '';
   };
   draw();
   return [line, draw];
