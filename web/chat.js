@@ -171,6 +171,7 @@ async function ask(view, id, next) {
     const cancel = new AbortController();
     const [waiting, done] = waitingFor(id, text, youBubble, cancel, where.here, where.cloud.far);
     log.append(waiting);
+    place();
     waiting.style.scrollMarginBottom = `${send.offsetHeight}px`; // keeps Cancel above the fixed question box
     waiting.scrollIntoView({ block: 'end' });
     try {
@@ -218,6 +219,7 @@ async function ask(view, id, next) {
     chat.number = pick.value ? Number(pick.value) : null;
     empty.hidden = !!chat.number;
     chatChanged?.();
+    place();
     // A new chat offers what was saved since the screen was opened.
     if (!chat.number) { offer(await savedList()); return; }
     try {
@@ -317,27 +319,25 @@ async function ask(view, id, next) {
     flow].filter(Boolean));
   const talk = el('div', { className: 'talk' }, area, send);
   view.append(el('div', { className: 'chatwrap' }, chats, talk, panel.node));
-  // A new chat has the large starter questions under its welcome. A short one has them over the conversation, as long
-  // as the page needs no scroll for them; then the row above the question box stands in their place.
-  const room = () => {
-    if (!view.isConnected) return removeEventListener('resize', room);
-    const short = log.childElementCount > 0 || sample.childElementCount > 0;
-    if (!short) flow.append(tiles);
-    else if (tiles.nextSibling !== flow) area.insertBefore(tiles, flow);
-    tiles.hidden = !tiles.childElementCount;
-    tiles.classList.remove('fewer');
-    const full = () => short && document.documentElement.scrollHeight > innerHeight;
-    // All of them, else the first three, else none.
-    if (full()) tiles.classList.add('fewer');
-    if (full()) tiles.hidden = true;
+  // A new chat has the question box right under its heading, and the large starter questions under the box. Once
+  // there is something to read, the box is at the foot and the row of small questions stands over it.
+  const place = () => {
+    const first = !chat.number && !log.childElementCount && !sample.childElementCount;
+    const held = send.contains(document.activeElement) ? document.activeElement : null;
+    if (first ? send.previousSibling !== empty : send.parentNode !== talk) {
+      if (first) empty.after(send);
+      else talk.append(send);
+      held?.focus({ preventScroll: true });
+    }
+    if (first) flow.append(tiles);
+    tiles.hidden = !first || !tiles.childElementCount;
     talk.classList.toggle('tiled', !tiles.hidden);
   };
-  const sized = new ResizeObserver(() => requestAnimationFrame(room));
+  const sized = new ResizeObserver(() => requestAnimationFrame(place));
   sized.observe(log);
   sized.observe(sample);
   sized.observe(empty);
-  addEventListener('resize', room);
-  room();
+  place();
   onWidth(CHATS_FOLD, chats, narrow => { chats.open = !narrow; });
   chatChanged = chatTools({ id, side: chats, fresh, heading: title.querySelector('h1'), past, current: () => chat.number, open: openChat });
 
@@ -345,7 +345,7 @@ async function ask(view, id, next) {
   if (Number.isSafeInteger(wanted) && wanted > 0) {
     pick.value = String(wanted);
     await load(next?.id === String(id) && next.chat === wanted);
-  }
+  } else if (!log.childElementCount) question.focus({ preventScroll: true });
   if (next?.id === String(id) && next.question) {
     fill(next.question);
     if (next.send) send.requestSubmit();

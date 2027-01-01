@@ -64,7 +64,8 @@ function starterRow(box) {
     };
     const tooMuch = () => over() || chips.some(chip => !chip.hidden && cut(chip));
     const narrow = matchMedia('(max-width: 40rem)').matches;
-    if (narrow) chips.slice(2).forEach(chip => { chip.hidden = true; });
+    // Three at most, two on a phone: this row stands over a conversation.
+    chips.slice(narrow ? 2 : 3).forEach(chip => { chip.hidden = true; });
     more.hidden = !chips.some(chip => chip.hidden);
     if (!tooMuch() && more.hidden) return;
     more.hidden = false;
@@ -104,7 +105,7 @@ function starterReads(doc, question, sql) {
   return [names && `Reads ${names}`, meaning].filter(Boolean).join(': ');
 }
 
-// A large starter question of a new or short chat.
+// A large starter question of a new chat.
 function starterTile(text, mark, reads, pick) {
   const about = [mark === 'check' ? 'Checked answer' : '', reads].filter(Boolean).join(' · ');
   const node = el('button', { type: 'button', className: 'starter-tile', title: about ? `${text} (${about})` : text }, icon(mark ?? 'chat'),
@@ -114,7 +115,7 @@ function starterTile(text, mark, reads, pick) {
 }
 
 // Saved questions that still work come first, under their own heading; made ones fill up to STARTER_MOST.
-// `box` is the row above the question box, `tiles` the large ones of a new or short chat.
+// `box` is the row above the question box, `tiles` the large ones of a new chat.
 function starters({ box, tiles, heading, saved, doc, pick }) {
   const mine = saved.filter(q => !q.problem).slice(0, STARTER_SAVED).map(q => q.question);
   const made = starterMade(doc).filter(text => !mine.includes(text)).slice(0, STARTER_MOST - mine.length);

@@ -158,16 +158,25 @@ fn the_line_under_the_box_says_the_ai_is_not_running() {
     assert!(!APP_JS.contains("AI engine not running"));
 }
 
-/// The newest answer stands by the question box, and a free room offers large starter questions.
+/// A new chat asks under its heading, with large starter questions; a conversation asks at the foot, with three at most.
 #[test]
-fn a_short_chat_uses_the_room_above_the_question_box() {
+fn the_question_box_is_under_the_heading_of_a_new_chat_and_at_the_foot_of_a_conversation() {
     assert!(matches(r"\.log \{[^}]*flex-direction: column", APP_CSS));
     assert!(matches(r"\.flow \{ margin-top: auto", APP_CSS));
     let tiles = part("function starterTile(", "function starters(");
     assert!(tiles.contains("pick(text)") && !tiles.contains("requestSubmit"));
-    // Tiles go when the conversation needs the room, and the row above the box comes back.
-    has(&["document.documentElement.scrollHeight > innerHeight", "talk.classList.toggle('tiled', !tiles.hidden);"]);
+    // One question box: it is moved, never made twice, and the typing place is kept.
+    assert_eq!(APP_JS.matches("className: 'composer'").count(), 1);
+    has(&[
+        "if (first) empty.after(send);",
+        "else talk.append(send);",
+        "held?.focus({ preventScroll: true });",
+        "tiles.hidden = !first || !tiles.childElementCount;",
+        "talk.classList.toggle('tiled', !tiles.hidden);",
+        "chips.slice(narrow ? 2 : 3)",
+    ]);
     assert!(matches(r"\.talk\.tiled \.composer \.chips \{ display: none", APP_CSS));
+    assert!(APP_CSS.contains(".flow > .composer { position: static;"));
     // The keys are behind "!", the place the question goes to stays in sight.
     has(&["info('Press Enter to ask. Shift+Enter starts a new line.')"]);
 }

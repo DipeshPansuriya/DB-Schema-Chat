@@ -61,9 +61,13 @@
 .ask:focus-within { outline: var(--focus) solid var(--accent); outline-offset: 1px; }
 .ask textarea:not([hidden]) { border: 0; outline: 0; resize: none; background: transparent; padding-inline: var(--s1); }
 .send { width: var(--tap); padding: 0; flex: none; }
+/* In a new chat the box stands in the conversation, under the heading, and is the main thing. */
+.flow > .composer { position: static; padding: 0; margin-bottom: var(--s4); background: none; }
+.flow > .composer .ask { padding: var(--s3) var(--s3) var(--s3) var(--s4); }
+.flow > .composer textarea { font-size: var(--fs-l); }
 .meta { font-size: .875rem; margin: var(--s1) 0 0; }
 
-/* Large starter questions of a new or short chat */
+/* Large starter questions of a new chat */
 .starter-tiles { margin: var(--s3) 0; }
 .starter-tiles h3 { margin: 0 0 var(--s2); color: var(--muted); font-size: var(--fs-m); }
 .starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--s4); }
@@ -72,7 +76,6 @@ button.starter-tile:hover { border-color: var(--accent); background: var(--accen
 .starter-tile > svg { flex: none; width: 2.25rem; height: 2.25rem; padding: var(--s2); border-radius: var(--r-avatar); background: var(--avatar-bg); color: var(--avatar-text); }
 .starter-tile > span { min-width: 0; overflow-wrap: anywhere; }
 .starter-question { display: block; font-size: var(--fs-l); font-weight: 600; line-height: 1.35; }
-.starter-tiles.fewer .starter-tile:nth-child(n+4) { display: none; }
 .starter-tile small { margin-top: var(--s2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .welcome .info-tip { font-size: var(--fs-m); font-weight: 400; }
 
