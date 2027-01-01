@@ -1003,3 +1003,13 @@ fn a_very_long_sql_text_is_not_read_for_names() {
     let limit = draw.find("text.length > longestNamedSql").expect("the limit");
     assert!(limit < draw.find("namedInSql(text, known.doc)").expect("the reading"));
 }
+
+#[test]
+fn the_used_list_follows_the_sql_while_it_is_edited() {
+    // Typing is the only way the text of a card changes, and "Run this SQL" does not wait for "Done".
+    let block = part("const sqlBlock = ", "const show = ");
+    assert!(block.contains("editor.addEventListener('input', reread);"));
+    // An unchanged list is not drawn again, so that a panel opened under it stays open.
+    let list = part("function usedInAnswer(", "async function ask(");
+    assert!(list.contains("if (key === drawn) return;"));
+}

@@ -1704,14 +1704,20 @@ function usedInAnswer(id, sql, workspace, known, after) {
     };
     return joins.length ? [el('h3', {}, 'Joins'), el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
   };
+  let drawn; // what the list shows now
   const draw = () => {
     const text = sql();
     if (text.length > longestNamedSql) {
+      drawn = null;
       node.hidden = false;
       node.replaceChildren(el('p', { className: 'muted' }, 'This SQL is too long to list its names.'));
       return;
     }
     const { tables, gone } = namedInSql(text, known.doc);
+    // Typing seldom changes the names, and an open panel stays as it is when they do not change.
+    const key = JSON.stringify([tables.map(t => [t.item.schema, t.item.name, t.all, t.columns.map(c => c.name)]), gone]);
+    if (key === drawn) return;
+    drawn = key;
     const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
     const joinBox = el('div', { hidden: true }, ...joinsOf(tables));
     const toggles = tables.map((t, i) => {
@@ -1784,6 +1790,8 @@ async function ask(view, id) {
       if (!editor.hidden) editor.focus();
       else reread();
     });
+    // "Run this SQL" does not wait for "Done", so the list under the answer follows the typing.
+    editor.addEventListener('input', reread);
     const run = button('Run this SQL', 'small', 'play', async () => {
       run.disabled = true;
       const cancel = new AbortController();
