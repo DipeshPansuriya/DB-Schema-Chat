@@ -704,7 +704,7 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
         "takesSchemaFile() ? ' or add a schema file before you ask your first question.' : ' before you ask your first question.'",
         "up to ${hosted ? '128 KB' : '2 MB'}",
     ]);
-    assert!(APP_JS.contains("const offerRemove = !hosted;"));
+    assert!(APP_JS.contains("const offerRemove = !hosted && workspace.canDelete !== false;"));
 }
 
 #[test]
@@ -967,4 +967,17 @@ fn v8_tables_are_added_from_another_file_or_all_replaced() {
     let review = part("async function review(", "// ---- AI on this computer ----");
     assert!(review.contains("fromFile(workspace) && takesSchemaFile()"));
     assert!(review.contains("'Add tables from a file'"));
+}
+
+#[test]
+fn a_prepared_demo_workspace_offers_no_delete_and_says_why() {
+    has(&[
+        "const keptForDemo = 'This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again.';",
+        // The card, the end of Settings, Admin and the Connection screen.
+        "w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove",
+        "if (workspace.canDelete === false) return card('Delete this workspace', el('p', { className: 'muted' }, keptForDemo));",
+        "const offerRemove = !hosted && workspace.canDelete !== false;",
+        "workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo)",
+    ]);
+    assert!(part("function myWorkspaces(", "function deletedWorkspaces(").contains("w.canDelete === false"));
 }

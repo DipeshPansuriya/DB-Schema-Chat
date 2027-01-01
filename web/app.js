@@ -396,6 +396,9 @@ async function login(view) {
     }, emailRow, passwordRow, open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), demoNotice(), themeSwitch())));
 }
 
+// `canDelete: false`: the demo made this workspace ready for the account, and the server refuses both removals.
+const keptForDemo = 'This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again.';
+
 async function workspaces(view) {
   const list = await api('GET', '/workspaces');
   await Promise.all(list.filter(w => w.hasConnection).map(async w => { w.unread = (await connectionOf(w.id))?.schemaRead === false; }));
@@ -412,7 +415,7 @@ async function workspaces(view) {
         el('span', { className: 'muted' }, `${w.tableCount} tables`),
         state(w),
         el('span', {}, !hasSchema(w) ? 'Next: connect the database' : w.unread ? 'Next: read the schema' : 'Ready to ask')),
-      remove);
+      w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove);
   };
   view.append(
     head('Workspaces', 'One workspace per database.'),
@@ -543,7 +546,7 @@ async function connect(view, id) {
   let [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
   // A demo takes a schema file from its owner alone, and its screen removes no connection.
   const offerFile = takesSchemaFile() && !saved;
-  const offerRemove = !hosted;
+  const offerRemove = !hosted && workspace.canDelete !== false;
   const from = el('p', { className: 'muted' });
   const warn = el('div', {});
   const draw = () => {
@@ -587,7 +590,8 @@ async function connect(view, id) {
     }
   });
   const again = card(null, ...[el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
-    form('Read the schema again', read), remove && el('div', { className: 'actions' }, remove), status].filter(Boolean));
+    form('Read the schema again', read), remove && el('div', { className: 'actions' }, remove),
+    workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo), status].filter(Boolean));
   again.hidden = !saved;
   const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
   const [hostRow, host] = field('Host', { required: true, value: saved?.host ?? '127.0.0.1' });
@@ -1147,6 +1151,7 @@ async function aiSetup(view, id) {
 
 // The end of Settings: the same box as under Admin.
 function deleteCard(id, workspace) {
+  if (workspace.canDelete === false) return card('Delete this workspace', el('p', { className: 'muted' }, keptForDemo));
   const drop = button('Delete workspace', 'small', null, () => deleteBox({ ...workspace, id }, drop, () => afterDelete(workspace.name)));
   return card('Delete this workspace', el('p', {}, 'Removes this workspace from the app. Your database is not touched.'), drop);
 }
@@ -2105,7 +2110,8 @@ function myWorkspaces(list) {
     const remove = button('Delete', 'small', null, () => deleteBox(w, remove, () => afterDelete(w.name)));
     remove.ariaLabel = `Delete workspace ${w.name}`;
     return el('li', {},
-      el('div', { className: 'grow' }, el('strong', {}, w.name), el('small', {}, `${w.tableCount} tables`)), remove);
+      el('div', { className: 'grow' }, el('strong', {}, w.name), el('small', {}, `${w.tableCount} tables`)),
+      w.canDelete === false ? el('small', {}, keptForDemo) : remove);
   };
   return card('My workspaces', list.length ? el('ul', { className: 'rows' }, ...list.map(row))
     : el('p', { className: 'muted' }, 'No workspaces yet.'));
