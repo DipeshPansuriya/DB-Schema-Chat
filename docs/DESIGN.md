@@ -23,6 +23,10 @@ Left sidebar: workspace switcher, Chat, Schema knowledge, Files, Connection, His
 | Saved | the questions marked correct; under the heading "To change one, delete it and ask again in a new chat."; "Works for any month" or "Works for any year"; "Saved 12 Mar 2026. Runs the query exactly as saved." or "... Only the dates of the month (year) change."; "No longer works: reason" with "If you hid this table or column in Schema knowledge, show it again. Else delete this question and ask again."; SQL collapsed, under a pattern's "{from}, {to} and {next} are filled with the dates of the period you ask about."; "Nothing saved yet." when empty | Delete (asks once; accessible name "Delete saved question: {question}") |
 | Admin (`#/admin`) | "My workspaces" (name, number of tables, "Delete"); "Deleted workspaces" (name, or "Workspace 7" when none was kept; date; number of queries; "Show queries" opens `#/admin/deleted/{id}`, the lines as on History, with "Back to Admin"); "My password" (current, new). For the installer only, "People who can sign in" and "Server"; another account's page neither draws them nor asks their routes | Change |
 
+## Without a connection
+
+The server takes a schema file in place of a connection and answers with SQL marked `not_run` ([ADR 0006](adr/0006-workspace-without-connection.md), [API.md](API.md#a-workspace-without-a-connection)). The screens for it are not built yet; ADR 0006, section 7 describes them.
+
 ## Admin, the installer's sections
 
 - **People who can sign in:** a table with email, since when, number of workspaces and state ("Can sign in" or "Turned off"), and "Turn off" or "Turn on" per row; the installer's row is marked "Installer" and has no button. Below 48rem each person is one block (email, "Since:", "Workspaces:", state, button) with no header row, so the email stays beside the button. Below it "Add a person" (email) and "Give a new password" (choose a person; hidden while there is nobody but the installer).
