@@ -75,6 +75,10 @@ struct AskResponse {
     message_id: i64,
     status: &'static str,
     sql: String,
+    /// The checker's printed text of `sql`, of an answer that is not run: what a person can run elsewhere. `sql` is
+    /// the model's own text, which the database may refuse where this one runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checked_sql: Option<String>,
     explanation: String,
     assumptions: Vec<String>,
     question: String,
@@ -611,7 +615,7 @@ impl Target<'_> {
 
     /// Guards and runs `sql`, fills `response` and writes the log: before the statement is sent, and again when it ends.
     async fn run(&self, sql: &str, response: &mut AskResponse) -> Result<Ran, Fail> {
-        response.sql = sql.to_string();
+        (response.sql, response.checked_sql) = (sql.to_string(), None);
         let allowed = self.allowed()?;
         let safe = match self.database.guard(sql, &allowed) {
             Ok(safe) => safe,
@@ -632,6 +636,7 @@ impl Target<'_> {
         let Some(secret) = &self.secret else {
             still_signed_in(self.app, self.user, self.session)?;
             (response.status, response.reason) = (NOT_RUN, String::new());
+            response.checked_sql = Some(safe.as_str().to_string());
             let line = Attempt { user: self.user, wid: self.wid, sql, verdict: NOT_RUN, reason: None, model: &response.model };
             history::record(self.app, &line)?;
             return Ok(Ran { read: Some(safe.tables().to_vec()), printed: None, fix: None, db_ms: None });
@@ -995,8 +1000,8 @@ fn save_turn(app: &App, wid: i64, cid: Option<i64>, question: &str, response: &m
         )?,
     };
     let id: i64 = transaction.query_row(
-        "INSERT INTO messages(conversation_id, role, question, status, sql, explanation, assumptions_json, options_json, model, created_at, details_json)
-         VALUES(?1, 'turn', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) RETURNING id",
+        "INSERT INTO messages(conversation_id, role, question, status, sql, explanation, assumptions_json, options_json, model, created_at, details_json, checked_sql)
+         VALUES(?1, 'turn', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id",
         dbsc_core::rusqlite::params![
             cid,
             question,
@@ -1008,7 +1013,8 @@ fn save_turn(app: &App, wid: i64, cid: Option<i64>, question: &str, response: &m
             serde_json::to_string(&response.options)?,
             response.model,
             Store::now(),
-            serde_json::to_string(&response.details)?
+            serde_json::to_string(&response.details)?,
+            response.checked_sql,
         ],
         |r| r.get(0),
     )?;

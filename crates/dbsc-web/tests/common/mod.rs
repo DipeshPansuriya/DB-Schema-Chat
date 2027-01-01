@@ -18,6 +18,8 @@ use tokio::sync::{Semaphore, oneshot};
 use tower::ServiceExt;
 
 pub struct DbState {
+    /// The text the guard prints; what it was given when `None`.
+    pub printed: Option<&'static str>,
     pub rights: Vec<String>,
     pub row_functions: Vec<String>,
     pub unreachable: bool,
@@ -77,6 +79,7 @@ impl Default for FakeDb {
                 server: None,
                 schema: None,
                 columns: None,
+                printed: None,
                 limits: Vec::new(),
             }),
             dropped: Arc::default(),
@@ -175,7 +178,7 @@ impl TargetDatabase for FakeDb {
             return Err(rejection);
         }
         if s.allow_sql && !s.refused_word.is_some_and(|word| sql.contains(word)) {
-            Ok(SafeSql::from_guard(sql.into(), s.read.clone()))
+            Ok(SafeSql::from_guard(s.printed.unwrap_or(sql).into(), s.read.clone()))
         } else {
             Err(Rejection::new("The SQL checker is not installed yet."))
         }

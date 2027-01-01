@@ -577,3 +577,29 @@ async fn mode_add_with_another_database_type_or_another_mode_changes_nothing() {
     let answer = add_file(&client, empty, "sqlserver", "CREATE TABLE x (id int);").await.ok();
     assert_eq!((&answer["added"], &answer["kept"]), (&json!(1), &json!(0)));
 }
+
+#[tokio::test]
+async fn an_answer_that_is_not_run_also_gives_the_checked_text() {
+    let app = TestApp::new();
+    let (client, wid) = from_file(&app).await;
+    app.db.state.lock().unwrap().printed = Some("SELECT COUNT(*) FROM public.ord_hdr");
+
+    app.model.push(sql_reply(SQL));
+    let answer = ask(&client, wid, "How many orders?").await;
+
+    assert_eq!((&answer["status"], &answer["sql"]), (&json!("not_run"), &json!(SQL)));
+    assert_eq!(answer["checkedSql"], "SELECT COUNT(*) FROM public.ord_hdr");
+    let cid = &answer["conversationId"];
+    let history = client.get(&format!("/api/workspaces/{wid}/conversations/{cid}")).await.ok();
+    assert_eq!((&history[0]["sql"], &history[0]["checkedSql"]), (&answer["sql"], &answer["checkedSql"]));
+
+    // No other answer has the field.
+    app.db.state.lock().unwrap().allow_sql = false;
+    app.model.push(sql_reply(SQL));
+    let blocked = ask(&client, wid, "How many lines?").await;
+    assert_eq!(blocked["status"], "blocked");
+    assert!(blocked.get("checkedSql").is_none(), "{blocked}");
+    let cid = &blocked["conversationId"];
+    let history = client.get(&format!("/api/workspaces/{wid}/conversations/{cid}")).await.ok();
+    assert!(history[0].get("checkedSql").is_none(), "{history}");
+}

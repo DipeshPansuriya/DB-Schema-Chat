@@ -61,28 +61,32 @@ pub(crate) async fn conversation(
     }
     let db = app.store.connect()?;
     let mut statement = db.prepare(
-        "SELECT id, question, status, sql, explanation, assumptions_json, options_json, model, details_json
+        "SELECT id, question, status, sql, explanation, assumptions_json, options_json, model, details_json, checked_sql
          FROM messages WHERE conversation_id=?1 ORDER BY id",
     )?;
     type Text = Option<String>;
     let rows = statement
         .query_map([cid], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?))
         })?
-        .collect::<Result<Vec<(i64, Text, Text, Text, Text, Text, Text, Text, Text)>, _>>()?;
+        .collect::<Result<Vec<(i64, Text, Text, Text, Text, Text, Text, Text, Text, Text)>, _>>()?;
     let messages = rows
         .into_iter()
-        .map(|(id, question, status, sql, explanation, assumptions, options, model, details)| {
+        .map(|(id, question, status, sql, explanation, assumptions, options, model, details, checked)| {
             // A clarify turn keeps the question it asked where the others keep the explanation.
             let clarify = status.as_deref() == Some("clarify");
             let none = Some(String::new());
             let (explanation, asked) = if clarify { (none, explanation) } else { (explanation, none) };
-            Ok(json!({
+            let mut message = json!({
                 "conversationId": cid, "messageId": id, "userText": question, "status": status, "sql": sql,
                 "explanation": explanation, "question": asked,
                 "assumptions": stored_json(assumptions)?, "options": stored_json(options)?,
                 "model": model, "details": stored_json(details)?,
-            }))
+            });
+            if let Some(checked) = checked {
+                message["checkedSql"] = checked.into();
+            }
+            Ok(message)
         })
         .collect::<Result<Vec<_>, Fail>>()?;
     Ok(Json(messages).into_response())

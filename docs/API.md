@@ -78,7 +78,7 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | GET /workspaces/{wid}/progress | | `{running, stage, chars, seconds, attempt, typicalSeconds}` ([Progress](#progress)) |
 | POST /workspaces/{wid}/run | messageId, sql | AskResponse (user-edited SQL or re-run); 409 `BUSY` as for `/ask` |
 | GET /workspaces/{wid}/conversations | | `[{id, title}]`, last 20 |
-| GET /workspaces/{wid}/conversations/{cid} | | messages without rows `[{conversationId, messageId, userText, status, sql, explanation, question, assumptions, options, model, details}]` |
+| GET /workspaces/{wid}/conversations/{cid} | | messages without rows `[{conversationId, messageId, userText, status, sql, explanation, question, assumptions, options, model, details, checkedSql?}]` |
 | GET /workspaces/{wid}/audit?take=100 | | `[{at, sql, verdict, reason, rowCount, ms, model}]`, take 1 to 500 |
 | GET /health/ready | | 200 `{status: "ready"}`, no sign-in (also at the root path `/health/ready`) |
 
@@ -183,6 +183,8 @@ Rules: name `v_` and 1 to 40 of `a-z 0-9 _`, not the name of a table or column o
   "details": { "promptChars": 4200, "tableCount": 6, "tables": ["public.ord_hdr"], "modelCalls": 1, "modelMs": 16000, "dbMs": 84,
                "promptTokens": 1100, "outputTokens": 120, "loadMs": 900, "promptMs": 9000, "outputMs": 6000 } }
 ```
+
+`checkedSql` (a string) is there on a `not_run` answer only, absent otherwise: the checker's printed text of `sql`, the text the app would send to a database (row limit included). `sql` is the model's own text, which a database may refuse where `checkedSql` runs; show `checkedSql` when it is there. Saved answers that are not run carry it too; answers stored before this field have none.
 
 `status`: `answered | not_run | clarify | cannot_answer | blocked | failed`. `clarify` (with `question` and `options`) is asked by the app, never by the model (PLAN.md 11.3, step 2): only for a schema too large to send whole, when no table matches a word of the conversation, once per conversation; it has no model call, `model` is empty and `details` is null. The next question of that conversation is sent to the model as `Question: <the first>` and `The user chose: <this one>`; `replyTo` is accepted. `explanation` is written by the app: `Read from: <schema.table, ...>.` for SQL the guard accepted, the model's reason for `cannot_answer`, else empty. When a virtual view was added to the query (PLAN.md 11.3, step 4), `sql` holds it as a `WITH` query, `explanation` is `Read from: <view meanings, or names; >. Tables: <schema.table, ...>.`, `assumptions` are the notes of those views, each once, and `details.modelSql` is the model's own SQL; `details.views` names the views sent. Both fields are absent when there is nothing to say. Else `assumptions` is empty. A reply that cannot be used gives `failed` with a plain `reason` and an extra field `modelReply` (the first 500 characters of the reply; absent otherwise, never stored, not part of `details`). Numbers and dates are sent as strings to keep precision. The app reads one row past the row cap and cuts, so `truncated` is reliable. `truncated` is also true when a result reaches 16 MB of cell text (UTF-8 bytes); the row that would pass it is left out. A cell longer than 2,000 UTF-16 units is cut there and ends with `...` (a PostgreSQL array also when the server cut its text form at 2,001 characters); binary values show their first 64 bytes. Token counts and timings are null where the provider reports none.
 

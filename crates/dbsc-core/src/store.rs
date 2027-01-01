@@ -27,6 +27,11 @@ impl Store {
         if !has_details {
             db.execute_batch("ALTER TABLE messages ADD COLUMN details_json TEXT")?;
         }
+        let has_checked: bool =
+            db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('messages') WHERE name='checked_sql'", [], |r| r.get(0))?;
+        if !has_checked {
+            db.execute_batch("ALTER TABLE messages ADD COLUMN checked_sql TEXT")?;
+        }
         let has_session: bool =
             db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('users') WHERE name='session'", [], |r| r.get(0))?;
         if !has_session {
