@@ -150,7 +150,7 @@ function callout(tone, title, ...children) {
 }
 
 // The control is on the Connection screen of the workspace in the address.
-const readLink = () => el('a', { href: `#/w/${location.hash.split('/')[2]}/connect` }, 'Read the schema again');
+const readLink = () => el('a', { href: `#/w/${location.hash.split('/')[2]}/connect` }, 'Read the tables again');
 const readAgain = message => message?.includes('Read the schema again') && el('p', {}, readLink());
 
 // The saved connection, or null when there is none. The workspace says whether there is one, and without one it is not
