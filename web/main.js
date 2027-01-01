@@ -28,7 +28,10 @@ async function route() {
     const me = await topBar(inWorkspace ? id : null, inWorkspace ? tab : null, page);
     document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : page === 'settings' ? 'Settings' : 'Home'} - DB Schema Chat`;
     if (inWorkspace) await tabs[tab][2](view, id, handed);
-    else if (page === 'settings') view.append(head('Settings', 'How the app looks in this browser.'), appearanceCard());
+    else if (page === 'settings') {
+      view.classList.add('rest');
+      view.append(head('Settings'), el('div', { className: 'tiles' }, appearanceCard(), accountCard(me)));
+    }
     else if (page !== 'admin') await workspaces(view);
     else if (id === 'deleted' && /^\d+$/.test(tab)) await deletedQueries(view, tab);
     else await admin(view, me);
