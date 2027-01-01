@@ -1,5 +1,5 @@
 // ---- shell ----
-// The top bar (Home, Chat, Your tables, More), its bottom form on a phone, the look switches and the setup steps.
+// The top bar (Home, Chat, Your tables, More), its bottom form on a phone, the look switches and the three steps.
 
 // A choice of the look: theme.js applies it before the first paint. '' is the default, and then nothing is stored.
 function lookSwitch(label, attr, choices, store) {
@@ -127,7 +127,7 @@ const fromFile = workspace => !workspace.hasConnection && workspace.schemaSource
 // Ready to ask: a connection, or a stored schema to write SQL from.
 const hasSchema = workspace => workspace.hasConnection || !!workspace.schemaSource;
 
-// The three steps to a first answer, the same on Home and on the setup screens: title, hint, screen.
+// The three steps to a first answer, the same on Home and in an empty first chat: title, hint, screen.
 const STEPS = [
   ['Add your database', 'Or try the sample shop.', 'connect'],
   ['Check your tables', 'Fix any wrong description.', 'review'],
@@ -145,14 +145,9 @@ function stepList(hrefs, current, done) {
   }));
 }
 
-// On the setup screens of a first time. Adding files belongs to the step of checking the tables.
+// In an empty chat of a first time. Adding files belongs to the step of checking the tables.
 function steps(id, current, done) {
   const at = { ai: 0, connect: 0, upload: 1, review: 1, ask: 2 };
   return stepList(STEPS.map(step => `#/w/${id}/${step[2]}`), at[current] ?? -1, [done.connect, done.review, done.ask]);
 }
 
-async function setupSteps(view, id, current) {
-  const [workspace, past, ai] = await Promise.all([api('GET', `/workspaces/${id}`),
-    api('GET', `/workspaces/${id}/conversations`), api('GET', '/ai')]);
-  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: hasSchema(workspace) }));
-}

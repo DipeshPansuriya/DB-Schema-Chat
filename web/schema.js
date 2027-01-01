@@ -202,7 +202,6 @@ async function connect(view, id) {
     };
     show(fromFile(workspace));
   }
-  await setupSteps(view, id, 'connect');
   const title = titleRow('Database', workspace);
   title.append(...[saved && badge('Saved', 'good'), unread].filter(Boolean));
   view.append(
@@ -240,7 +239,6 @@ async function upload(view, id) {
     : where.values
       ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
       : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`;
-  await setupSteps(view, id, 'upload');
   view.append(
     head(titleRow('Files', workspace), 'Add a data dictionary, ER diagram or description so answers use your words.'),
     notRead(saved) || '',

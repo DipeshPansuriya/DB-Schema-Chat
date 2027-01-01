@@ -1,4 +1,4 @@
-/* The frame around every screen: top bar (bottom bar on a phone), page, setup steps, notices. */
+/* The frame around every screen: top bar (bottom bar on a phone), page, the three steps, notices. */
 #shell { display: flex; flex-direction: column; min-height: 100dvh; }
 .topbar { position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: 0 var(--s4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 700; color: var(--text); text-decoration: none; }
@@ -32,7 +32,7 @@ p.small { font-size: var(--fs-s); }
 .short-notice p { margin-top: var(--s2); color: var(--text); }
 .short-notice .more { text-decoration: underline; font-weight: 600; }
 
-/* The three steps (Home and the setup screens) */
+/* The three steps (Home and an empty first chat) */
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); list-style: none; padding: 0; margin: 0 0 var(--s4); }
 .steps li { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
 .steps li > * { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r2); color: var(--text); text-decoration: none; }

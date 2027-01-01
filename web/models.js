@@ -234,7 +234,6 @@ async function aiSetup(view, id) {
         : `The AI is ${model} at ${to}. Your questions and details of your schema are sent over the internet. Result rows are not sent.`;
     gate(ai);
   });
-  await setupSteps(view, id, 'ai');
   view.append(el('div', { className: 'page-head' }, el('div', {}, el('div', { className: 'title' }, title, workspaceLine(workspace)), lead)),
     el('div', { className: 'cols' }, card(null, models), cloud), el('div', { className: 'actions end' }, next));
   await Promise.all([draw(), drawCloud()]);

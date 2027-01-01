@@ -63,7 +63,6 @@ async function review(view, id) {
     [api('GET', `/workspaces/${id}/knowledge`), connectionOf(id, own), own]);
   let current = version;
   let dirty = false;
-  await setupSteps(view, id, 'review');
   view.append(head(titleRow('Your tables', workspace), 'Read each short description. Change what is wrong, then press Save. Then ask your question.'));
   view.append(notRead(saved) || '');
   const news = saved && workspace.hasConnection && readDatabaseAgain(id);
@@ -240,10 +239,10 @@ async function review(view, id) {
     map.pick(t);
     rows[doc.tables.indexOf(t)].node.scrollIntoView({ block: 'nearest' });
   });
-  const bareOnly = button('', 'chip', null, () => {
+  // The count in the save bar is the filter: no row of its own beside the search.
+  const bareOnly = button('', 'bare-only', null, () => {
     onlyBare = !onlyBare;
-    bareOnly.setAttribute('aria-pressed', String(onlyBare));
-    filter();
+    countBare();
   });
   bareOnly.setAttribute('aria-pressed', 'false');
   // From the map: the table's row in the list, shown again if the search or the filter hid it.
@@ -253,24 +252,25 @@ async function review(view, id) {
     if (rows[at].node.hidden) {
       find.value = '';
       onlyBare = false;
-      bareOnly.setAttribute('aria-pressed', 'false');
-      filter();
+      countBare();
     }
     rows[at].details.open = true;
     pick(doc.tables[at]);
     if (phone.matches) rows[at].holder.replaceChildren(columnsOf(doc.tables[at]));
     rows[at].summary.focus();
   };
-  const left = el('strong', {});
+  const left = el('strong', {}, 'Every table has a description.');
   const countBare = () => {
     const bare = doc.tables.filter(t => !t.meaning).length;
-    bareOnly.textContent = `Show tables without a description (${bare})`;
+    bareOnly.title = `Show tables without a description (${bare})`;
     if (!bare) {
       onlyBare = false;
-      bareOnly.setAttribute('aria-pressed', 'false');
     }
+    bareOnly.setAttribute('aria-pressed', String(onlyBare));
+    bareOnly.textContent = onlyBare ? `Showing ${bare} without a description. Show all.`
+      : bare === 1 ? '1 table needs a description.' : `${bare} tables need a description.`;
     bareOnly.hidden = !bare;
-    left.textContent = !bare ? 'Every table has a description.' : bare === 1 ? '1 table needs a description.' : `${bare} tables need a description.`;
+    left.hidden = !!bare;
     filter();
   };
   shows.push(countBare);
@@ -369,7 +369,7 @@ async function review(view, id) {
     return 'Saved. The next question uses it.';
   }, el('div', { className: 'tsplit' },
     el('div', { className: 'tleft' },
-      el('div', { className: 'tfind' }, el('label', { className: 'field' }, find), bareOnly),
+      el('div', { className: 'tfind' }, el('label', { className: 'field' }, find)),
       nothing,
       el('div', { className: 'thead', ariaHidden: 'true' }, ...['Table', 'What is in it', 'Text came from', 'Columns'].map(name => el('span', {}, name))),
       el('ul', { className: 'tlist', ariaLabel: `Tables (${doc.tables.length})` }, ...rows.map(r => r.node)),
@@ -379,7 +379,7 @@ async function review(view, id) {
   node.classList.add('yt');
   const actions = node.lastElementChild;
   const status = actions.lastElementChild;
-  actions.prepend(el('p', {}, left, ' ', el('span', { className: 'muted small' }, 'Saving is safe. Your database is not changed.')));
+  actions.prepend(el('p', {}, bareOnly, left, ' ', el('span', { className: 'muted small' }, 'Saving is safe. Your database is not changed.')));
   actions.insertBefore(el('a', { className: 'golink', href: `#/w/${id}/ask` }, 'Go to Chat'), status);
   // The search box and the map change nothing that is saved.
   for (const type of ['input', 'change']) {

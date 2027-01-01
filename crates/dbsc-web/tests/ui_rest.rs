@@ -220,7 +220,7 @@ fn a_demo_or_remote_engine_screen_offers_nothing_a_visitor_cannot_do() {
 #[test]
 fn the_ai_step_never_stops_a_person_who_cannot_set_the_model_up() {
     assert!(APP_JS.contains("if (away(ai)) next.disabled = false;"));
-    assert!(APP_JS.contains("ai: away(ai) || !!ai.selected"));
+    assert!(APP_JS.contains("ai: away(ai) || !!chosen"));
 }
 
 #[test]

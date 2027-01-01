@@ -126,3 +126,18 @@ fn v8_tables_can_be_added_from_your_tables() {
     assert!(review.contains("fromFile(workspace) && takesSchemaFile()"));
     assert!(review.contains("'Add tables from a file'"));
 }
+
+/// The sample's search takes the whole width: the filter is the count in the save bar, not a button of its own row.
+#[test]
+fn the_filter_of_bare_tables_is_the_count_of_the_save_bar() {
+    let review = part("async function review(", "// ---- AI on this computer ----");
+    assert!(review.contains("el('div', { className: 'tfind' }, el('label', { className: 'field' }, find)),"));
+    assert!(review.contains("button('', 'bare-only', null"));
+    assert!(review.contains("actions.prepend(el('p', {}, bareOnly, left,"));
+}
+
+/// The sample shows the three steps on Home only, and on an empty new chat.
+#[test]
+fn the_setup_screens_show_no_step_cards() {
+    assert!(!APP_JS.contains("setupSteps"));
+}
