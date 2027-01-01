@@ -34,7 +34,9 @@ fn the_sign_in_block_stays_one_centred_block_on_a_wide_window() {
 
 #[test]
 fn the_sign_in_card_has_the_demo_notice_in_one_line_with_the_whole_behind_more() {
-    has(&["shortDemoNotice('Demo for sample data only. Type nothing private: the owner of this server can see what you enter. '), themeSwitch()"]);
+    has(&[
+        "shortDemoNotice('Demo for sample data only. Type nothing private: the owner of this server can see what you enter. '), themeSwitch()",
+    ]);
 }
 
 #[test]

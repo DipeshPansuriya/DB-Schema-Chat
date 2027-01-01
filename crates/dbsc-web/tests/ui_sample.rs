@@ -242,5 +242,7 @@ fn on_a_phone_your_tables_keeps_the_columns_near_and_a_type_keeps_one_line() {
     // Words and what the database is about are buttons in the bar, not folds above the tables.
     has(&["wordsButton.dataset.f = 'words';", "aboutButton.dataset.f = 'about';", "el('small', { title: c.type }, c.type)"]);
     let css = include_str!("../../../web/tables.css");
-    assert!(css.contains(".yt-column-name small { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"));
+    assert!(css.contains(
+        ".yt-column-name small { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    ));
 }

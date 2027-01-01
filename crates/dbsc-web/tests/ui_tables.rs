@@ -177,7 +177,9 @@ fn a_confirmation_can_be_taken_back_and_is_saved_like_the_other_link_buttons() {
 #[test]
 fn the_tick_of_do_not_use_says_in_sight_that_it_does_not_protect_the_data() {
     let row = part("const useRow = (label, excluded) => {", "async function editTable(");
-    assert!(row.contains("el('p', { className: 'muted small' }, 'Keeps it out of questions here. It does not protect the data.')"));
+    assert!(
+        row.contains("el('p', { className: 'muted small' }, 'Keeps it out of questions here. It does not protect the data.')")
+    );
     assert!(row.contains("info(leftOutNote())"));
     assert_eq!(APP_JS.matches("= useRow(").count(), 2);
 }
