@@ -3,7 +3,7 @@ async function route() {
   // A fresh container per route: a slow screen that was left behind cannot draw into the new one.
   const view = el('div', { className: 'page' });
   main.replaceChildren(view);
-  unsaved = null;
+  editState.unsaved = null;
   shownHash = location.hash;
   // This only picks the screen: the server checks every call.
   const signedOut = page === 'login';
@@ -35,7 +35,7 @@ async function route() {
 // The address of the screen that is drawn: where a person who chooses to stay is put back.
 let shownHash = location.hash;
 window.addEventListener('hashchange', () => {
-  if (unsaved) {
+  if (editState.unsaved) {
     if (location.hash === shownHash) return;
     // A sign-in that has ended leaves without asking.
     if (location.hash !== '#/login' && !mayLeave()) {
@@ -47,7 +47,7 @@ window.addEventListener('hashchange', () => {
   }
   route();
 });
-window.addEventListener('beforeunload', event => { if (unsaved?.()) event.preventDefault(); });
+window.addEventListener('beforeunload', event => { if (editState.unsaved?.()) event.preventDefault(); });
 // Signing out in another tab removes the key: this tab leaves its screen too.
 window.addEventListener('storage', event => { if (event.key === 'dbsc-key' && !event.newValue) location.hash = '#/login'; });
 document.querySelector('.skip').addEventListener('click', event => { event.preventDefault(); main.focus(); });

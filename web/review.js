@@ -16,8 +16,8 @@ function joinLabel(origin, file) {
 }
 
 // Changes on a screen that are not saved. The screen that has them sets the check; `route` takes it away.
-let unsaved = null;
-const mayLeave = () => !unsaved?.() || confirm('You have changes that are not saved. Leave without saving?');
+const editState = { unsaved: null };
+const mayLeave = () => !editState.unsaved?.() || confirm('You have changes that are not saved. Leave without saving?');
 
 // New tables of a connected database, read from the knowledge screen. The result is said above the screen drawn anew.
 function readDatabaseAgain(id) {
@@ -28,7 +28,7 @@ function readDatabaseAgain(id) {
     status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), 'Working...');
     try {
       const summary = await api('POST', `/workspaces/${id}/introspect`);
-      news = [`${summary.tables} tables and ${summary.joins} joins read.`, changes(summary.differences)];
+      newsState.text = [`${summary.tables} tables and ${summary.joins} joins read.`, changes(summary.differences)];
       await route();
     } catch (error) {
       status.replaceChildren(formError(error));
@@ -236,7 +236,7 @@ async function review(view, id) {
   // The search box changes nothing that is saved.
   for (const type of ['input', 'change']) node.addEventListener(type, event => { if (event.target !== find) dirty = true; });
   countBare();
-  unsaved = () => dirty;
+  editState.unsaved = () => dirty;
   if (map) view.append(map.node);
   view.append(node);
 }

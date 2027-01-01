@@ -48,20 +48,20 @@ function deleteBox(workspace, opener, deleted) {
 }
 
 // Said once, above the next screen drawn.
-let news = null;
+const newsState = { text: null };
 
 // Draws the screen again, so that the picker and the lists are up to date, and says what happened. Admin stays; a
 // screen of the workspace that is gone gives way to Workspaces.
 async function afterDelete(name) {
-  news = `The workspace ${name} was deleted.`;
+  newsState.text = `The workspace ${name} was deleted.`;
   if (location.hash === '#/admin' || location.hash === '#/workspaces') return route();
   location.hash = '#/workspaces';
 }
 
 function sayNews(view) {
-  if (!news) return;
-  view.prepend(el('div', { role: 'status' }, callout('good', ...[news].flat().filter(Boolean))));
-  news = null;
+  if (!newsState.text) return;
+  view.prepend(el('div', { role: 'status' }, callout('good', ...[newsState.text].flat().filter(Boolean))));
+  newsState.text = null;
   main.focus();
 }
 

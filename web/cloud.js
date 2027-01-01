@@ -61,7 +61,7 @@ function confirmSend(opener, title, paragraphs, yes, far) {
 }
 
 // The line in the side bar. A screen that changes the state draws it again.
-let redrawCloudLine = () => {};
+const cloudLineState = { redraw: () => {} };
 
 async function cloudLine(line, id) {
   const [ai, workspace] = await Promise.all([api('GET', '/ai'), id ? api('GET', `/workspaces/${id}`) : null]);

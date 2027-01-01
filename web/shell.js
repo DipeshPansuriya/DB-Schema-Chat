@@ -35,7 +35,7 @@ async function sidebar(id, tab, page) {
   picker.addEventListener('change', () => { location.hash = picker.value ? `#/w/${picker.value}/${tab ?? 'ask'}` : '#/workspaces'; });
   const signout = button('Sign out', 'ghost small', 'out', async () => {
     if (!mayLeave()) return;
-    unsaved = null;
+    editState.unsaved = null;
     // Also when the call fails (the app is stopped): this page keeps no key.
     await api('POST', '/auth/logout').catch(() => {});
     localStorage.removeItem('dbsc-key');
@@ -45,8 +45,8 @@ async function sidebar(id, tab, page) {
   if (page === 'admin') adminLink.setAttribute('aria-current', 'page');
   const line = el('p', { className: 'cloudline', role: 'status', hidden: true });
   // Not waited for: the side bar is drawn at once, and a screen says for itself when the app does not answer.
-  redrawCloudLine = () => cloudLine(line, id).catch(() => {});
-  redrawCloudLine();
+  cloudLineState.redraw = () => cloudLine(line, id).catch(() => {});
+  cloudLineState.redraw();
   // In a narrow window the side bar is one row, and the rest opens with this button.
   const setMenu = open => {
     side.classList.toggle('open', open);

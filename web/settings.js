@@ -147,7 +147,7 @@ async function settings(view, id) {
     where = whereOf(ai, { shareDataValues: share.checked, shareDataValuesCloud: cloudValues.checked, localOnly: localOnly.checked });
     say();
     models.dataset.out = where.here ? 'yes' : 'no';
-    redrawCloudLine();
+    cloudLineState.redraw();
     try {
       if (canChange) await api('PUT', '/ai/options', { ...options, keepAlive: keepAlive.value, think: think.checked });
     } catch (error) {

@@ -99,7 +99,7 @@ function cloudCard(onDraw) {
     try { await work(); } catch (error) { problem = error; }
     busy = false;
     await draw();
-    redrawCloudLine();
+    cloudLineState.redraw();
   };
 
   const control = (name, label, kind, work) => {
@@ -122,7 +122,7 @@ function cloudCard(onDraw) {
       // The card now reads "Key stored"; the keyboard stays at this service.
       await draw();
       node.querySelector(`[data-key="key-${id}"]`)?.focus();
-      redrawCloudLine();
+      cloudLineState.redraw();
     }, row);
     const remove = has && control(`remove-${id}`, 'Remove key', 'small', () => act(() => api('DELETE', `/ai/cloud/keys/${id}`)));
     return el('div', {}, title, save,
