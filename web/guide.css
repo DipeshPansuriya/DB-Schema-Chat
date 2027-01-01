@@ -1,2 +1,8 @@
 /* First steps and "What the SQL does". */
 .sql-meaning { margin: var(--s2) 0; overflow-wrap: anywhere; }
+.first-steps summary { font-weight: 650; }
+.first-steps ol { list-style: none; padding: 0; margin: var(--s4) 0 0; display: grid; gap: var(--s3); }
+.first-steps li { display: flex; align-items: center; gap: var(--s3); }
+.first-steps .tick { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line-strong); border-radius: 50%; }
+.first-steps .done .tick { border-color: var(--good); background: var(--good-soft); color: var(--good); }
+.guide-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

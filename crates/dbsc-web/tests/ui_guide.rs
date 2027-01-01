@@ -37,16 +37,21 @@ fn read(doc: &Value, sqls: &[&str]) -> Vec<String> {
         part("what the SQL does"),
         json!(sqls),
     );
+    serde_json::from_value(node(&script)).expect("a list of lines")
+}
+
+/// Runs a script and gives the JSON it wrote.
+fn node(script: &str) -> Value {
     let mut node = Command::new("node")
         .arg("-")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .expect("node is needed to run the screen's reader");
+        .expect("node is needed to run the screen's script");
     node.stdin.take().expect("stdin").write_all(script.as_bytes()).expect("script sent");
     let out = node.wait_with_output().expect("node ran");
     assert!(out.status.success(), "node failed");
-    serde_json::from_slice(&out.stdout).expect("a list of lines")
+    serde_json::from_slice(&out.stdout).expect("JSON")
 }
 
 fn check(doc: &Value, cases: &[(&str, &str)]) {
@@ -210,4 +215,53 @@ fn the_line_is_muted_text_that_follows_an_edit_and_stays_off_a_refused_answer() 
     assert!(APP_JS.contains("`What the SQL does: ${text}.`"));
     assert!(APP_JS.contains("['blocked', 'failed', 'cannot_answer'].includes(answer.status)"));
     assert!(APP_CSS.contains(".sql-meaning"));
+}
+
+/// Which first steps are done for these workspaces, and what was asked of the server to tell.
+fn steps(list: Value, chats: &[u32], saved: &[u32]) -> (Value, Value) {
+    let script = format!(
+        "const hasSchema = w => w.hasConnection || !!w.schemaSource;\n{}\nconst asked = [];\n\
+         const get = async path => {{ asked.push(path); const [, , id, what] = path.split('/'); \
+         return (what === 'conversations' ? {} : {}).includes(Number(id)) ? [{{}}] : []; }};\n\
+         guideDone({list}, get).then(done => process.stdout.write(JSON.stringify([done, asked])));\n",
+        part("first steps state"),
+        json!(chats),
+        json!(saved),
+    );
+    let out = node(&script);
+    (out[0].clone(), out[1].clone())
+}
+
+#[test]
+fn the_first_steps_follow_what_the_workspaces_hold() {
+    let empty = json!({ "id": 1, "hasConnection": false });
+    let unread = json!({ "id": 2, "hasConnection": true, "unread": true });
+    let file = json!({ "id": 3, "hasConnection": false, "schemaSource": "file" });
+    let read = json!({ "id": 4, "hasConnection": true, "schemaSource": "database" });
+    assert_eq!(steps(json!([]), &[], &[]), (json!([false, false, false, false]), json!([])));
+    assert_eq!(steps(json!([empty]), &[], &[]), (json!([true, false, false, false]), json!([])));
+    assert_eq!(steps(json!([unread]), &[], &[]).0, json!([true, false, false, false]));
+    assert_eq!(steps(json!([empty, file]), &[], &[]).0, json!([true, true, false, false]));
+    assert_eq!(steps(json!([file]), &[3], &[]).0, json!([true, true, true, false]));
+    let (done, asked) = steps(json!([file, read]), &[3], &[3]);
+    assert_eq!(done, json!([true, true, true, true]));
+    // Nothing more is asked once both are known.
+    assert_eq!(asked, json!(["/workspaces/3/conversations", "/workspaces/3/examples"]));
+}
+
+#[test]
+fn the_first_steps_card_hides_when_done_and_points_a_demo_to_its_shop() {
+    assert!(APP_JS.contains("if (done.every(Boolean)) return;"));
+    for text in [
+        "First steps",
+        "Make a workspace",
+        "Open Shop demo",
+        "Connect a database or add a schema file",
+        "Ask a question",
+        "Check an answer and press This is correct",
+    ] {
+        assert!(APP_JS.contains(text), "{text}");
+    }
+    assert!(APP_JS.contains("'Done: ' : 'To do: '"));
+    assert!(APP_CSS.contains(".first-steps"));
 }
