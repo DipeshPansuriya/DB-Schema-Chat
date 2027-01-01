@@ -7,10 +7,10 @@ The text sent to the server is one compose file, at most 8192 characters:
 | File | What | Characters |
 |---|---|---|
 | `compose.phase-a.yml` | the demo without a model | 5,929 |
-| `compose.phase-b-model.yml` | one-time project that downloads the model file | 3,208 |
+| `compose.phase-b-model.yml` | one-time project that downloads the model file | 3,684 |
 | `compose.phase-b.yml` | the demo with the model | 7,498 |
 
-Variable names: `env.prod.example` (phase B adds none). The server needs Docker Engine 28 or later and Compose 2.26 or
+Variable names: `env.prod.example` (phase B adds none; the one-time project needs no env values at all). The server needs Docker Engine 28 or later and Compose 2.26 or
 later.
 
 ## Services
@@ -169,7 +169,8 @@ another host the app downloads nothing and offers only the Light model.
    `compose.phase-a.yml` with it. Check that the demo works as before.
 2. Read the server's memory and disk. The limits of phase B must fit beside what is already running, and the model file
    needs about 1 GB of disk. Do not go on if the deploy tool's memory check fails.
-3. Deploy `compose.phase-b-model.yml` as a project of its own, `dbchat-model`. It makes the folder `ollama` in the
+3. Deploy `compose.phase-b-model.yml` as a project of its own, `dbchat-model`, with no env values: it needs none.
+   `fetch` may use up to 1 GB of memory while the engine is not yet running. It makes the folder `ollama` in the
    volume and downloads the model (986 MB, at most 30 minutes). `fetch` exits with 0 only when the stored model is the
    tested version: the full digest of its manifest, and every file matching its own checksum. Run again, it finds the
    model and downloads nothing. **Do not go on until `fetch` has exited with 0**; then remove the project (the volume

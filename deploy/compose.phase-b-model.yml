@@ -36,14 +36,19 @@ services:
       OLLAMA_MODELS: /models
       OLLAMA_NO_CLOUD: "1"
       OLLAMA_NOPRUNE: "1"
+      # Nothing is computed here: no need to probe the GPU libraries at start.
+      OLLAMA_LLM_LIBRARY: cpu
     entrypoint: ["bash", "-c"]
     command:
       - |
         set -eu
+        # Any failure shows the end of the server's log.
+        trap '[ $$? -eq 0 ] || tail -n 30 /tmp/serve.log' EXIT
         ollama serve >/tmp/serve.log 2>&1 &
         n=0
         until ollama list >/dev/null 2>&1; do
-          n=$$((n+1)); [ $$n -lt 60 ] || { cat /tmp/serve.log; exit 1; }; sleep 1
+          kill -0 $$! 2>/dev/null || { echo "the model server stopped while starting"; exit 1; }
+          n=$$((n+1)); [ $$n -lt 60 ] || { echo "the model server did not answer"; exit 1; }; sleep 1
         done
         # The tested version: the full digest of its manifest, and every stored file matching its own name.
         ok() {
@@ -51,10 +56,10 @@ services:
           printf 'GET /api/tags HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n' >&3
           grep -q '"digest":"d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668"' <&3 || return 1
           for f in /models/blobs/sha256-*; do
-            case $$f in *-partial*) ;; *) echo "$${f##*sha256-}  $$f" ;; esac
+            case $$f in *-partial*) ;; *) echo "$$(basename "$$f" | cut -d- -f2)  $$f" ;; esac
           done | sha256sum -c --quiet
         }
-        refuse() { echo "the stored model is not the tested version: do not start the engine with it"; exit 1; }
+        refuse() { trap - EXIT; echo "the stored model is not the tested version: do not start the engine with it"; exit 1; }
         if ollama list | grep -q '^qwen2.5-coder:1.5b '; then
           ok || refuse
           echo "model already there"; exit 0
@@ -66,8 +71,9 @@ services:
     tmpfs: ["/tmp:size=16m"]
     networks: [out]
     pids_limit: 128
-    mem_limit: 256m
-    memswap_limit: 256m
+    # Margin for the start, the download and the checksum pass; the engine is not running in this step.
+    mem_limit: 1g
+    memswap_limit: 1g
     cpus: 0.5
 
   # Stays up after the others, with no network, so the deploy tool can see that they finished.
