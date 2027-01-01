@@ -108,7 +108,8 @@ async function ask(view, id, next) {
   const clearSample = () => sample.replaceChildren();
 
   const show = (userText, answer) => {
-    const { turn, details } = answerCard(context, userText, answer);
+    const { turn, details, rerun } = answerCard(context, userText, answer);
+    turn.rerun = rerun;
     empty.hidden = true;
     log.append(turn);
     panel.add(turn, details);
@@ -196,6 +197,11 @@ async function ask(view, id, next) {
       if (mine !== loads) return;
       messages.forEach(m => show(m.userText, m));
       earlier.hidden = !messages.some(m => m.sql);
+      // The latest answer reads its rows again by itself, once each time the chat is opened.
+      const again = log.lastElementChild?.rerun;
+      if (!again) return;
+      earlier.hidden = true;
+      again().then(ok => { if (!ok && mine === loads) earlier.hidden = false; });
     } catch (error) {
       status.replaceChildren(formError(error));
     }

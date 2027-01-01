@@ -88,7 +88,7 @@ fn notes3292_run_this_sql_has_a_cancel() {
         assert!(run.contains(text), "{text}");
     }
     // Cancel stays above the fixed question box.
-    assert!(run.contains("after.scrollIntoView({ block: 'nearest' });"));
+    assert!(run.contains("(fromCard ? after : status).scrollIntoView({ block: 'nearest' });"));
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn a_draft_says_that_the_row_limit_is_added_when_it_runs() {
 #[test]
 fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
     // "Read from" names the tables of the answer's own SQL, and the answer of a run does not name them.
-    let show = part("const chooseTables = ", "return { turn, details: panel };");
+    let show = part("const chooseTables = ", "return { turn, details: panel, rerun };");
     assert!(show.contains("const lead = text && el('p', { className: 'said' }, text);"));
     assert!(show.contains("const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };"));
     assert!(show.contains("sqlBlock(answer, first, () => redraw(), ran, link, { after, runSlot, results })"));
@@ -281,7 +281,7 @@ fn thumbs_send_the_rating_and_keep_its_state() {
 /// docs/NEW-LOOK.md 3.4: the result, one plain line, quiet tabs and thumbs on the card; the rest in Details.
 #[test]
 fn the_card_is_short_and_the_rest_stands_in_details() {
-    let card = part("function answerCard(", "return { turn, details: panel };");
+    let card = part("function answerCard(", "return { turn, details: panel, rerun };");
     let order = ["reply.append(after);", "reply.append(lead);", "el('div', { className: 'links' }, tabs, opener, rating)"];
     let at: Vec<usize> = order.iter().map(|text| card.find(text).unwrap_or_else(|| panic!("{text}"))).collect();
     assert!(at.is_sorted(), "{at:?}");

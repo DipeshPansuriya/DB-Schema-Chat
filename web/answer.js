@@ -199,8 +199,9 @@ function answerCard(context, userText, answer) {
     const status = el('div', { role: 'status' });
     let running = false;
     // The result is drawn on the card. How the run goes is said there, and in Details when it was started there.
-    const go = async fromCard => {
-      if (running) return;
+    // `quiet`: the run the screen makes by itself when a chat is opened, which does not move the page. True with rows.
+    const go = async (fromCard, quiet) => {
+      if (running) return false;
       running = true;
       run.disabled = true;
       const cancel = new AbortController();
@@ -214,8 +215,7 @@ function answerCard(context, userText, answer) {
       results(null);
       runSlot.hidden = true;
       (fromCard ? after : status).style.scrollMarginBottom = `${send.offsetHeight}px`; // keeps Cancel above the fixed question box
-      if (fromCard) after.scrollIntoView({ block: 'nearest' });
-      else status.scrollIntoView({ block: 'nearest' });
+      if (!quiet) (fromCard ? after : status).scrollIntoView({ block: 'nearest' });
       try {
         const sql = editor.value;
         ran(editor.value !== asShown);
@@ -226,10 +226,14 @@ function answerCard(context, userText, answer) {
         status.replaceChildren(...(fromCard ? [] : [el('p', { className: 'muted' }, 'The result is on the card.')]));
         results(drawn, result, sql);
         link.put(result.checkedSql, sql);
+        // A run of its own that gave no rows leaves the button where it was.
+        if (quiet && !result.columns) runSlot.hidden = false;
+        return !!result.columns;
       } catch (error) {
         both(() => (cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error)));
         runSlot.hidden = false;
         if (cancel.signal.aborted) question.focus();
+        return false;
       } finally {
         running = false;
         run.disabled = false;
@@ -266,6 +270,7 @@ function answerCard(context, userText, answer) {
   // What stands behind the answer; the chat screen places it, and shows nothing when it stays empty.
   const panel = el('div', { className: 'answer-details' });
   // Below the wide window Details is opened from the card: the chat screen listens for this button.
+  let rerun; // set where an earlier answer can read its rows again
   const opener = button('Details and SQL', 'ghost', null, () => {
     if (!panel.closest('dialog')) panel.scrollIntoView({ block: 'nearest' });
   });
@@ -344,7 +349,10 @@ function answerCard(context, userText, answer) {
       } else if (!answer.columns && !answer.reason) {
         runSlot.append(el('p', { className: 'muted small' }, answer.status !== 'answered' ? 'History shows the reason.'
           : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
-        if (answer.status === 'answered' && !noRun) runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)));
+        if (answer.status === 'answered' && !noRun) {
+          runSlot.append(button('Run this SQL', 'small', 'play', () => block.go(true)));
+          rerun = () => block.go(true, true);
+        }
         reply.append(runSlot);
       }
 
@@ -380,5 +388,5 @@ function answerCard(context, userText, answer) {
       (used.costMicroUsd != null ? `, cost ${dollars(used.costMicroUsd)}` : '')));
   }
   const turn = el('article', {}, youBubble(userText), box);
-  return { turn, details: panel };
+  return { turn, details: panel, rerun };
 }

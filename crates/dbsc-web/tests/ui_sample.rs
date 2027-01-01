@@ -79,3 +79,17 @@ fn the_row_count_and_the_time_stand_under_technical_facts_and_a_cut_result_stays
     assert!(table.contains("'No rows.'"));
     has(&["facts.rows(figure?.rowsSaid ?? '');", "el('summary', {}, 'Technical facts')"]);
 }
+
+#[test]
+fn the_latest_answer_of_an_opened_chat_reads_its_rows_once_by_the_run_of_the_button() {
+    // The same run as the button, offered only where the button is: answered, connected, no rows kept.
+    has(&[
+        "if (answer.status === 'answered' && !noRun) {",
+        "rerun = () => block.go(true, true);",
+        "return { turn, details: panel, rerun };",
+    ]);
+    let load = part("const load = async () => {", "const chats = el('details'");
+    assert!(load.contains("const again = log.lastElementChild?.rerun;"), "{load}");
+    assert!(load.contains("if (!ok && mine === loads) earlier.hidden = false;"), "{load}");
+    assert_eq!(APP_JS.matches("rerun()").count() + APP_JS.matches("again()").count(), 1);
+}
