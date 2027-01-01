@@ -186,7 +186,8 @@ async function review(view, id) {
   };
   const useRow = (label, excluded) => {
     const [row, input] = check(label, excluded);
-    return [el('div', { className: 'yt-use' }, row, info(leftOutNote())), input];
+    return [el('div', {}, el('div', { className: 'yt-use' }, row, info(leftOutNote())),
+      el('p', { className: 'muted small' }, 'Keeps it out of questions here. It does not protect the data.')), input];
   };
 
   async function editTable(at) {
