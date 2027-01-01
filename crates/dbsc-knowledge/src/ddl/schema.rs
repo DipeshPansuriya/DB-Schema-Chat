@@ -14,6 +14,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan};
 use super::{Chunk, MAX_STATEMENTS, statements};
 use crate::ImportError;
 use crate::import::{MAX_SQL_BYTES, refuse};
+use crate::schema_prompt::breaks_line;
 
 const MAX_TABLES: usize = 2_000;
 /// Over all tables; also the most joins.
@@ -32,7 +33,7 @@ pub struct SchemaReport {
     pub tables: usize,
     pub columns: usize,
     pub joins: usize,
-    /// Tables that are not in the model, each as "schema.table: why".
+    /// Tables and columns that are not in the model, each as "schema.table: why" or "schema.table.column: why".
     pub left_out: Vec<String>,
     /// The start of each statement that could not be read.
     pub skipped: Vec<String>,
@@ -305,6 +306,8 @@ struct Item {
     keys: Vec<Key>,
 }
 
+const BAD_NAME: &str = "its name holds a line break or a control character";
+
 /// Why a column list was not taken.
 const NOT_WHOLE: &str = "its column list could not be read in full";
 
@@ -468,6 +471,7 @@ impl Reader {
             "AS" => Some("its columns come from a query"),
             _ => None,
         };
+        let why = why.or_else(|| (schema.contains(breaks_line) || name.contains(breaks_line)).then_some(BAD_NAME));
         if let Some(why) = why {
             self.leave_out(&parts, why);
             return Ok(());
@@ -532,6 +536,11 @@ impl Reader {
 
     /// `false` when the table already has the name.
     fn add_column(&mut self, table: &mut Table, name: String, type_name: String) -> Result<bool, ImportError> {
+        // The guard refuses such a name, and it could start a line of a prompt.
+        if name.contains(breaks_line) {
+            self.report.left_out.push(format!("{}.{}.{name}: {BAD_NAME}", table.schema, table.name));
+            return Ok(true);
+        }
         let same = self.same(&name);
         if table.at.contains_key(&same) {
             return Ok(false);
@@ -959,6 +968,10 @@ impl Reader {
             })
             .collect();
         let mut report = self.report;
+        // A reported name stays on its line.
+        for line in report.left_out.iter_mut().chain(&mut report.unknown) {
+            *line = line.replace(breaks_line, " ");
+        }
         if tables.is_empty() {
             let unread = report.skipped.len() + report.left_out.len();
             let more = if unread == 0 { String::new() } else { format!(" {unread} statements could not be read.") };

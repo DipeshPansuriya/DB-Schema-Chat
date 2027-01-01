@@ -118,7 +118,7 @@ pub fn select<'a>(
         most.sort_by_key(|i| Reverse(links.iter().filter(|(a, b)| a == i || b == i).count()));
         most.truncate(MAX_PICKED);
         if !asked_before {
-            let about = |t: &TableInfo| clean(if t.meaning.is_empty() { &t.name } else { &t.meaning });
+            let about = |t: &TableInfo| if t.meaning.is_empty() { clean_name(&t.name) } else { clean(&t.meaning) };
             return Choice::Ask(most.into_iter().map(|i| about(tables[i])).collect());
         }
         picked = most;
@@ -437,14 +437,14 @@ fn render_view(view: &ViewInfo, meanings: bool) -> String {
         let gap = if about.is_empty() { "" } else { " " };
         about = format!("{about}{gap}({})", notes.join("; "));
     }
-    let mut text = format!("view {}", clean(&view.name));
+    let mut text = format!("view {}", clean_name(&view.name));
     if !about.is_empty() {
         text.push_str(" -- ");
         text.push_str(&about);
     }
     text.push('\n');
     for column in &view.columns {
-        text.push_str(&format!("  {}", clean(&column.name)));
+        text.push_str(&format!("  {}", clean_name(&column.name)));
         if !column.type_name.is_empty() {
             text.push(' ');
             text.push_str(&clean_type(&column.type_name));
@@ -534,8 +534,8 @@ pub fn columns_for_repair(doc: &KnowledgeModel, tables: &[&TableInfo], views: &[
 
 /// "v_name: col, col"
 fn view_line(view: &ViewInfo) -> String {
-    let columns: Vec<String> = view.columns.iter().map(|column| clean(&column.name)).collect();
-    format!("{}: {}", clean(&view.name), columns.join(", "))
+    let columns: Vec<String> = view.columns.iter().map(|column| clean_name(&column.name)).collect();
+    format!("{}: {}", clean_name(&view.name), columns.join(", "))
 }
 
 /// "schema.table: col, col (-> other.table.col)"
@@ -550,10 +550,10 @@ fn column_line(doc: &KnowledgeModel, table: &TableInfo) -> String {
             let mut to: Vec<&str> =
                 doc.joins.iter().filter(|j| j.from == id && !hidden(doc, &j.to)).map(|j| j.to.as_str()).collect();
             to.sort_by(|a, b| ordinal(a, b));
-            to.iter().fold(clean(&column.name), |text, to| format!("{text} (-> {})", clean(to)))
+            to.iter().fold(clean_name(&column.name), |text, to| format!("{text} (-> {})", clean_end(to)))
         })
         .collect();
-    format!("{}: {}", clean(&name), columns.join(", "))
+    format!("{}: {}", shown_name(table), columns.join(", "))
 }
 
 /// What rule 7 leaves out of a table that does not fit: of a column that matches no word and is no key.
@@ -565,8 +565,9 @@ struct Trim<'a> {
 }
 
 fn render(doc: &KnowledgeModel, table: &TableInfo, trim: Option<Trim>) -> String {
+    // The raw name finds the joins; only the cleaned one is written.
     let name = table_name(table);
-    let mut text = format!("table {name}");
+    let mut text = format!("table {}", shown_name(table));
     let parts: Vec<&str> = [&table.meaning, &table.usage].into_iter().filter(|s| !s.is_empty()).map(String::as_str).collect();
     let about = clean(&parts.join(". "));
     if !about.is_empty() {
@@ -577,12 +578,12 @@ fn render(doc: &KnowledgeModel, table: &TableInfo, trim: Option<Trim>) -> String
     for column in table.columns.iter().filter(|c| !c.excluded) {
         let id = format!("{name}.{}", column.name);
         let (type_name, key) = (clean_type(&column.type_name), if column.pk { " pk" } else { "" });
-        text.push_str(&format!("  {} {type_name}{key}", column.name));
+        text.push_str(&format!("  {} {type_name}{key}", clean_name(&column.name)));
         let mut joins: Vec<_> = doc.joins.iter().filter(|j| j.from == id).collect();
         joins.sort_by(|a, b| ordinal(&a.to, &b.to));
         for join in joins.iter().filter(|j| !hidden(doc, &j.to)) {
             let guessed = if join.confirmed { "" } else { ", guessed" };
-            text.push_str(&format!(" -> {} ({}{guessed})", join.to, join.kind));
+            text.push_str(&format!(" -> {} ({}{guessed})", clean_end(&join.to), clean_name(&join.kind)));
         }
         let spare = trim.filter(|t| {
             !column.pk
@@ -618,7 +619,6 @@ fn table_of(column_id: &str) -> &str {
     &column_id[..column_id.rfind('.').unwrap_or(0)]
 }
 
-/// Uploaded text must not be able to close a block or start a new line, by any control or line separator character.
 /// Characters of a type name that reach a prompt: two quoted names of the usual length and a size.
 const MAX_TYPE: usize = 150;
 
@@ -627,6 +627,30 @@ fn clean_type(type_name: &str) -> String {
     clean(type_name).chars().take(MAX_TYPE).collect()
 }
 
+/// Characters of a name that reach a prompt: the longest either database allows.
+const MAX_NAME: usize = 128;
+/// A join end is a schema, a table and a column name with two dots.
+const MAX_END: usize = 3 * MAX_NAME + 2;
+
+/// A name comes from a database or a file, like any other text: cleaned, and no longer than a real one.
+fn clean_name(name: &str) -> String {
+    clean(name).chars().take(MAX_NAME).collect()
+}
+
+fn clean_end(column_id: &str) -> String {
+    clean(column_id).chars().take(MAX_END).collect()
+}
+
+/// `table_name` as a prompt writes it.
+fn shown_name(table: &TableInfo) -> String {
+    format!("{}.{}", clean_name(&table.schema), clean_name(&table.name))
+}
+
+pub(crate) fn breaks_line(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')
+}
+
+/// Uploaded text must not be able to close a block or start a new line, by any control or line separator character.
 fn clean(value: &str) -> String {
-    value.replace(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'), " ").replace('<', "‹")
+    value.replace(breaks_line, " ").replace('<', "‹")
 }
