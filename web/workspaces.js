@@ -27,13 +27,21 @@ const keptForDemo = 'This workspace was prepared for the demo and cannot be dele
 // A workspace made by "Try the sample shop" is known by the name the server gives it.
 const isSample = w => fromFile(w) && /^Sample shop \(no database\)( \d+)?$/.test(w.name);
 
+// Short words in the row, so that it stays one line; the title and a hidden rest say them in full.
+function shortBadge(words, full, tone) {
+  const node = badge(words, tone);
+  node.title = full;
+  node.append(el('span', { className: 'sr' }, full.startsWith(words) ? full.slice(words.length) : `: ${full}`));
+  return node;
+}
+
 // One compact row of a workspace: name, tables, last question, state, next step, and Delete as a quiet button.
 function spaceRow(w, last) {
   const usable = hasSchema(w) && !w.unread;
   const state = isSample(w) ? badge('Sample')
-    : fromFile(w) ? badge('From a file, no database')
+    : fromFile(w) ? shortBadge('From a file', 'From a file, no database')
     : !w.hasConnection ? badge('Not connected', 'warn')
-    : w.unread ? badge('Connected, tables not read yet', 'warn') : badge('Ready', 'good');
+    : w.unread ? shortBadge('Not read yet', 'Connected, tables not read yet', 'warn') : badge('Ready', 'good');
   const count = w.tableCount ? `${w.tableCount} ${w.tableCount === 1 ? 'table' : 'tables'}${isSample(w) ? ', no rows' : ''}` : 'No tables yet';
   const remove = button('', 'ghost', 'trash', () => deleteBox(w, remove, () => afterDelete(w.name)));
   remove.ariaLabel = `Delete workspace ${w.name}`;

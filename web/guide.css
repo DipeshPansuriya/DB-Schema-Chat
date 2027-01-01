@@ -27,6 +27,8 @@
 .home > .empty { margin-top: var(--s4); }
 .allset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s4); margin-bottom: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
 .allset p { flex: 1 1 16rem; margin: 0; }
+/* The words take the room, so that the buttons stand at the right end, as on the sample. */
+.page.home .allset p { max-width: none; }
 .new-workspace { margin: 0 0 var(--s4); }
 .cols2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .cols2 section + section { margin-top: var(--s4); }
