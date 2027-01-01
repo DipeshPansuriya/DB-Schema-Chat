@@ -1,4 +1,7 @@
 async function route() {
+  // What Home handed to Chat is for this drawing alone: one that fails does not send it later.
+  const handed = chatNext.ask;
+  chatNext.ask = null;
   const [, page, id, tab] = location.hash.split('?')[0].split('/');
   // A fresh container per route: a slow screen that was left behind cannot draw into the new one.
   const view = el('div', { className: 'page' });
@@ -22,7 +25,7 @@ async function route() {
     const inWorkspace = page === 'w' && /^\d+$/.test(id) && Object.hasOwn(tabs, tab);
     const me = await topBar(inWorkspace ? id : null, inWorkspace ? tab : null, page);
     document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : page === 'settings' ? 'Settings' : 'Home'} - DB Schema Chat`;
-    if (inWorkspace) await tabs[tab][2](view, id);
+    if (inWorkspace) await tabs[tab][2](view, id, handed);
     else if (page === 'settings') view.append(head('Settings', 'How the app looks in this browser.'), appearanceCard());
     else if (page !== 'admin') await workspaces(view);
     else if (id === 'deleted' && /^\d+$/.test(tab)) await deletedQueries(view, tab);

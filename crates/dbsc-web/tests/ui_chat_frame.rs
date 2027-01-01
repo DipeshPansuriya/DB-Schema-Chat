@@ -139,3 +139,14 @@ fn the_starter_row_shows_whole_chips_and_keeps_the_rest_behind_more() {
     assert!(part("function starters(", "// ---- ").contains("starterRow(box);"));
     assert!(APP_CSS.contains(".composer .chips.open { flex-wrap: wrap;"));
 }
+
+/// "Run again" on Home sends the question once: a Chat that fails to draw does not keep it for a later visit.
+#[test]
+fn a_handed_over_question_is_used_once_or_dropped() {
+    let route = part("async function route() {", "let shownHash");
+    assert!(route.find("const handed = chatNext.ask;") < route.find("chatNext.ask = null;"));
+    assert!(route.find("chatNext.ask = null;").expect("cleared") < route.find("await ").expect("a call"));
+    assert!(route.contains("await tabs[tab][2](view, id, handed);"));
+    let ask = part("async function ask(", "async function askAgain(");
+    assert!(ask.starts_with("async function ask(view, id, next)") && !ask.contains("chatNext"));
+}

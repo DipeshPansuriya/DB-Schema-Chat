@@ -79,7 +79,7 @@ function answerPanel(area) {
   };
 }
 
-async function ask(view, id) {
+async function ask(view, id, next) {
   // The saved questions are only examples here: without them the generated ones are shown.
   const savedList = () => api('GET', `/workspaces/${id}/examples`).catch(() => []);
   const own = api('GET', `/workspaces/${id}`);
@@ -276,8 +276,6 @@ async function ask(view, id) {
   onWidth(CHATS_FOLD, chats, narrow => { chats.open = !narrow; });
   chatChanged = chatTools({ id, side: chats, fresh, heading: title.querySelector('h1'), past, current: () => chat.number, open: openChat });
 
-  const next = chatNext.ask;
-  chatNext.ask = null;
   const wanted = Number(new URLSearchParams(location.hash.split('?')[1]).get('chat'));
   if (Number.isSafeInteger(wanted) && wanted > 0) {
     pick.value = String(wanted);
