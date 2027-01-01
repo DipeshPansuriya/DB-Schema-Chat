@@ -121,7 +121,6 @@ fn v6_a_source_names_its_file_when_one_is_kept() {
         "function joinLabel(origin, file)",
         "function tableSource(origin, meaning, workspace, file)",
         "file ? `${kind}, from the file ${file}` : kind",
-        "sourceLabel(item.origin, meaning, workspace, item.file)",
         "sourceLabel(t.origin, t.meaning, workspace, t.file)",
         "sourceLabel(c.origin, c.meaning, workspace, c.file)",
         "sourceLabel(term.origin, term.meaning, workspace, term.file)",

@@ -188,7 +188,6 @@ async function review(view, id) {
     const [row, input] = check(label, excluded);
     return [el('div', { className: 'yt-use' }, row, info(leftOutNote())), input];
   };
-  const from = (item, meaning) => el('p', { className: 'muted small' }, sourceLabel(item.origin, meaning, workspace, item.file));
 
   async function editTable(at) {
     const t = doc.tables[at];
@@ -200,7 +199,7 @@ async function review(view, id) {
     const typed = () => meaning.value !== t.meaning || usage.value !== (t.usage ?? '');
     const label = await popup({
       title: nameOf(t),
-      body: [el('p', { className: 'muted small' }, `${t.columns.length} columns`), meaningRow, from(t, t.meaning), usageRow, excludedRow],
+      body: [el('p', { className: 'muted small' }, `${t.columns.length} columns · ${sourceLabel(t.origin, t.meaning, workspace, t.file)}`), meaningRow, usageRow, excludedRow],
       extra: after === undefined ? [] : [next],
     }, changed => {
       const target = changed.tables[at];
@@ -220,7 +219,7 @@ async function review(view, id) {
     const values = Object.entries(c.values ?? {});
     return popup({
       title: `${nameOf(t)} . ${c.name}`,
-      body: [el('p', { className: 'muted small' }, c.pk ? `${c.type}, key` : c.type), meaningRow, from(c, c.meaning),
+      body: [el('p', { className: 'muted small' }, `${c.pk ? `${c.type}, key` : c.type} · ${sourceLabel(c.origin, c.meaning, workspace, c.file)}`), meaningRow,
         values.length ? el('p', { className: 'small' }, `Values: ${values.map(([k, v]) => `${k} = ${v}`).join(', ')}`) : '',
         excludedRow],
     }, changed => {
@@ -376,7 +375,9 @@ async function review(view, id) {
     const links = linksOf(groups, t);
     const linked = columnsLinked(t);
     const drawable = links.some(l => !l.group.excluded && l.side !== 'self');
-    const hidden = linkPicture(groups, t, 720, nameOf).more;
+    // A big database: fewer rows here, so that the columns stay in reach.
+    const shown = many ? links.slice(0, linkShown) : links;
+    const hidden = links.length - shown.length;
     const change = button(t.meaning ? 'Change' : 'Add', '', null, () => editTable(at));
     change.prepend(yourTablesIcon('pen'));
     change.dataset.f = 'change';
@@ -394,8 +395,9 @@ async function review(view, id) {
         el('h3', {}, `Links (${links.length})`, info(['A link says which columns match in two tables. "Many orders → one customer": one customer can have many orders.',
           'Solid line: set in the database or confirmed. Dashed line: a guess. Check a guess.', wrongJoinNote])),
         drawable && picture(t),
-        links.length ? linkRows(links, `join:${at}`) : el('p', { className: 'muted' }, 'No links to other tables.'),
-        hidden > 0 && button(`${hidden} more in the picture: see all links`, 'small', null, allLinks),
+        links.length ? linkRows(shown, `join:${at}`) : el('p', { className: 'muted' }, 'No links to other tables.'),
+        (hidden > 0 || linkPicture(groups, t, 720, nameOf).more > 0)
+          && button(hidden > 0 ? `${hidden} more: see all links` : 'See all links', 'yt-more small', null, () => allLinks()),
         el('h3', {}, `Columns (${t.columns.length})`),
         el('ul', { className: 'yt-columns' }, ...t.columns.map((c, ci) => {
           const values = Object.entries(c.values ?? {});
@@ -517,7 +519,12 @@ async function review(view, id) {
     filter();
     drawSide();
     redrawAll?.();
-    if (held) (sheet.open ? sheet : view).querySelector(`[data-f="${CSS.escape(held)}"]`)?.focus();
+    if (!held) return;
+    // A button that the save took away hands over to the one that stands in its place.
+    const [kind, at] = held.split(':');
+    const other = { add: `pen:${at}`, pen: `add:${at}`, 'add-side': 'change', 'col-add': `col:${at}`, join: `card:${picked}` }[kind];
+    const find = key => key && (sheet.open ? sheet : view).querySelector(`[data-f="${CSS.escape(key)}"]`);
+    (find(held) ?? find(other))?.focus();
   }
 
   // ---- all links ----
@@ -549,7 +556,9 @@ async function review(view, id) {
       box.remove();
       allButton.focus();
     });
-    box.append(el('div', { className: 'popup-head' }, title, cross), el('div', { className: 'yt-all-body' }, map.node, rows));
+    // On a phone the links come first; beside a mouse, the picture.
+    box.append(el('div', { className: 'popup-head' }, title, cross),
+      el('div', { className: 'yt-all-body' }, ...(phone.matches ? [rows, map.node] : [map.node, rows])));
     fill();
     view.append(box);
     box.showModal();
