@@ -1,4 +1,4 @@
-//! What a person does with their chats: a rating of an answer.
+//! What a person does with their chats: a rating of an answer, a new name, a pin.
 
 mod common;
 
@@ -103,7 +103,7 @@ async fn only_an_answer_of_the_own_chat_is_rated() {
 }
 
 #[tokio::test]
-async fn a_data_folder_from_before_ratings_opens_and_gets_the_column() {
+async fn a_data_folder_from_before_ratings_and_pins_opens_and_takes_both() {
     let dir = tempfile::tempdir().unwrap();
     let old = rusqlite::Connection::open(dir.path().join("app.db")).unwrap();
     old.execute_batch(
@@ -117,6 +117,143 @@ async fn a_data_folder_from_before_ratings_opens_and_gets_the_column() {
     Store::open(dir.path()).unwrap();
     // A second start finds the columns there.
     let db = Store::open(dir.path()).unwrap().connect().unwrap();
+    let chat: (String, i64) =
+        db.query_row("SELECT title, pinned FROM conversations", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(chat, ("Orders".into(), 0));
     let rating: Option<String> = db.query_row("SELECT rating FROM messages", [], |r| r.get(0)).unwrap();
     assert_eq!(rating, None);
+}
+
+fn chat_path(wid: i64, cid: i64) -> String {
+    format!("/api/workspaces/{wid}/conversations/{cid}")
+}
+
+async fn list(client: &Client, wid: i64) -> Vec<(i64, String, bool)> {
+    let list = client.get(&format!("/api/workspaces/{wid}/conversations")).await.ok();
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|c| (c["id"].as_i64().unwrap(), c["title"].as_str().unwrap().to_string(), c["pinned"].as_bool().unwrap()))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_chat_is_renamed_and_pinned_and_the_pinned_come_first() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let (first, _) = chat(&app, wid, "First", 1);
+    let (second, _) = chat(&app, wid, "Second", 1);
+    let (third, _) = chat(&app, wid, "Third", 1);
+    let item = |cid, title: &str, pinned| (cid, title.to_string(), pinned);
+    assert_eq!(
+        list(&client, wid).await,
+        [item(third, "Third", false), item(second, "Second", false), item(first, "First", false)]
+    );
+
+    let answer = client.put(&chat_path(wid, first), &json!({ "title": "  Sales by month  " })).await.ok();
+    assert_eq!(answer, json!({ "id": first, "title": "Sales by month", "pinned": false }));
+    let answer = client.put(&chat_path(wid, first), &json!({ "pinned": true })).await.ok();
+    assert_eq!(answer, json!({ "id": first, "title": "Sales by month", "pinned": true }));
+    assert_eq!(
+        list(&client, wid).await,
+        [item(first, "Sales by month", true), item(third, "Third", false), item(second, "Second", false)]
+    );
+
+    // Both in one call, and a pin taken back.
+    let answer = client.put(&chat_path(wid, second), &json!({ "title": "Items", "pinned": true })).await.ok();
+    assert_eq!(answer, json!({ "id": second, "title": "Items", "pinned": true }));
+    client.put(&chat_path(wid, first), &json!({ "pinned": false })).await.ok();
+    assert_eq!(
+        list(&client, wid).await,
+        [item(second, "Items", true), item(third, "Third", false), item(first, "Sales by month", false)]
+    );
+}
+
+#[tokio::test]
+async fn a_pinned_chat_stays_in_the_list_of_20() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let (oldest, _) = chat(&app, wid, "Oldest", 0);
+    for n in 0..25 {
+        chat(&app, wid, &format!("Chat {n}"), 0);
+    }
+    client.put(&chat_path(wid, oldest), &json!({ "pinned": true })).await.ok();
+    let shown = list(&client, wid).await;
+    assert_eq!(shown.len(), 20);
+    assert_eq!(shown[0], (oldest, "Oldest".to_string(), true));
+    assert_eq!(shown[1].1, "Chat 24");
+}
+
+#[tokio::test]
+async fn an_11th_pin_in_a_workspace_is_refused() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let chats: Vec<i64> = (0..11).map(|n| chat(&app, wid, &format!("Chat {n}"), 0).0).collect();
+    for &cid in &chats[..10] {
+        client.put(&chat_path(wid, cid), &json!({ "pinned": true })).await.ok();
+    }
+    // Nothing of a refused call is kept, the new name too.
+    let reply = client.put(&chat_path(wid, chats[10]), &json!({ "pinned": true, "title": "Late" })).await;
+    assert_eq!((reply.status.as_u16(), reply.code()), (409, "TOO_MANY_PINS".to_string()));
+    assert_eq!(reply.json()["error"]["message"], "You can pin 10 chats. Unpin one first.");
+    assert!(list(&client, wid).await.contains(&(chats[10], "Chat 10".to_string(), false)));
+
+    // One that is pinned already may be pinned again, and renamed.
+    client.put(&chat_path(wid, chats[0]), &json!({ "pinned": true, "title": "Again" })).await.ok();
+    // The count is of one workspace.
+    let other = client.new_workspace().await;
+    let (there, _) = chat(&app, other, "There", 0);
+    client.put(&chat_path(other, there), &json!({ "pinned": true })).await.ok();
+    client.put(&chat_path(wid, chats[0]), &json!({ "pinned": false })).await.ok();
+    client.put(&chat_path(wid, chats[10]), &json!({ "pinned": true })).await.ok();
+}
+
+#[tokio::test]
+async fn a_name_has_1_to_80_characters_and_no_control_characters() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let (cid, _) = chat(&app, wid, "Orders", 0);
+    // Counted in characters, not in bytes.
+    let longest = "\u{e4}".repeat(80);
+    client.put(&chat_path(wid, cid), &json!({ "title": longest })).await.ok();
+
+    let too_long = "x".repeat(81);
+    for (body, message) in [
+        (json!({ "title": "" }), "Type a name."),
+        (json!({ "title": "   " }), "Type a name."),
+        (json!({ "title": too_long }), "A name is at most 80 characters."),
+        (json!({ "title": "two\nlines" }), "A name cannot hold line breaks or other control characters."),
+        (json!({ "title": "nul\u{0}" }), "A name cannot hold line breaks or other control characters."),
+        (json!({}), "Send a name, a pin or both."),
+        (json!({ "title": null }), "Send a name, a pin or both."),
+    ] {
+        let reply = client.put(&chat_path(wid, cid), &body).await;
+        assert_eq!((reply.status.as_u16(), reply.code()), (400, "INVALID".to_string()), "{body}");
+        assert_eq!(reply.json()["error"]["message"], message, "{body}");
+    }
+    for body in [json!({ "title": 5 }), json!({ "pinned": "yes" })] {
+        assert_eq!(client.put(&chat_path(wid, cid), &body).await.status.as_u16(), 400, "{body}");
+    }
+    assert_eq!(list(&client, wid).await, [(cid, longest, false)]);
+}
+
+#[tokio::test]
+async fn only_the_own_chat_is_renamed_or_pinned() {
+    let app = TestApp::new();
+    let (client, wid) = user_with_workspace(&app, "a@example.com").await;
+    let (cid, _) = chat(&app, wid, "Mine", 0);
+    let (stranger, strange_wid) = user_with_workspace(&app, "b@example.com").await;
+    let (strange_cid, _) = chat(&app, strange_wid, "Theirs", 0);
+    let body = json!({ "title": "Taken", "pinned": true });
+    for (who, path) in [
+        (&stranger, chat_path(wid, cid)),
+        (&stranger, chat_path(strange_wid, cid)),
+        (&client, chat_path(wid, strange_cid)),
+        (&client, chat_path(wid, 999_999)),
+    ] {
+        let reply = who.put(&path, &body).await;
+        assert_eq!((reply.status.as_u16(), reply.code()), (404, "NOT_FOUND".to_string()), "{path}");
+    }
+    assert_eq!(list(&client, wid).await, [(cid, "Mine".to_string(), false)]);
+    assert_eq!(list(&stranger, strange_wid).await, [(strange_cid, "Theirs".to_string(), false)]);
 }

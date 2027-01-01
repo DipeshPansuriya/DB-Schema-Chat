@@ -37,6 +37,11 @@ impl Store {
         if !has_rating {
             db.execute_batch("ALTER TABLE messages ADD COLUMN rating TEXT")?;
         }
+        let has_pinned: bool =
+            db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('conversations') WHERE name='pinned'", [], |r| r.get(0))?;
+        if !has_pinned {
+            db.execute_batch("ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")?;
+        }
         let has_session: bool =
             db.query_row("SELECT COUNT(*) > 0 FROM pragma_table_info('users') WHERE name='session'", [], |r| r.get(0))?;
         if !has_session {

@@ -255,7 +255,7 @@ fn build(parts: Parts, public_host: Option<String>) -> Result<Router, String> {
         .route("/api/workspaces/{wid}/run", post(ask::run_edited))
         .route("/api/workspaces/{wid}/progress", get(ask::progress))
         .route("/api/workspaces/{wid}/conversations", get(history::conversations))
-        .route("/api/workspaces/{wid}/conversations/{cid}", get(history::conversation))
+        .route("/api/workspaces/{wid}/conversations/{cid}", get(history::conversation).put(history::change))
         .route("/api/workspaces/{wid}/conversations/{cid}/messages/{mid}/rating", put(history::rate))
         .route("/api/workspaces/{wid}/audit", get(history::audit))
         .route("/api/deleted-workspaces", get(history::deleted))

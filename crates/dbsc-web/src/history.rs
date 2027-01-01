@@ -8,20 +8,82 @@ use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::response::IntoResponse;
 use dbsc_core::Store;
-use dbsc_core::rusqlite::{TransactionBehavior, params_from_iter};
+use dbsc_core::rusqlite::{OptionalExtension, TransactionBehavior, params_from_iter};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::http::{Body, Fail, Owned, Reply, User, bad_request, path_id};
 use crate::{App, Shared, caps};
 
+/// Pinned chats of one workspace: half of the list, so that recent chats still show.
+const PINS: i64 = 10;
+/// The longest name a person may give a chat, in characters.
+const NAME: usize = 80;
+
 pub(crate) async fn conversations(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
     let db = app.store.connect()?;
-    let mut statement = db.prepare("SELECT id, title FROM conversations WHERE workspace_id=?1 ORDER BY id DESC LIMIT 20")?;
-    let list = statement
-        .query_map([wid], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "title": r.get::<_, String>(1)? })))?
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut statement =
+        db.prepare("SELECT id, title, pinned FROM conversations WHERE workspace_id=?1 ORDER BY pinned DESC, id DESC LIMIT 20")?;
+    let list = statement.query_map([wid], |r| Ok(chat_item(r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
     Ok(Json(list).into_response())
+}
+
+fn chat_item(id: i64, title: String, pinned: bool) -> Value {
+    json!({ "id": id, "title": title, "pinned": pinned })
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Change {
+    title: Option<String>,
+    pinned: Option<bool>,
+}
+
+/// A new name, a pin or both: all of it, or nothing.
+pub(crate) async fn change(
+    State(app): State<Shared>,
+    Owned { wid, .. }: Owned,
+    ConversationId(cid): ConversationId,
+    Body(Change { title, pinned }): Body<Change>,
+) -> Reply {
+    if title.is_none() && pinned.is_none() {
+        return Err(Fail::invalid("Send a name, a pin or both."));
+    }
+    let title = title.map(|title| name(&title)).transpose()?;
+    let mut db = app.store.connect()?;
+    // The pins are counted and set in one write, so that two calls cannot both take the last one.
+    let writing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let (old_title, was_pinned): (String, bool) = writing
+        .query_row("SELECT title, pinned FROM conversations WHERE id=?1 AND workspace_id=?2", (cid, wid), |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?
+        .ok_or_else(Fail::not_found)?;
+    if pinned == Some(true) && !was_pinned {
+        let pins: i64 =
+            writing.query_row("SELECT COUNT(*) FROM conversations WHERE workspace_id=?1 AND pinned", [wid], |r| r.get(0))?;
+        if pins >= PINS {
+            return Err(Fail::conflict("TOO_MANY_PINS", "You can pin 10 chats. Unpin one first."));
+        }
+    }
+    let (title, pinned) = (title.unwrap_or(old_title), pinned.unwrap_or(was_pinned));
+    writing.execute("UPDATE conversations SET title=?1, pinned=?2 WHERE id=?3", (&title, pinned, cid))?;
+    writing.commit()?;
+    Ok(Json(chat_item(cid, title, pinned)).into_response())
+}
+
+/// A name as it is stored: trimmed, one line of plain text.
+fn name(given: &str) -> Result<String, Fail> {
+    let name = given.trim();
+    if name.is_empty() {
+        return Err(Fail::invalid("Type a name."));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(Fail::invalid("A name cannot hold line breaks or other control characters."));
+    }
+    if name.chars().count() > NAME {
+        return Err(Fail::invalid(format!("A name is at most {NAME} characters.")));
+    }
+    Ok(name.to_string())
 }
 
 /// The `{cid}` of the path.
