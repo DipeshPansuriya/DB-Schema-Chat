@@ -6,9 +6,9 @@ use axum::extract::multipart::MultipartRejection;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Multipart, Query, State};
 use axum::response::IntoResponse;
-use dbsc_core::rusqlite::{Connection, TransactionBehavior};
-use dbsc_core::{DbKind, Store};
-use dbsc_knowledge::{merge, named_file, read_schema};
+use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+use dbsc_core::{DbKind, KnowledgeModel, Store};
+use dbsc_knowledge::{ImportError, add_schema, merge, named_file, read_schema};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -21,6 +21,8 @@ const MAX_NAME: usize = 200;
 #[derive(Deserialize)]
 pub(crate) struct Of {
     dialect: String,
+    /// `add`, or left out to replace.
+    mode: Option<String>,
 }
 
 /// A connection is the only source of its own schema.
@@ -45,10 +47,15 @@ pub(crate) async fn replace(
     if hosted && !is_owner(&app, user)? {
         return Err(caps::reached("This demo does not take a schema file yet."));
     }
-    let kind = query
+    let (kind, mode) = query
         .ok()
-        .and_then(|Query(of)| DbKind::from_id(&of.dialect))
+        .and_then(|Query(of)| Some((DbKind::from_id(&of.dialect)?, of.mode)))
         .ok_or_else(|| Fail::invalid("Database type is postgres or sqlserver."))?;
+    let add = match mode.as_deref() {
+        None => false,
+        Some("add") => true,
+        Some(_) => return Err(Fail::invalid("The mode is add, or it is left out.")),
+    };
     let form = form.map_err(|_| Fail::invalid("Send a file."))?;
     no_connection_saved(&app.store.connect()?, wid)?;
     let place = sources::claim_place(&app, user)?;
@@ -58,19 +65,54 @@ pub(crate) async fn replace(
     // Not on a request worker. The place goes with the work, which goes on even when the client leaves.
     let answer = tokio::task::spawn_blocking(move || {
         let _place = place;
-        store(&app, wid, kind, sources::base_name(&path), &content)
+        store(&app, wid, kind, add, sources::base_name(&path), &content)
     })
     .await
     .map_err(|_| Fail::Internal("reading a schema file"))??;
     Ok(Json(answer).into_response())
 }
 
+/// The schema as read, as it is stored.
+fn stored_catalog(db: &Connection, wid: i64) -> Result<Option<String>, Fail> {
+    Ok(db.query_row("SELECT doc_json FROM catalog WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?)
+}
+
+fn other_database(stored: &str) -> Fail {
+    let name = match DbKind::from_id(stored) {
+        Some(DbKind::SqlServer) => "SQL Server",
+        _ => "PostgreSQL",
+    };
+    let message = format!("The stored tables are for {name}. Choose a file for the same database.");
+    Fail::unprocessable("OTHER_DATABASE", message)
+}
+
+fn changed_meanwhile() -> Fail {
+    Fail::conflict("STALE", "The schema was changed meanwhile. Try again.")
+}
+
 /// Reads the file, then writes the catalog and the knowledge in one step, or nothing.
-fn store(app: &App, wid: i64, kind: DbKind, name: &str, content: &[u8]) -> Result<serde_json::Value, Fail> {
-    let (mut found, report) = read_schema(content, kind).map_err(|e| Fail::unprocessable("BAD_FILE", e.0))?;
+fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8]) -> Result<serde_json::Value, Fail> {
     let name: String = name.chars().take(MAX_NAME).collect();
     let read_at = Store::now();
     let mut db = app.store.connect()?;
+    // Read before the write starts, which would keep every other writer waiting.
+    let before = if add { stored_catalog(&db, wid)? } else { None };
+    let bad_file = |e: ImportError| Fail::unprocessable("BAD_FILE", e.0);
+    let (found, report, (updated, kept)) = match &before {
+        Some(json) => {
+            let stored: KnowledgeModel = serde_json::from_str(json)?;
+            if stored.dialect != kind.id() {
+                return Err(other_database(&stored.dialect));
+            }
+            let added = add_schema(content, kind, &stored, &name).map_err(bad_file)?;
+            (added.model, added.report, (added.updated, added.kept))
+        }
+        None => {
+            let (mut found, report) = read_schema(content, kind).map_err(bad_file)?;
+            named_file(&mut found, &name);
+            (found, report, (0, 0))
+        }
+    };
     let writing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let there: bool = writing.query_row("SELECT EXISTS(SELECT 1 FROM workspaces WHERE id=?1)", [wid], |r| r.get(0))?;
     if !there {
@@ -78,17 +120,18 @@ fn store(app: &App, wid: i64, kind: DbKind, name: &str, content: &[u8]) -> Resul
     }
     // A connection may have been saved while the file was read.
     no_connection_saved(&writing, wid)?;
+    if add && stored_catalog(&writing, wid)? != before {
+        return Err(changed_meanwhile());
+    }
     writing.execute(
         "INSERT INTO catalog(workspace_id, doc_json, read_at, source, file_name) VALUES(?1, ?2, ?3, 'file', ?4)
          ON CONFLICT(workspace_id) DO UPDATE SET doc_json=excluded.doc_json, read_at=excluded.read_at,
            source=excluded.source, file_name=excluded.file_name",
         (wid, serde_json::to_string(&found)?, &read_at, &name),
     )?;
-    named_file(&mut found, &name);
     let (version, existing) = sources::load_from(&writing, wid)?;
     let (merged, summary) = merge(existing, found);
-    sources::save_in(app, &writing, wid, version, &merged, 0)?
-        .ok_or_else(|| Fail::conflict("STALE", "The schema was changed meanwhile. Try again."))?;
+    sources::save_in(app, &writing, wid, version, &merged, 0)?.ok_or_else(changed_meanwhile)?;
     writing.commit()?;
     let mut answer = serde_json::to_value(report)?;
     for (key, value) in [
@@ -100,6 +143,9 @@ fn store(app: &App, wid: i64, kind: DbKind, name: &str, content: &[u8]) -> Resul
         ("removed", json!(summary.removed)),
     ] {
         answer[key] = value;
+    }
+    if add {
+        (answer["updated"], answer["kept"]) = (json!(updated), json!(kept));
     }
     Ok(answer)
 }

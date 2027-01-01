@@ -6,7 +6,7 @@
 
 mod schema;
 
-pub use schema::{SchemaReport, read_schema};
+pub use schema::{Added, SchemaReport, add_schema, read_schema};
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

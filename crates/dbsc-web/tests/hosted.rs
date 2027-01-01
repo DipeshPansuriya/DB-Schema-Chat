@@ -771,6 +771,24 @@ async fn a_schema_file_may_not_make_the_knowledge_of_a_server_too_large() {
 }
 
 #[tokio::test]
+async fn on_a_server_added_tables_count_with_the_stored_ones() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let id = owner.workspace().await;
+    let columns = (0..100).map(|c| format!("c{c} int")).collect::<Vec<_>>().join(",");
+    let file = |from: usize| (from..from + 60).map(|t| format!("CREATE TABLE t{t} ({columns});\n")).collect::<String>();
+    assert_eq!(owner.schema(id, file(0).as_bytes()).await.0, 200);
+    let stored = knowledge_bytes(&app, id);
+
+    let add = format!("{}&mode=add", schema_path(id));
+    let answer = owner.send("PUT", &add, FORM, form(file(60).as_bytes())).await;
+
+    assert_eq!(refused(answer), (422, "DEMO_LIMIT".into()));
+    assert_eq!(knowledge_bytes(&app, id), stored);
+    assert_eq!(rows(&app, "SELECT json_array_length(doc_json, '$.tables') FROM catalog"), 60);
+}
+
+#[tokio::test]
 async fn a_server_reads_one_schema_file_at_a_time() {
     let (app, router) = public();
     let owner = Account::owner(&router).await;

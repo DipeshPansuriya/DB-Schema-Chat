@@ -524,3 +524,56 @@ async fn a_join_marked_wrong_is_saved_stays_after_a_new_file_and_can_be_set_back
     mark(false).await;
     assert!(knowledge(&client, wid).await["doc"]["joins"][0].get("excluded").is_none());
 }
+
+async fn add_file(client: &Client, wid: i64, dialect: &str, content: &str) -> Reply {
+    put_file(client, wid, &format!("{dialect}&mode=add"), content.as_bytes()).await
+}
+
+#[tokio::test]
+async fn mode_add_keeps_the_stored_tables_and_their_texts() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let first = format!("{FILE}COMMENT ON TABLE ord_ln IS 'lines';");
+    put_file(&client, wid, "postgres", first.as_bytes()).await.ok();
+    let mut stored = knowledge(&client, wid).await;
+    stored["doc"]["tables"][0]["meaning"] = "Order header".into();
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    client.put(&path, &json!({ "version": stored["version"], "doc": stored["doc"] })).await.ok();
+
+    let file = "CREATE TABLE cust (c_id int PRIMARY KEY); CREATE TABLE note (o_id int REFERENCES ord_hdr (o_id));";
+    let answer = add_file(&client, wid, "postgres", file).await.ok();
+
+    assert_eq!((&answer["tables"], &answer["joins"]), (&json!(2), &json!(1)));
+    assert_eq!(
+        (&answer["added"], &answer["updated"], &answer["kept"], &answer["removed"]),
+        (&json!(2), &json!(0), &json!(2), &json!(0))
+    );
+    assert_eq!(answer["unknown"], json!([]));
+    let doc = knowledge(&client, wid).await["doc"].clone();
+    let tables: Vec<&str> = doc["tables"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(tables, ["cust", "note", "ord_hdr", "ord_ln"]);
+    assert_eq!(doc["tables"][2]["meaning"], "Order header");
+    assert_eq!((&doc["tables"][3]["meaning"], &doc["tables"][3]["file"]), (&json!("lines"), &json!("shop.sql")));
+    assert_eq!(doc["joins"].as_array().unwrap().len(), 2);
+    assert_eq!(client.get(&format!("/api/workspaces/{wid}")).await.ok()["tableCount"], 4);
+}
+
+#[tokio::test]
+async fn mode_add_with_another_database_type_or_another_mode_changes_nothing() {
+    let app = TestApp::new();
+    let (client, wid) = from_file(&app).await;
+    let before = knowledge(&client, wid).await;
+
+    let reply = add_file(&client, wid, "sqlserver", "CREATE TABLE x (id int);").await;
+    assert_eq!((reply.status.as_u16(), reply.code().as_str()), (422, "OTHER_DATABASE"), "{}", reply.text());
+    assert!(reply.text().contains("The stored tables are for PostgreSQL. Choose a file for the same database."));
+    let reply = put_file(&client, wid, "postgres&mode=merge", b"CREATE TABLE x (id int);").await;
+    assert_eq!((reply.status.as_u16(), reply.code().as_str()), (400, "INVALID"));
+
+    assert_eq!(knowledge(&client, wid).await, before);
+    // Without stored tables there is nothing to keep.
+    let empty = client.new_workspace().await;
+    let answer = add_file(&client, empty, "sqlserver", "CREATE TABLE x (id int);").await.ok();
+    assert_eq!((&answer["added"], &answer["kept"]), (&json!(1), &json!(0)));
+}

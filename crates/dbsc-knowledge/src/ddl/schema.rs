@@ -13,7 +13,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use super::{Chunk, MAX_STATEMENTS, statements};
 use crate::ImportError;
-use crate::import::{MAX_SQL_BYTES, refuse};
+use crate::import::{MAX_SQL_BYTES, named_file, refuse};
 use crate::schema_prompt::breaks_line;
 
 const MAX_TABLES: usize = 2_000;
@@ -46,6 +46,82 @@ pub struct SchemaReport {
 /// Builds the tables, columns, keys and comments of a schema file written for `kind`, in UTF-8 or (as SQL Server
 /// tools save it) UTF-16 with its byte order mark. Nothing is run. A file without one readable table is an error.
 pub fn read_schema(content: &[u8], kind: DbKind) -> Result<(KnowledgeModel, SchemaReport), ImportError> {
+    read(content, kind, &[])
+}
+
+/// The tables of the stored schema with those of one more file on top.
+#[derive(Debug, Clone)]
+pub struct Added {
+    /// Every table: those of the file, new or in place of the stored one of that name, and all other stored ones.
+    pub model: KnowledgeModel,
+    /// What the file gave.
+    pub report: SchemaReport,
+    /// Tables of the file that were stored already.
+    pub updated: usize,
+    /// Stored tables the file says nothing about.
+    pub kept: usize,
+}
+
+/// Reads a file as `read_schema` does and adds its tables to `stored`, a schema of the same database type. A key of
+/// the file may point to a stored table. The limits of the reader hold for the sum. `file_name` is named on the
+/// comments and keys of the file alone.
+pub fn add_schema(content: &[u8], kind: DbKind, stored: &KnowledgeModel, file_name: &str) -> Result<Added, ImportError> {
+    let (mut file, report) = read(content, kind, &stored.tables)?;
+    named_file(&mut file, file_name);
+    let same = |name: &str| if kind == DbKind::Postgres { name.to_string() } else { name.to_lowercase() };
+    let id = |t: &TableInfo| (same(&t.schema), same(&t.name));
+    let mut before: HashMap<Id, &TableInfo> = stored.tables.iter().map(|t| (id(t), t)).collect();
+
+    // A name the database takes as the same stays as stored, so that what is written about it is found again.
+    let mut renamed = HashMap::new();
+    let mut updated = 0;
+    for table in &mut file.tables {
+        let Some(was) = before.remove(&id(table)) else { continue };
+        updated += 1;
+        let written = format!("{}.{}", table.schema, table.name);
+        (table.schema, table.name) = (was.schema.clone(), was.name.clone());
+        for column in &mut table.columns {
+            let from = format!("{written}.{}", column.name);
+            if let Some(known) = was.columns.iter().find(|c| same(&c.name) == same(&column.name)) {
+                column.name = known.name.clone();
+            }
+            renamed.insert(from, format!("{}.{}.{}", table.schema, table.name, column.name));
+        }
+    }
+    for join in &mut file.joins {
+        for end in [&mut join.from, &mut join.to] {
+            if let Some(name) = renamed.get(end.as_str()) {
+                end.clone_from(name);
+            }
+        }
+    }
+
+    let kept = before.len();
+    let in_file: HashSet<String> = file.tables.iter().map(|t| format!("{}.{}.", t.schema, t.name)).collect();
+    // The keys of a table in the file are those of the file.
+    let replaced = |column: &str| column.rfind('.').is_some_and(|at| in_file.contains(&column[..=at]));
+    let old_joins = stored.joins.iter().filter(|j| !replaced(&j.from)).cloned();
+    let mut joins: Vec<JoinInfo> = old_joins.chain(file.joins).collect();
+    let mut tables: Vec<TableInfo> =
+        stored.tables.iter().filter(|t| before.contains_key(&id(t))).cloned().chain(file.tables).collect();
+    tables.sort_by_cached_key(|t| id(t));
+
+    let columns: HashSet<String> =
+        tables.iter().flat_map(|t| t.columns.iter().map(move |c| format!("{}.{}.{}", t.schema, t.name, c.name))).collect();
+    joins.retain(|j| columns.contains(&j.from) && columns.contains(&j.to));
+    joins.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    for (count, most, what) in
+        [(tables.len(), MAX_TABLES, "tables"), (columns.len(), MAX_COLUMNS, "columns"), (joins.len(), MAX_COLUMNS, "joins")]
+    {
+        if count > most {
+            return Err(refuse(format!("With this file there would be more than {most} {what}.")));
+        }
+    }
+    let model = KnowledgeModel { dialect: kind.id().into(), tables, joins, ..KnowledgeModel::default() };
+    Ok(Added { model, report, updated, kept })
+}
+
+fn read(content: &[u8], kind: DbKind, stored: &[TableInfo]) -> Result<(KnowledgeModel, SchemaReport), ImportError> {
     if content.len() > MAX_SQL_BYTES {
         return Err(refuse("The SQL file is larger than 2 MB."));
     }
@@ -59,6 +135,7 @@ pub fn read_schema(content: &[u8], kind: DbKind) -> Result<(KnowledgeModel, Sche
         return Err(refuse(format!("The SQL file has more than {MAX_STATEMENTS} statements.")));
     }
     let mut reader = Reader::new(kind);
+    reader.stored = stored.iter().map(|t| ((reader.same(&t.schema), reader.same(&t.name)), t)).collect();
     let (tables, alters, comments) = reader.sort_out(chunks);
     for statement in tables {
         reader.create_table(statement)?;
@@ -311,8 +388,12 @@ const BAD_NAME: &str = "its name holds a line break or a control character";
 /// Why a column list was not taken.
 const NOT_WHOLE: &str = "its column list could not be read in full";
 
-struct Reader {
+struct Reader<'s> {
     kind: DbKind,
+    /// Tables the workspace has already, which a key of the file may point to.
+    stored: HashMap<Id, &'s TableInfo>,
+    /// Keys to a stored table that is not in the file: table and column of the file, then the stored column.
+    outside: HashSet<(usize, usize, String)>,
     tables: Vec<Option<Table>>,
     at: HashMap<Id, usize>,
     /// Tables of the file that are not in the model on purpose, so nothing more is said about their keys.
@@ -325,10 +406,12 @@ struct Reader {
     report: SchemaReport,
 }
 
-impl Reader {
+impl<'s> Reader<'s> {
     fn new(kind: DbKind) -> Self {
         Self {
             kind,
+            stored: HashMap::new(),
+            outside: HashSet::new(),
             tables: Vec::new(),
             at: HashMap::new(),
             gone: HashSet::new(),
@@ -855,6 +938,9 @@ impl Reader {
     fn foreign(&mut self, from: usize, key: ForeignKey) -> Result<(), ImportError> {
         let id = self.id(&key.target);
         let Some(&to) = self.at.get(&id) else {
+            if let Some(&table) = self.stored.get(&id) {
+                return self.key_to_stored(from, &key, table);
+            }
             if !self.gone.contains(&id) {
                 let column = key.referred.first().map_or_else(String::new, |c| format!(".{c}"));
                 self.report.unknown.push(format!("{}{column}", self.shown(&key.target)));
@@ -888,6 +974,38 @@ impl Reader {
             };
             self.joins.insert((from, column, to, target));
             if self.joins.len() > MAX_COLUMNS {
+                return Err(refuse(format!("The SQL file has more than {MAX_COLUMNS} joins.")));
+            }
+        }
+        Ok(())
+    }
+
+    /// A key to a stored table. Which column comes first in a key of several is not stored, so without a column list
+    /// only a key of one column is followed.
+    fn key_to_stored(&mut self, from: usize, key: &ForeignKey, table: &TableInfo) -> Result<(), ImportError> {
+        let referred: Vec<&str> = if key.referred.is_empty() {
+            let primary: Vec<&str> = table.columns.iter().filter(|c| c.pk).map(|c| c.name.as_str()).collect();
+            if primary.len() == 1 { primary } else { Vec::new() }
+        } else {
+            key.referred.iter().map(String::as_str).collect()
+        };
+        if referred.len() != key.columns.len() {
+            let from = self.full_name(from);
+            self.report.unknown.push(format!("{from}: a key that does not fit {}.{}", table.schema, table.name));
+            return Ok(());
+        }
+        for (name, target) in key.columns.iter().zip(referred) {
+            let Some(column) = self.column(from, name) else {
+                let table = self.full_name(from);
+                self.report.unknown.push(format!("{table}.{name}"));
+                break;
+            };
+            let Some(target) = table.columns.iter().find(|c| self.same(&c.name) == self.same(target)) else {
+                self.report.unknown.push(format!("{}.{}.{target}", table.schema, table.name));
+                break;
+            };
+            self.outside.insert((from, column, format!("{}.{}.{}", table.schema, table.name, target.name)));
+            if self.joins.len() + self.outside.len() > MAX_COLUMNS {
                 return Err(refuse(format!("The SQL file has more than {MAX_COLUMNS} joins.")));
             }
         }
@@ -953,6 +1071,11 @@ impl Reader {
                 Some(JoinInfo { from, to, origin: "fk".into(), confirmed: true, ..JoinInfo::default() })
             })
             .collect();
+        joins.extend(self.outside.iter().filter_map(|(from, column, to)| {
+            let table = self.tables[*from].as_ref()?;
+            let from = format!("{}.{}.{}", table.schema, table.name, table.columns[*column].name);
+            Some(JoinInfo { from, to: to.clone(), origin: "fk".into(), confirmed: true, ..JoinInfo::default() })
+        }));
         joins.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
 
         let mut tables: Vec<TableInfo> = self
