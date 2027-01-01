@@ -1,5 +1,6 @@
 //! The target database of a workspace: saved only when its account can write nothing.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use axum::Json;
@@ -7,12 +8,12 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use dbsc_core::rusqlite::OptionalExtension;
-use dbsc_core::{ConnectionSecret, DbKind, PrivilegeReport, Store, TargetDatabase};
+use dbsc_core::{ConnectionSecret, DbKind, KnowledgeModel, PrivilegeReport, Store, TableInfo, TargetDatabase};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::http::{Body, Fail, Owned, Reply};
-use crate::{App, Shared, sources};
+use crate::{App, Shared, ask, sources};
 
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -75,9 +76,33 @@ fn database(app: &App, kind: &str) -> Option<Arc<dyn TargetDatabase>> {
     app.databases.iter().find(|d| d.kind().id() == kind).cloned()
 }
 
-/// The database that speaks the kind of the saved connection, for work that needs no password.
+/// The database that speaks the kind of the saved connection, else the dialect of the stored schema, for work that
+/// needs no password.
 pub(crate) fn database_of(app: &App, wid: i64) -> Result<Option<Arc<dyn TargetDatabase>>, Fail> {
-    Ok(load(app, wid)?.and_then(|c| database(app, &c.kind)))
+    match load(app, wid)? {
+        Some(c) => Ok(database(app, &c.kind)),
+        None => database_of_schema(app, wid),
+    }
+}
+
+fn database_of_schema(app: &App, wid: i64) -> Result<Option<Arc<dyn TargetDatabase>>, Fail> {
+    let dialect: Option<Option<String>> = app
+        .store
+        .connect()?
+        .query_row("SELECT json_extract(doc_json, '$.dialect') FROM catalog WHERE workspace_id=?1", [wid], |r| r.get(0))
+        .optional()?;
+    Ok(dialect.flatten().and_then(|kind| database(app, &kind)))
+}
+
+type Asked = (Arc<dyn TargetDatabase>, Option<ConnectionSecret>);
+
+/// What a question is checked with and, where a connection is saved, run on. Without one there is no secret, so
+/// nothing can be run.
+pub(crate) fn for_question(app: &App, wid: i64) -> Result<Option<Asked>, Fail> {
+    match open(app, wid)? {
+        Some((database, secret)) => Ok(Some((database, Some(secret)))),
+        None => Ok(database_of_schema(app, wid)?.map(|database| (database, None))),
+    }
 }
 
 pub(crate) type Opened = (Arc<dyn TargetDatabase>, ConnectionSecret);
@@ -143,8 +168,9 @@ pub(crate) fn no_connection() -> Fail {
     Fail::unprocessable("NO_CONNECTION", "Connect a database first.")
 }
 
-/// The database's name rule as read at connect; `None` when it was never read.
-pub(crate) fn case_rule(app: &App, wid: i64) -> Result<Option<bool>, Fail> {
+/// The database's name rule as read at connect; `None` when it was never read. With no connection there is none to
+/// read: SQL Server names are then taken as not case sensitive, its default.
+pub(crate) fn case_rule(app: &App, wid: i64, dialect: &str) -> Result<Option<bool>, Fail> {
     let audit = app
         .store
         .connect()?
@@ -152,7 +178,7 @@ pub(crate) fn case_rule(app: &App, wid: i64) -> Result<Option<bool>, Fail> {
         .optional()?;
     Ok(match audit {
         Some(json) => serde_json::from_str::<Value>(&json)?["caseSensitive"].as_bool(),
-        None => None,
+        None => (DbKind::from_id(dialect) == Some(DbKind::SqlServer)).then_some(false),
     })
 }
 
@@ -234,6 +260,96 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) ->
     Ok(Json(body).into_response())
 }
 
+/// Erases the saved connection with its password. The last schema read stays, and the workspace asks without one.
+/// Nothing in any database is touched.
+pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
+    // The user's one question-or-run place: nothing of theirs is on its way to the database while it goes.
+    let _claim = app.busy.claim(user, wid).ok_or_else(ask::user_is_busy)?;
+    // A request that was dropped has freed the place, while its statement may still work.
+    if app.busy.still_runs(user) {
+        return Err(ask::user_is_busy());
+    }
+    let db = app.store.connect()?;
+    // The sealed password is written over, not only unlinked.
+    db.pragma_update(None, "secure_delete", true)?;
+    if db.execute("DELETE FROM connections WHERE workspace_id=?1", [wid])? == 0 {
+        return Err(Fail::not_found());
+    }
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// Lines of one list of `differences`.
+const MAX_LISTED: usize = 50;
+
+/// What a schema read changed in the stored schema `before`, by name; `None` when nothing, or nothing was stored.
+fn differences(before: &KnowledgeModel, after: &KnowledgeModel) -> Option<Value> {
+    if before.tables.is_empty() {
+        return None;
+    }
+    let tables = |doc: &KnowledgeModel| -> HashMap<String, Vec<(String, String)>> {
+        let columns = |t: &TableInfo| t.columns.iter().map(|c| (c.name.clone(), c.type_name.clone())).collect();
+        doc.tables.iter().map(|t| (format!("{}.{}", t.schema, t.name), columns(t))).collect()
+    };
+    let (was, now) = (tables(before), tables(after));
+    let (mut gone, mut new, mut columns_gone, mut columns_new, mut types) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for table in &before.tables {
+        let name = format!("{}.{}", table.schema, table.name);
+        let Some(columns) = now.get(&name) else {
+            gone.push(name);
+            continue;
+        };
+        for column in &table.columns {
+            let full = format!("{name}.{}", column.name);
+            match columns.iter().find(|(c, _)| *c == column.name) {
+                None => columns_gone.push(full),
+                Some((_, type_name)) if *type_name != column.type_name => {
+                    types.push(json!({ "column": full, "was": column.type_name, "now": type_name }));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    for table in &after.tables {
+        let name = format!("{}.{}", table.schema, table.name);
+        match was.get(&name) {
+            None => new.push(name),
+            Some(columns) => columns_new.extend(
+                table
+                    .columns
+                    .iter()
+                    .filter(|c| !columns.iter().any(|(had, _)| *had == c.name))
+                    .map(|c| format!("{name}.{}", c.name)),
+            ),
+        }
+    }
+    let kept: HashSet<(&str, &str)> = after.joins.iter().map(|j| (j.from.as_str(), j.to.as_str())).collect();
+    let mut joins: Vec<Value> = before
+        .joins
+        .iter()
+        .filter(|j| !kept.contains(&(j.from.as_str(), j.to.as_str())))
+        .map(|j| json!({ "from": j.from, "to": j.to }))
+        .collect();
+    if gone.is_empty()
+        && new.is_empty()
+        && columns_gone.is_empty()
+        && columns_new.is_empty()
+        && types.is_empty()
+        && joins.is_empty()
+    {
+        return None;
+    }
+    for list in [&mut gone, &mut new, &mut columns_gone, &mut columns_new] {
+        list.truncate(MAX_LISTED);
+    }
+    types.truncate(MAX_LISTED);
+    joins.truncate(MAX_LISTED);
+    Some(json!({
+        "tablesGone": gone, "tablesNew": new, "columnsGone": columns_gone, "columnsNew": columns_new,
+        "typesChanged": types, "joinsGone": joins,
+    }))
+}
+
 pub(crate) async fn introspect(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
     let (target, secret) = open(&app, wid)?.ok_or_else(no_connection)?;
     let report = target.check_read_only(&secret).await?; // rights may have changed since it was saved
@@ -251,12 +367,18 @@ pub(crate) async fn introspect(State(app): State<Shared>, Owned { wid, .. }: Own
     app.store.connect()?.execute(
         "INSERT INTO catalog(workspace_id, doc_json, read_at)
          SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM connections WHERE workspace_id=?1 AND checked_at=?4)
-         ON CONFLICT(workspace_id) DO UPDATE SET doc_json=excluded.doc_json, read_at=excluded.read_at",
+         ON CONFLICT(workspace_id) DO UPDATE SET doc_json=excluded.doc_json, read_at=excluded.read_at,
+           source='read', file_name=NULL",
         (wid, serde_json::to_string(&found)?, Store::now(), &checked_at),
     )?;
     let (version, existing) = sources::load(&app, wid)?;
+    let before = existing.clone();
     let (merged, summary) = dbsc_knowledge::merge(existing, found);
     sources::save(&app, wid, version, &merged, 0)?
         .ok_or_else(|| Fail::conflict("STALE", "The schema was changed meanwhile. Try again."))?;
-    Ok(Json(summary).into_response())
+    let mut answer = serde_json::to_value(summary)?;
+    if let Some(changed) = differences(&before, &merged) {
+        answer["differences"] = changed;
+    }
+    Ok(Json(answer).into_response())
 }

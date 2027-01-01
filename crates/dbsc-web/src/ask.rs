@@ -37,6 +37,8 @@ const UNREADABLE: &str = "The model did not give a usable answer. Try again or c
 const MAX_QUESTION: usize = 2000;
 /// Asked by the app, not by a model, when a question matches no table (PLAN.md 11.3, step 2).
 const ABOUT: &str = "What is this about?";
+/// The status of an answer, and the verdict in the log, of SQL that was checked and could not be run: no connection.
+const NOT_RUN: &str = "not_run";
 /// The `model` of an answer that came from a saved query.
 const SAVED: &str = "saved";
 const AS_SAVED: &str = "The query is exactly as saved. Nothing in it was updated for today.";
@@ -277,7 +279,7 @@ fn typical_seconds(app: &App, model: &str) -> Result<u64, Fail> {
     let db = app.store.connect()?;
     let mut query = db.prepare(
         "SELECT json_extract(details_json, '$.modelMs') + COALESCE(json_extract(details_json, '$.dbMs'), 0) FROM messages
-         WHERE model=?1 AND status='answered' AND json_extract(details_json, '$.modelMs') IS NOT NULL
+         WHERE model=?1 AND status IN ('answered', 'not_run') AND json_extract(details_json, '$.modelMs') IS NOT NULL
          ORDER BY id DESC LIMIT 10",
     )?;
     let mut took = query.query_map([model], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
@@ -556,7 +558,7 @@ pub(crate) fn allowed_objects(app: &App, wid: i64, doc: &KnowledgeModel, read: &
         types.insert(name.clone(), typed);
         tables.push(name);
     }
-    let case_sensitive = connection::case_rule(app, wid)?;
+    let case_sensitive = connection::case_rule(app, wid, &read.dialect)?;
     Ok(AllowedObjects { tables, columns: Some(columns), catalog, types, case_sensitive })
 }
 
@@ -568,7 +570,8 @@ pub(crate) struct Target<'a> {
     pub(crate) session: i64,
     pub(crate) wid: i64,
     pub(crate) database: Arc<dyn TargetDatabase>,
-    pub(crate) secret: ConnectionSecret,
+    /// `None` without a saved connection: a statement is then checked and shown, and nothing can run it.
+    pub(crate) secret: Option<ConnectionSecret>,
     pub(crate) doc: &'a KnowledgeModel,
     pub(crate) catalog: &'a KnowledgeModel,
     pub(crate) settings: WorkspaceSettings,
@@ -626,6 +629,13 @@ impl Target<'_> {
                 return Ok(Ran { read: None, printed: None, fix: rejection.fixable.then_some(rejection.reason), db_ms: None });
             }
         };
+        let Some(secret) = &self.secret else {
+            still_signed_in(self.app, self.user, self.session)?;
+            (response.status, response.reason) = (NOT_RUN, String::new());
+            let line = Attempt { user: self.user, wid: self.wid, sql, verdict: NOT_RUN, reason: None, model: &response.model };
+            history::record(self.app, &line)?;
+            return Ok(Ran { read: Some(safe.tables().to_vec()), printed: None, fix: None, db_ms: None });
+        };
         let limits = QueryLimits {
             max_rows: usize::try_from(self.settings.max_rows).unwrap_or(1),
             timeout_seconds: u64::try_from(caps::timeout(self.app, self.settings.timeout_seconds)).unwrap_or(1),
@@ -646,7 +656,7 @@ impl Target<'_> {
         // A request that goes away below still leaves its line (`OpenLine`).
         let line = history::open(self.app, self.user, self.wid, sql, &response.model)?;
         let watch = Instant::now();
-        let outcome = self.database.execute(&self.secret, &safe, limits, Box::new((place, running))).await;
+        let outcome = self.database.execute(secret, &safe, limits, Box::new((place, running))).await;
         let db_ms = Some(watch.elapsed().as_millis() as u64);
         match outcome {
             Ok(result) => {
@@ -733,7 +743,8 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     let claim = app.busy.claim(user, wid).ok_or_else(user_is_busy)?;
     // Read before the rest, so that no change after it goes unseen.
     let read_as = run_state(&app, wid)?;
-    let (database, secret) = connection::open(&app, wid)?.ok_or_else(no_connection)?;
+    let (database, secret) = connection::for_question(&app, wid)?
+        .ok_or_else(|| Fail::unprocessable("NO_CONNECTION", "Connect a database, or add a schema file, first."))?;
     let catalog = sources::catalog(&app, wid)?;
     let (_, mut doc) = sources::load(&app, wid)?;
     // The model is told of nothing the guard would not know.
@@ -896,9 +907,10 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
             return Err(stale());
         }
         // Nor on a server the first account has stopped using meanwhile.
-        let to = &target.secret;
-        connection::may_reach(&app, wid, &to.host, to.port, &to.database, &to.username)?;
-        live.in_database.store(true, Relaxed);
+        if let Some(to) = &target.secret {
+            connection::may_reach(&app, wid, &to.host, to.port, &to.database, &to.username)?;
+            live.in_database.store(true, Relaxed);
+        }
         // The views the model named go in front, and only then is the whole text guarded and run.
         let named = views::named_in(kind, &sql, &usable);
         details.model_sql = (!named.is_empty()).then(|| sql.clone());
@@ -937,13 +949,15 @@ async fn saved_answer(
     question: &str,
     found: examples::Found,
 ) -> Result<Option<AskResponse>, Fail> {
-    claim.in_database();
+    if target.secret.is_some() {
+        claim.in_database();
+    }
     let mut response = AskResponse { status: "failed", model: SAVED.into(), ..Default::default() };
     let ran = target.run(&found.filled.sql, &mut response).await?;
     if response.status == "blocked" || ran.fix.is_some() {
         return Ok(None);
     }
-    if response.status == "answered" {
+    if matches!(response.status, "answered" | NOT_RUN) {
         // Only what is true for any SQL (review 3272, F-1): when it was saved, and which dates were put in.
         let day = found.saved_on.format("%-d %b %Y");
         response.explanation = format!("Saved answer from {day}. The question then was: {}", found.question);
@@ -1026,6 +1040,7 @@ pub(crate) async fn run_edited(
     let claim = app.busy.claim(user, wid).ok_or_else(user_is_busy)?;
     claim.live.in_database.store(true, Relaxed);
     let (database, secret) = connection::open(&app, wid)?.ok_or_else(no_connection)?;
+    let secret = Some(secret);
     let catalog = sources::catalog(&app, wid)?;
     let (_, doc) = sources::load(&app, wid)?;
     let settings = WorkspaceSettings::load(&app.store.connect()?, wid)?;

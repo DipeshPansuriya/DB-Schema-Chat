@@ -8,7 +8,7 @@ use axum::extract::multipart::{MultipartError, MultipartRejection};
 use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use dbsc_core::rusqlite::{OptionalExtension, TransactionBehavior};
+use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use dbsc_core::{KnowledgeModel, Store};
 use dbsc_knowledge::ImportReport;
 use serde::Deserialize;
@@ -96,9 +96,12 @@ fn hosted_file(app: &App, name: &str, content: &[u8]) -> Result<(), Fail> {
 
 /// Version 0 and an empty model before anything was saved.
 pub(crate) fn load(app: &App, wid: i64) -> Result<(i64, KnowledgeModel), Fail> {
-    let row: Option<(i64, String)> = app
-        .store
-        .connect()?
+    load_from(&app.store.connect()?, wid)
+}
+
+/// `load` inside a write that is already open.
+pub(crate) fn load_from(db: &Connection, wid: i64) -> Result<(i64, KnowledgeModel), Fail> {
+    let row: Option<(i64, String)> = db
         .query_row("SELECT version, doc_json FROM knowledge WHERE workspace_id=?1", [wid], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     match row {
@@ -125,6 +128,12 @@ pub(crate) fn has_catalog(app: &App, wid: i64) -> Result<bool, Fail> {
     Ok(found.is_some())
 }
 
+/// The stored schema came from a schema file, not from a read of a database.
+pub(crate) fn from_file(app: &App, wid: i64) -> Result<bool, Fail> {
+    let sql = "SELECT 1 FROM catalog WHERE workspace_id=?1 AND source='file'";
+    Ok(app.store.connect()?.query_row(sql, [wid], |_| Ok(())).optional()?.is_some())
+}
+
 /// Drops from `doc` every table and column the catalog does not have.
 pub(crate) fn narrow(doc: &mut KnowledgeModel, catalog: &KnowledgeModel) {
     doc.tables.retain_mut(|table| {
@@ -136,15 +145,29 @@ pub(crate) fn narrow(doc: &mut KnowledgeModel, catalog: &KnowledgeModel) {
     });
 }
 
-/// The new version, or `None` when someone saved since `expected`. The only place that writes the schema knowledge, so
-/// public mode's limit on it holds for every way of saving. `beside` is the size of a file stored with it.
+/// The new version, or `None` when someone saved since `expected`. `beside` is the size of a file stored with it.
 pub(crate) fn save(app: &App, wid: i64, expected: i64, doc: &KnowledgeModel, beside: usize) -> Result<Option<i64>, Fail> {
-    let Some(next) = expected.checked_add(1) else { return Ok(None) };
-    let json = serde_json::to_string(doc)?;
     let mut db = app.store.connect()?;
     // One write at a time, so that the sizes looked at are those written over.
     let writing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    caps::knowledge(app, &writing, wid, json.len(), beside)?;
+    let saved = save_in(app, &writing, wid, expected, doc, beside)?;
+    writing.commit()?;
+    Ok(saved)
+}
+
+/// `save` inside a write that is already open. The only place that writes the schema knowledge, so public mode's limit
+/// on it holds for every way of saving.
+pub(crate) fn save_in(
+    app: &App,
+    writing: &Connection,
+    wid: i64,
+    expected: i64,
+    doc: &KnowledgeModel,
+    beside: usize,
+) -> Result<Option<i64>, Fail> {
+    let Some(next) = expected.checked_add(1) else { return Ok(None) };
+    let json = serde_json::to_string(doc)?;
+    caps::knowledge(app, writing, wid, json.len(), beside)?;
     let changed = if expected == 0 {
         writing.execute(
             "INSERT OR IGNORE INTO knowledge(workspace_id, version, doc_json, updated_at) VALUES(?1, ?2, ?3, ?4)",
@@ -156,7 +179,6 @@ pub(crate) fn save(app: &App, wid: i64, expected: i64, doc: &KnowledgeModel, bes
             (next, json, Store::now(), wid, expected),
         )?
     };
-    writing.commit()?;
     Ok((changed == 1).then_some(next))
 }
 
@@ -207,27 +229,24 @@ async fn file_part(mut form: Multipart) -> Result<Option<(String, Vec<u8>)>, Mul
     Ok(found)
 }
 
-pub(crate) async fn upload(
-    State(app): State<Shared>,
-    Owned { user, wid, session }: Owned,
-    form: Result<Multipart, MultipartRejection>,
-) -> Reply {
-    let form = form.map_err(|_| Fail::invalid("Send a file."))?;
-    // Claimed before the body is read.
+/// The one place of `user` for a file being read, claimed before its body is.
+pub(crate) fn claim_place(app: &App, user: i64) -> Result<Place, Fail> {
     let waiting = match app.public_host {
         Some(_) => "Another file is being read, and this demo reads one at a time. Try again in a minute.",
         None => "Another file is being read. Try again when it is done.",
     };
-    let place = app.uploads.claim(user, is_owner(&app, user)?).ok_or_else(|| Fail::conflict("BUSY", waiting))?;
-    // A full account is told before its file is read.
-    caps::file(&app, user, 0)?;
+    app.uploads.claim(user, is_owner(app, user)?).ok_or_else(|| Fail::conflict("BUSY", waiting))
+}
+
+/// The name and content of the file a request sends: there, not empty, not over the limit of any upload.
+pub(crate) async fn receive(app: &App, user: i64, session: i64, form: Multipart) -> Result<(String, Vec<u8>), Fail> {
     // A request far over the limit is cut off while it is read; that is the same refusal as below.
-    let Some(read) = read_body(&app, Some((user, session)), UPLOAD_READ_SECONDS, file_part(form)).await? else {
+    let Some(read) = read_body(app, Some((user, session)), UPLOAD_READ_SECONDS, file_part(form)).await? else {
         let message = format!("The file did not arrive within {UPLOAD_READ_SECONDS} seconds. Send it again.");
         return Err(Fail::Api(StatusCode::REQUEST_TIMEOUT, "UPLOAD_TIMEOUT", message));
     };
     let (path, content) = read
-        .map_err(|e| if e.status() == StatusCode::PAYLOAD_TOO_LARGE { too_large(&app) } else { bad_request() })?
+        .map_err(|e| if e.status() == StatusCode::PAYLOAD_TOO_LARGE { too_large(app) } else { bad_request() })?
         // A form with no file chosen sends an empty part without a name.
         .filter(|(name, bytes)| !name.is_empty() || !bytes.is_empty())
         .ok_or_else(|| Fail::invalid("Choose a file."))?;
@@ -235,8 +254,26 @@ pub(crate) async fn upload(
         return Err(Fail::invalid("The file is empty."));
     }
     if content.len() > MAX_FILE_BYTES {
-        return Err(too_large(&app));
+        return Err(too_large(app));
     }
+    Ok((path, content))
+}
+
+/// The file's name without any folder a client sent with it.
+pub(crate) fn base_name(path: &str) -> &str {
+    path.rsplit(std::path::is_separator).next().unwrap_or_default()
+}
+
+pub(crate) async fn upload(
+    State(app): State<Shared>,
+    Owned { user, wid, session }: Owned,
+    form: Result<Multipart, MultipartRejection>,
+) -> Reply {
+    let form = form.map_err(|_| Fail::invalid("Send a file."))?;
+    let place = claim_place(&app, user)?;
+    // A full account is told before its file is read.
+    caps::file(&app, user, 0)?;
+    let (path, content) = receive(&app, user, session, form).await?;
     hosted_file(&app, &path, &content)?;
     caps::file(&app, user, content.len())?;
     // Parsing a large file takes long, so not on a request worker. The place goes with the work, which goes on even
@@ -252,7 +289,7 @@ pub(crate) async fn upload(
 
 fn import(app: &App, wid: i64, path: &str, content: &[u8]) -> Result<ImportReport, Fail> {
     // A saved connection whose schema was not read gets the catalog's own message.
-    if !crate::connection::is_saved(app, wid)? {
+    if !crate::connection::is_saved(app, wid)? && !has_catalog(app, wid)? {
         return Err(Fail::unprocessable("NO_SCHEMA", "Connect the database first, so uploads can be matched to real tables."));
     }
     let real = catalog(app, wid)?;
@@ -261,7 +298,7 @@ fn import(app: &App, wid: i64, path: &str, content: &[u8]) -> Result<ImportRepor
         return Err(Fail::unprocessable("NO_SCHEMA", "No tables were read from the database, so there is nothing to match."));
     }
     narrow(&mut doc, &real);
-    let name = path.rsplit(std::path::is_separator).next().unwrap_or_default();
+    let name = base_name(path);
     let report = dbsc_knowledge::import(&mut doc, name, content, &app.limits)
         .map_err(|e| Fail::unprocessable("BAD_FILE", if e.0.starts_with(OTHER_TYPE) { TYPES.to_string() } else { e.0 }))?;
     narrow(&mut doc, &real);

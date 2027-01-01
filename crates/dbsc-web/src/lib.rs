@@ -12,6 +12,7 @@ mod env;
 mod examples;
 mod history;
 mod http;
+mod schema_file;
 mod secrets;
 mod sources;
 mod views;
@@ -213,7 +214,8 @@ fn build(parts: Parts, public_host: Option<String>) -> Result<Router, String> {
         .route("/api/workspaces", get(workspaces::list).post(workspaces::create))
         .route("/api/workspaces/{wid}", get(workspaces::read).delete(workspaces::remove))
         .route("/api/workspaces/{wid}/settings", put(workspaces::save_settings))
-        .route("/api/workspaces/{wid}/connection", put(connection::save).get(connection::read))
+        .route("/api/workspaces/{wid}/connection", put(connection::save).get(connection::read).delete(connection::remove))
+        .route("/api/workspaces/{wid}/schema", put(schema_file::replace).layer(upload_body))
         .route("/api/workspaces/{wid}/introspect", post(connection::introspect))
         .route("/api/workspaces/{wid}/knowledge", get(sources::knowledge).put(sources::save_knowledge).layer(knowledge_body))
         .route("/api/workspaces/{wid}/views/{name}", put(views::save_view).delete(views::delete_view))

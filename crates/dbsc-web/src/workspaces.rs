@@ -64,6 +64,15 @@ fn keep_number(db: &Connection, id: i64) -> Result<(), Fail> {
     Ok(())
 }
 
+/// Adds `schemaSource` and `dialect` of the stored schema to `body`; without one, neither is there.
+fn add_schema(body: &mut Value, source: Option<String>, dialect: Option<String>) {
+    let Some(source) = source else { return };
+    body["schemaSource"] = if source == "file" { "file" } else { "database" }.into();
+    if let Some(dialect) = dialect.filter(|dialect| !dialect.is_empty()) {
+        body["dialect"] = dialect.into();
+    }
+}
+
 fn table_count(doc: Option<String>) -> Result<usize, Fail> {
     let Some(doc) = doc else { return Ok(0) };
     Ok(serde_json::from_str::<Value>(&doc)?["tables"].as_array().map_or(0, Vec::len))
@@ -72,17 +81,21 @@ fn table_count(doc: Option<String>) -> Result<usize, Fail> {
 pub(crate) async fn list(State(app): State<Shared>, User(user): User) -> Reply {
     let db = app.store.connect()?;
     let mut statement = db.prepare(
-        "SELECT w.id, w.name, c.id IS NOT NULL, k.doc_json FROM workspaces w
-         LEFT JOIN connections c ON c.workspace_id=w.id LEFT JOIN knowledge k ON k.workspace_id=w.id
+        "SELECT w.id, w.name, c.id IS NOT NULL, k.doc_json, s.source, json_extract(s.doc_json, '$.dialect')
+         FROM workspaces w LEFT JOIN connections c ON c.workspace_id=w.id
+         LEFT JOIN knowledge k ON k.workspace_id=w.id LEFT JOIN catalog s ON s.workspace_id=w.id
          WHERE w.user_id=?1 ORDER BY w.name",
     )?;
+    type Row = (i64, String, bool, Option<String>, Option<String>, Option<String>);
     let rows = statement
-        .query_map([user.user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-        .collect::<Result<Vec<(i64, String, bool, Option<String>)>, _>>()?;
+        .query_map([user.user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
+        .collect::<Result<Vec<Row>, _>>()?;
     let list = rows
         .into_iter()
-        .map(|(id, name, has_connection, doc)| {
-            Ok(json!({ "id": id, "name": name, "hasConnection": has_connection, "tableCount": table_count(doc)? }))
+        .map(|(id, name, has_connection, doc, source, dialect)| {
+            let mut body = json!({ "id": id, "name": name, "hasConnection": has_connection, "tableCount": table_count(doc)? });
+            add_schema(&mut body, source, dialect);
+            Ok(body)
         })
         .collect::<Result<Vec<_>, Fail>>()?;
     Ok(Json(list).into_response())
@@ -128,9 +141,25 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { wid, .. }: Owned) ->
     let settings = WorkspaceSettings::load(&db, wid)?;
     let has_connection: bool = db.query_row("SELECT COUNT(*) FROM connections WHERE workspace_id=?1", [wid], |r| r.get(0))?;
     let doc = db.query_row("SELECT doc_json FROM knowledge WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?;
-    let body = json!({
+    type Schema = (Option<String>, Option<String>, Option<String>, Option<String>);
+    let found: Option<Schema> = db
+        .query_row(
+            "SELECT source, json_extract(doc_json, '$.dialect'), file_name, read_at FROM catalog WHERE workspace_id=?1",
+            [wid],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    let (source, dialect, file, read_at) = found.unwrap_or_default();
+    let mut body = json!({
         "id": wid, "name": name, "settings": settings, "hasConnection": has_connection, "tableCount": table_count(doc)?,
     });
+    add_schema(&mut body, source, dialect);
+    if let Some(read_at) = read_at {
+        body["schemaReadAt"] = read_at.into();
+    }
+    if let Some(file) = file {
+        body["schemaFile"] = file.into();
+    }
     Ok(Json(body).into_response())
 }
 

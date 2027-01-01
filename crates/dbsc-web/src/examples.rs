@@ -177,6 +177,11 @@ fn typed(question: &str, sql: Option<String>) -> Result<Marked, Fail> {
 /// Saves the answer of a first turn that was marked correct, or a typed question with its SQL: the SQL is checked and
 /// run once, then stored. No model is asked.
 pub(crate) async fn save(State(app): State<Shared>, Owned { user, wid, session }: Owned, Body(input): Body<SaveInput>) -> Reply {
+    // A saved question has run once: without a connection there is nothing to run it on.
+    if !connection::is_saved(&app, wid)? {
+        let message = "A question can be saved only while a database is connected, because it is run once first.";
+        return Err(Fail::unprocessable("NO_CONNECTION", message));
+    }
     let Marked { question, sql, asked_on } = match (input.message_id, input.question) {
         (Some(message), None) => from_turn(&app, wid, message, input.sql)?,
         (None, Some(question)) => typed(&question, input.sql)?,
@@ -201,6 +206,7 @@ pub(crate) async fn save(State(app): State<Shared>, Owned { user, wid, session }
     let catalog = sources::catalog(&app, wid)?;
     let (_, doc) = sources::load(&app, wid)?;
     let settings = WorkspaceSettings::load(&app.store.connect()?, wid)?;
+    let secret = Some(secret);
     let target = Target { app: &app, user, session, wid, database, secret, doc: &doc, catalog: &catalog, settings };
     target.check_run(&sql).await?.map_err(not_saveable)?;
 
@@ -229,7 +235,8 @@ pub(crate) async fn save(State(app): State<Shared>, Owned { user, wid, session }
     Ok((StatusCode::CREATED, Json(body)).into_response())
 }
 
-/// Each with why it would be refused today: the guard only, nothing is run. No reason without a connection and schema.
+/// Each with why it would be refused today: the guard only, nothing is run. No reason without a schema, or once the
+/// connection the schema was read with is gone.
 pub(crate) async fn list(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
     let _listing = app.lists.claim(user).ok_or_else(|| {
         let message = "Too many requests for the saved questions at once. Try again in a moment.";
@@ -239,8 +246,11 @@ pub(crate) async fn list(State(app): State<Shared>, Owned { user, wid, .. }: Own
     // their SQL, each no longer than a save accepts, and the schema.
     let place = http::place(&app.checking).await?;
     let all = rows(&app.store.connect()?, wid)?;
+    // A workspace with no schema yet has nothing to check against either.
     let check = match connection::database_of(&app, wid)? {
-        Some(database) if sources::has_catalog(&app, wid)? => {
+        Some(database)
+            if sources::has_catalog(&app, wid)? && (connection::is_saved(&app, wid)? || sources::from_file(&app, wid)?) =>
+        {
             let catalog = sources::catalog(&app, wid)?;
             let (_, doc) = sources::load(&app, wid)?;
             Some((database, ask::allowed_objects(&app, wid, &doc, &catalog)?))

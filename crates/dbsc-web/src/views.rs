@@ -118,6 +118,7 @@ pub(crate) async fn save_view(
     // One row is enough to read the columns; the time limit is the workspace's.
     let settings = WorkspaceSettings { max_rows: 1, ..WorkspaceSettings::load(&app.store.connect()?, wid)? };
     claim.in_database();
+    let secret = Some(secret);
     let target = Target { app: &app, user, session, wid, database, secret, doc: &doc, catalog: &catalog, settings };
     check(&target, &mut view).await?;
     view.confirmed = input.confirmed;
