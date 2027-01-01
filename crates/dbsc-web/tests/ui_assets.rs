@@ -625,8 +625,10 @@ fn a_public_page_says_it_is_a_demo_and_what_is_kept() {
         let line = APP_JS.lines().find(|line| line.contains("const DEMO_NOTICE")).expect("the notice");
         assert!(line.to_lowercase().contains(&words.to_lowercase()), "{words}: {line}");
     }
-    // On the sign-in screen and above every screen where something is typed.
-    assert_eq!(APP_JS.matches("demoNotice()").count(), 2);
+    // Whole on the sign-in screen; above every screen where something is typed, the short line with the whole notice
+    // behind "More".
+    assert!(APP_JS.contains("open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), demoNotice(), themeSwitch()"));
+    assert!(APP_JS.contains("view.append(shortDemoNotice() || '')"));
 }
 
 // An engine on another host, and public mode (ADR 0005, 4).
@@ -884,4 +886,19 @@ fn v9_plain_words_and_the_next_step() {
     assert!(!APP_JS.contains("Schema knowledge'"));
     // 8. The save says what it means; Settings keeps its own word.
     assert!(part("async function review(", "// ---- AI on this computer ----").contains("return 'Saved. The next question uses it.';"));
+}
+
+#[test]
+fn v10_a_phone_has_a_one_row_menu_and_a_short_demo_notice() {
+    has(&[
+        "button('Menu', 'small menu', null",
+        "menu.setAttribute('aria-expanded', String(open));",
+        "'Demo for sample data only. Type nothing private. '",
+        "el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE)",
+    ]);
+    // Closed, the side bar of a narrow window is one row; no screen is wider than a small phone.
+    assert!(narrow_css().contains("#side:not(.open) > :is(select, nav, .account) { display: none; }"));
+    assert!(APP_CSS.contains("repeat(auto-fit, minmax(min(17rem, 100%), 1fr))"));
+    assert!(APP_CSS.contains("repeat(auto-fill, minmax(min(14rem, 100%), 1fr))"));
+    assert!(APP_CSS.contains(".menu { display: none; }"));
 }

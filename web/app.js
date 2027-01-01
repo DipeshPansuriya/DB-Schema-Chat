@@ -21,6 +21,10 @@ const here = text => (hosted ? text.replaceAll('this computer', 'this server').r
 const DEMO_NOTICE = 'This is a demo for sample data only. Type nothing private. Your uploads, questions and SQL are kept on this server. The owner can reset your password and then see your workspaces. On a saved answer only the dates it names are counted from today, other dates in its SQL stay as saved, and a query that mixes dates, timestamps and written text can return wrong rows.';
 const demoNotice = () => hosted && el('p', { className: 'callout warn notice', role: 'note' }, DEMO_NOTICE);
 
+// Above every screen after sign-in: one line, with the whole notice behind it, so that a phone shows the screen.
+const shortDemoNotice = () => hosted && el('details', { className: 'notice short-notice' },
+  el('summary', {}, 'Demo for sample data only. Type nothing private. ', el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE));
+
 // The person looking cannot start an engine or add a model: a demo, or an engine on another host.
 const away = ai => hosted || ai.engine.remote === true;
 const awayTitle = () => (hosted ? 'The AI model of this demo is not available right now.' : 'The AI model is not available right now.');
@@ -326,7 +330,17 @@ async function sidebar(id, tab, page) {
   // Not waited for: the side bar is drawn at once, and a screen says for itself when the app does not answer.
   redrawCloudLine = () => cloudLine(line, id).catch(() => {});
   redrawCloudLine();
-  side.replaceChildren(brand(), picker, line,
+  // In a narrow window the side bar is one row, and the rest opens with this button.
+  const setMenu = open => {
+    side.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  };
+  const menu = button('Menu', 'small menu', null, () => setMenu(!side.classList.contains('open')));
+  side.onkeydown = event => {
+    if (event.key === 'Escape' && side.classList.contains('open')) { setMenu(false); menu.focus(); }
+  };
+  setMenu(false);
+  side.replaceChildren(brand(), menu, picker, line,
     el('nav', { ariaLabel: 'Workspace' }, ...(id ? Object.entries(tabs).filter(([key]) => key !== 'ai').map(([key, [title, glyph]]) => {
       const link = el('a', { href: `#/w/${id}/${key}` }, icon(glyph), el('span', {}, title));
       if (key === tab) link.setAttribute('aria-current', 'page');
@@ -2157,7 +2171,7 @@ async function route() {
   try {
     // The sign-in screen asks for itself.
     if (!signedOut && !modeKnown) await readMode().catch(() => {});
-    if (!signedOut) view.append(demoNotice() || '');
+    if (!signedOut) view.append(shortDemoNotice() || '');
     if (signedOut) {
       document.title = 'Sign in - DB Schema Chat';
       return await login(view);

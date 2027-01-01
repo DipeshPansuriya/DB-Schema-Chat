@@ -79,7 +79,7 @@ button.chip:hover, button.chip[aria-pressed=true] { background: var(--accent-sof
 .field > span, legend { display: block; font-size: var(--fs-s); font-weight: 600; margin-bottom: var(--s1); padding: 0; }
 .field small { margin-top: var(--s1); }
 .check { display: flex; gap: var(--s2); align-items: flex-start; margin-bottom: var(--s2); cursor: pointer; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); column-gap: var(--s4); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); column-gap: var(--s4); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s4); }
 .status { flex: 1 1 16rem; }
 .status:empty { display: none; }
@@ -135,6 +135,11 @@ body:not(.signed-out) #shell { background: linear-gradient(to right, var(--surfa
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); }
 .page-head p { margin-top: var(--s1); }
 
+.menu { display: none; }
+.short-notice { padding: var(--s2) var(--s3); margin-bottom: var(--s3); border-radius: var(--r1); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); }
+.short-notice p { margin-top: var(--s2); color: var(--text); }
+.short-notice .more { text-decoration: underline; font-weight: 600; }
+
 /* Setup steps */
 .steps { display: flex; gap: var(--s2); list-style: none; padding: 0; margin: 0 0 var(--s6); }
 .steps li { flex: 1; border-top: 3px solid var(--line); padding-top: var(--s2); }
@@ -157,7 +162,7 @@ body:not(.signed-out) #shell { background: linear-gradient(to right, var(--surfa
 .signin .segmented { margin-top: var(--s5); }
 
 /* Workspaces */
-.tiles { list-style: none; padding: 0; margin: 0 0 var(--s5); display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--s4); }
+.tiles { list-style: none; padding: 0; margin: 0 0 var(--s5); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: var(--s4); }
 .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); height: 100%; padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--shadow); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .tile:hover { border-color: var(--accent); }
 .tile strong { font-size: var(--fs-l); }
@@ -309,8 +314,11 @@ dialog h3 { margin-top: var(--s3); }
 /* Narrow: the sidebar becomes a top bar. */
 @media (max-width: 48rem) {
   #shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  #side { position: static; height: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s3); }
+  #side { position: static; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s3); }
   #side nav { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .menu { display: inline-flex; justify-self: end; }
+  #side > select { grid-column: 1 / -1; }
+  #side:not(.open) > :is(select, nav, .account) { display: none; }
   body:not(.signed-out) #shell { background: none; }
   #side { background: var(--surface); }
   #side nav:empty { display: none; }
@@ -320,6 +328,11 @@ dialog h3 { margin-top: var(--s3); }
   .who { display: flex; min-width: 0; }
   .avatar, .email { display: none; }
   .page { padding: var(--s5) var(--s4) var(--s6); }
+  /* Long names of tables, columns and files wrap, so that no screen scrolls sideways. */
+  .page { min-width: 0; overflow-wrap: anywhere; }
+  .page pre, .page code { overflow-wrap: anywhere; }
+  .steps li { min-width: 0; }
+  .section-head input[type=search] { max-width: none; }
   .page.chat { min-height: 70dvh; padding-bottom: 0; }
   .signin { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
   /* The demo notice comes right after the title of the sign-in card, before the form. */
