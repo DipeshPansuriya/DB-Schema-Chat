@@ -508,13 +508,20 @@ fn a_wide_window_shows_cards_side_by_side_and_a_phone_one_column() {
 #[test]
 fn saved_and_history_are_cards_with_the_sql_on_demand() {
     let saved = part("async function savedQuestions(", "function queryList(");
-    // Run opens Chat and asks; the empty "Works for" column is gone.
-    assert!(saved.contains("askInChat(id, q.question, true)"), "{saved}");
+    // Run opens Chat; the empty "Works for" column is gone.
     assert!(!APP_JS.contains("'Works for'"));
     assert!(saved.contains("copyButton(() => q.sql)"), "{saved}");
     assert!(saved.contains("sqlBox("), "{saved}");
     assert!(part("function sqlBox(", "async function savedQuestions(").contains("'Show SQL'"));
     assert!(APP_CSS.contains(".sql-pop {"));
+}
+
+#[test]
+fn run_on_saved_follows_the_rule_of_run_again_on_home() {
+    let saved = part("async function savedQuestions(", "function queryList(");
+    // The rule itself is run in ui_home.rs: it sends by itself only with the AI on this computer.
+    assert!(saved.contains("run.disabled = true;\n      runAgain(id, q.question, list);"), "{saved}");
+    assert!(!saved.contains("askInChat("), "{saved}");
 }
 
 #[test]

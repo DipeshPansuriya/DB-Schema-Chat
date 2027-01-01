@@ -39,7 +39,10 @@ async function savedQuestions(view, id) {
     });
     remove.ariaLabel = `Delete saved question: ${q.question}`;
     const day = dayOf(q.createdAt);
-    const run = !q.problem && button('Run', 'primary small', 'play', () => askInChat(id, q.question, true));
+    const run = !q.problem && button('Run', 'primary small', 'play', () => {
+      run.disabled = true;
+      runAgain(id, q.question, list);
+    });
     if (run) run.ariaLabel = `Run: ${q.question}`;
     const [show, box] = sqlBox(q.question, q.sql, el('div', {}, ...[
       el('p', { className: 'muted' }, q.period ? `Saved ${day}. Only the dates of the ${q.period} change.` : `Saved ${day}. Runs the query exactly as saved.`),
