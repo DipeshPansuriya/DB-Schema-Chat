@@ -353,6 +353,12 @@ async function review(view, id) {
   };
   shows.push(counts);
 
+  // A phone shows one closed fold for the three, so that the first view is the search, the list and the save bar.
+  const folds = [joinsFold, wordsFold, fold('About this database', descriptionRow, news, addFile)];
+  const more = el('details', { className: 'morefolds' }, el('summary', {}, 'Connections, words and about this database'), ...folds);
+  more.open = !phone.matches;
+  phone.addEventListener('change', () => { more.open = !phone.matches; });
+
   const node = form('Save changes', async () => {
     edits.forEach(apply => apply());
     // The ticked joins are left out of what is sent; the list itself changes only when that was saved.
@@ -373,8 +379,7 @@ async function review(view, id) {
       nothing,
       el('div', { className: 'thead', ariaHidden: 'true' }, ...['Table', 'What is in it', 'Text came from', 'Columns'].map(name => el('span', {}, name))),
       el('ul', { className: 'tlist', ariaLabel: `Tables (${doc.tables.length})` }, ...rows.map(r => r.node)),
-      colPanel, joinsFold, wordsFold,
-      fold('About this database', descriptionRow, news, addFile)),
+      colPanel, more),
     map.node));
   node.classList.add('yt');
   const actions = node.lastElementChild;

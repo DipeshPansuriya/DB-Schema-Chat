@@ -144,3 +144,13 @@ fn no_starter_chip_is_cut() {
     // "Fewer" stays in sight over a long list.
     assert!(css.contains(".composer .chips.open button.more-chip { flex: 0 0 auto; position: sticky; bottom: 0; background: var(--surface); }"));
 }
+
+#[test]
+fn on_a_phone_the_kept_folds_of_your_tables_stand_behind_one() {
+    has(&[
+        "el('details', { className: 'morefolds' }, el('summary', {}, 'Connections, words and about this database'), ...folds)",
+        "more.open = !phone.matches;",
+    ]);
+    let css = include_str!("../../../web/tables.css");
+    assert!(css.contains(".yt .morefolds > summary { display: none; }"));
+}

@@ -61,7 +61,9 @@
 /* The folds */
 .yt .fold { margin: 0 0 var(--s3); padding: var(--s2) var(--s4); }
 .yt .fold > summary { font-weight: 600; min-height: var(--tap); line-height: var(--tap); }
-.yt .tleft .colpanel + .fold { margin-top: var(--s3); }
+.yt .tleft .colpanel + .morefolds { margin-top: var(--s3); }
+/* From a small tablet up the three folds stand as they are; on a phone one closed fold holds them. */
+.yt .morefolds > summary { display: none; }
 .yt .fold .card { border: 0; box-shadow: none; padding: 0; margin: 0 0 var(--s3); }
 .yt .term { display: grid; grid-template-columns: 1fr 2fr auto; gap: 0 var(--s3); align-items: start; margin-bottom: var(--s3); }
 .yt .term .field { margin-bottom: 0; }
@@ -138,6 +140,8 @@
   .yt .holder td { padding: 0; border: 0; white-space: normal; }
   .yt .holder td input:not([type=checkbox]) { min-height: var(--tap); padding: var(--s2) var(--s3); border-color: var(--line); font-size: 1rem; }
   .yt .colhead button { min-height: var(--tap); }
+  .yt .morefolds > summary { display: list-item; min-height: var(--tap); line-height: var(--tap); padding: 0 var(--s4); font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
+  .yt .morefolds[open] > summary { margin-bottom: var(--s2); }
   /* A finger's height that does not push the lines of the bar apart. */
   .yt > .actions .bare-only { min-height: var(--tap); margin-block: calc((1lh - var(--tap)) / 2); }
 }
@@ -148,11 +152,11 @@
 @media (max-width: 79.99rem) {
   .yt .tsplit { display: flex; flex-direction: column; margin-bottom: var(--s4); }
   .yt .tleft { display: contents; }
-  .yt .tleft > .fold { order: 1; }
+  .yt .tleft > .morefolds { order: 1; }
   .yt .colpanel { margin-bottom: var(--s3); }
   /* The folds that the sample does not have stand together as one short list under the map. */
-  .yt .tleft > .fold { margin: 0; padding-block: 0; border-radius: 0; }
-  .yt .tleft > .fold ~ .fold { border-top: 0; }
-  .yt .tleft > .colpanel + .fold { border-radius: var(--r2) var(--r2) 0 0; }
-  .yt .tleft > .fold:last-child { border-radius: 0 0 var(--r2) var(--r2); }
+  .yt .morefolds > .fold { margin: 0; padding-block: 0; border-radius: 0; }
+  .yt .morefolds > .fold ~ .fold { border-top: 0; }
+  .yt .morefolds > .fold:first-of-type { border-radius: var(--r2) var(--r2) 0 0; }
+  .yt .morefolds > .fold:last-child { border-radius: 0 0 var(--r2) var(--r2); }
 }
