@@ -178,7 +178,7 @@ fn run(doc: &Value, body: &str) -> Value {
         &APP_JS[at..at + APP_JS[at..].find(end).expect("end marker")]
     };
     let script = format!(
-        "{page}\n{}\n{}\n{}\n{}\n{}\n{}\nconst doc = {doc};
+        "{page}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nconst doc = {doc};
         const facts = sql => answerMapFacts(namedInSql(sql, doc).tables, sql, doc);
         process.stdout.write(JSON.stringify({body}));\n",
         from("function el(", "// Own line icons"),
@@ -186,6 +186,7 @@ fn run(doc: &Value, body: &str) -> Value {
         part("names in SQL"),
         part("what the SQL does"),
         part("map"),
+        part("table map"),
         part("answer map"),
     );
     node(&script)
@@ -361,4 +362,69 @@ fn one_table_has_no_map_and_more_than_eight_have_the_list_only() {
     tagged(&map, "svg", &mut pictures);
     tagged(&map, "li", &mut items);
     assert_eq!((pictures.len(), items.len()), (0, 8));
+}
+
+#[test]
+fn each_join_end_of_a_large_schema_is_looked_up_once() {
+    let started = std::time::Instant::now();
+    // 2,000 tables and 40,000 joins, made in the script; every call of mapEnd is counted.
+    let body = "(() => {
+        let calls = 0;
+        const real = mapEnd;
+        mapEnd = (...all) => { calls++; return real(...all); };
+        const big = { tables: Array.from({ length: 2000 }, (_, i) => ({ schema: 's', name: `t${i}`, meaning: '', columns: [] })),
+          joins: Array.from({ length: 40000 }, (_, i) =>
+            ({ from: `s.t${i % 2000}.a`, to: `s.t${(i * 7 + 1) % 2000}.b`, origin: 'fk', confirmed: true })) };
+        const data = tableMapData(big);
+        let table = tableMapStart(data);
+        const first = tableMapLayout(data, table, 900, { parents: 0, children: 0 });
+        const mapCalls = calls;
+        let drawn = first;
+        for (let page = 0; page < 20; page++) {
+          drawn = tableMapLayout(data, table, 900, { parents: page % 3, children: page % 3 });
+          table = drawn.boxes.find(b => b.side === 'parents').table;
+          tableMapMove(drawn.boxes, 0, 'ArrowDown', true);
+        }
+        const moved = calls - mapCalls;
+        const four = [0, 1, 8, 57].map(i => ({ item: big.tables[i] }));
+        const answer = answerMapFacts(four, 'SELECT 1', big);
+        const answerCalls = calls - mapCalls - moved;
+        answerMapFacts(four, 'SELECT 1', big);
+        const again = calls - mapCalls - moved - answerCalls;
+        return { mapCalls, moved, answerCalls, again, boxes: first.boxes.length, rows: answer.rows.length,
+          firstRow: answer.rows[0].text };
+      })()";
+    let got = run(&json!({ "tables": [], "joins": [] }), body);
+    // One look-up for each end: 80,000 for the table map, as many for the answer map, and none after that.
+    assert_eq!(
+        (&got["mapCalls"], &got["moved"], &got["answerCalls"], &got["again"]),
+        (&json!(80_000), &json!(0), &json!(80_000), &json!(0)),
+        "{got}"
+    );
+    assert_eq!(got["boxes"], 3, "{got}");
+    assert_eq!(got["rows"], 60, "{got}");
+    assert_eq!(got["firstRow"], "t0.a → t1.b, foreign key");
+    // A second guard only, far above what it takes.
+    assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+}
+
+#[test]
+fn joins_that_are_replaced_in_the_document_are_read_again() {
+    let body = "(() => {
+        const tables = doc.tables.slice(2, 5).map(item => ({ item }));
+        const rows = () => answerMapFacts(tables, 'SELECT 1', doc).rows.map(r => `${r.from} ${r.word}`);
+        const before = rows();
+        doc.joins[0].excluded = true;
+        const marked = rows();
+        doc.joins = doc.joins.slice(1);
+        return [before, marked, rows()];
+      })()";
+    assert_eq!(
+        run(&joined_shop(), body),
+        json!([
+            ["ord_ln foreign key", "pay_txn foreign key"],
+            ["ord_ln marked wrong", "pay_txn foreign key"],
+            ["pay_txn foreign key"]
+        ])
+    );
 }

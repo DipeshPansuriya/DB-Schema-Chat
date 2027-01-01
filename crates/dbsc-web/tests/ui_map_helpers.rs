@@ -44,6 +44,8 @@ fn a_join_end_is_split_by_the_stored_table_names() {
         { "schema": "my.data", "name": "cust" },
         { "schema": "shop", "name": "Item" },
         { "schema": "shop", "name": "item" },
+        { "schema": "a.b", "name": "c" },
+        { "schema": "a", "name": "b.c" },
     ]);
     for (end, schema, name, column, stored) in [
         ("shop.ord.o_id", "shop", "ord", "o_id", true),
@@ -53,8 +55,11 @@ fn a_join_end_is_split_by_the_stored_table_names() {
         ("shop.item.id", "shop", "item", "id", true),
         ("shop.Item.id", "shop", "Item", "id", true),
         ("shop.cur_mst.cur_cd", "shop", "cur_mst", "cur_cd", false),
+        // Two tables written the same way: the first stored one. Only a case apart, the same.
+        ("a.b.c.id", "a.b", "c", "id", true),
+        ("Shop.ITEM.id", "shop", "Item", "id", true),
     ] {
-        let got = run(&format!("mapEnd({}, {tables})", json!(end)));
+        let got = run(&format!("mapEnd({}, mapIndex({tables}))", json!(end)));
         assert_eq!((&got["schema"], &got["name"], &got["column"]), (&json!(schema), &json!(name), &json!(column)), "{end}");
         let table = if stored { json!({ "schema": schema, "name": name }) } else { Value::Null };
         assert_eq!(got["table"], table, "{end}");

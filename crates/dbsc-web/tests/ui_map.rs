@@ -256,9 +256,9 @@ fn what_the_map_keeps_is_not_changed_by_an_edit_that_is_not_saved() {
           joins: [{ from: 's.a.x', to: 's.a.y', origin: 'fk', confirmed: true, excluded: false }] };
         const kept = tableMapData(live);
         live.tables[0].meaning = 'two'; live.joins[0].excluded = true;
-        return [kept.tables[0].meaning, kept.joins[0].excluded];",
+        return [kept.tables[0].meaning, tableMapNear(kept, kept.tables[0]).self[0].word];",
     );
-    assert_eq!(got, json!(["one", false]));
+    assert_eq!(got, json!(["one", "foreign key"]));
 }
 
 #[test]

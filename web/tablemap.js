@@ -14,9 +14,11 @@ const tableMapOrder = (a, b) => a.name.localeCompare(b.name) || a.schema.localeC
 function tableMapData(doc) {
   const tables = doc.tables.map(({ schema, name, meaning, excluded }) => ({ schema, name, meaning, excluded }));
   const joins = doc.joins.map(({ from, to, origin, confirmed, excluded }) => ({ from, to, origin, confirmed, excluded }));
-  const schemas = new Set([...tables, ...joins.flatMap(j => [mapEnd(j.from, tables), mapEnd(j.to, tables)])].map(t => t.schema));
+  // Worked out here once; the map then reads only the joins of the table it shows.
+  const { all, of } = mapResolve(joins, tables);
+  const schemas = new Set([...tables, ...all.flatMap(j => [j.from, j.to])].map(t => t.schema));
   schemas.delete('');
-  return { tables, joins, schemas: schemas.size };
+  return { tables, of, schemas: schemas.size };
 }
 
 // A table's name as the map writes it: with its schema only when there is more than one.
@@ -26,10 +28,7 @@ const tableMapName = (data, t) => (data.schemas > 1 && t.schema ? `${t.schema}.$
 function tableMapNear(data, table) {
   const sides = { parents: new Map(), children: new Map() };
   const self = [];
-  for (const join of data.joins) {
-    const from = mapEnd(join.from, data.tables);
-    const to = mapEnd(join.to, data.tables);
-    if (from.table !== table && to.table !== table) continue;
+  for (const { join, from, to } of data.of.get(table) ?? []) {
     const pair = { from: from.column, to: to.column, text: `${from.column} → ${to.column}`, ...mapJoin(join) };
     if (from.table === to.table) {
       self.push(pair);
@@ -46,13 +45,8 @@ function tableMapNear(data, table) {
 
 // The table with the most joins, the first by name among equals.
 function tableMapStart(data) {
-  const count = new Map(data.tables.map(t => [t, 0]));
-  for (const join of data.joins) {
-    for (const table of new Set([mapEnd(join.from, data.tables).table, mapEnd(join.to, data.tables).table])) {
-      if (table) count.set(table, count.get(table) + 1);
-    }
-  }
-  return [...data.tables].sort((a, b) => count.get(b) - count.get(a) || tableMapOrder(a, b))[0] ?? null;
+  const count = t => data.of.get(t)?.length ?? 0;
+  return [...data.tables].sort((a, b) => count(b) - count(a) || tableMapOrder(a, b))[0] ?? null;
 }
 
 // The table of that name, else the first that contains the text; null when there is none.

@@ -9,6 +9,20 @@ function answerMapKey(sql, doc) {
 // With more tables than this the rows are listed and not drawn.
 const answerMapMost = 8;
 
+// The joins of each document with their ends resolved, kept while the document and its list of joins are the same.
+// A mark set on a join is read from the join itself.
+const answerMapKept = new WeakMap();
+
+function answerMapJoins(doc) {
+  let kept = answerMapKept.get(doc);
+  if (!kept || kept.joins !== doc.joins) {
+    const known = [...(doc.tables ?? []), ...(doc.views ?? [])];
+    kept = { joins: doc.joins, known, ...mapResolve(doc.joins ?? [], known) };
+    answerMapKept.set(doc, kept);
+  }
+  return kept;
+}
+
 // What the map says, or null for fewer than two tables: a row for each stored join between the named tables, the
 // tables with no stored join to another of them, and the sentences. A join that is not stored is never a row.
 function answerMapFacts(tables, sql, doc) {
@@ -20,8 +34,10 @@ function answerMapFacts(tables, sql, doc) {
   const key = end => `${idOf(end)}.${end.column}`.toLowerCase();
   const either = (a, b) => [key(a), key(b)].sort().join('\n');
 
-  const known = [...(doc.tables ?? []), ...(doc.views ?? [])];
-  const stored = (doc.joins ?? []).map(join => ({ join, ends: [mapEnd(join.from, known), mapEnd(join.to, known)] }))
+  const { known, of } = answerMapJoins(doc);
+  // Only the joins of the named tables are looked at, then put back in the stored order.
+  const touching = new Set(known.filter(t => named.has(idOf(t))).flatMap(t => of.get(t) ?? []));
+  const stored = [...touching].sort((a, b) => a.at - b.at).map(({ join, from, to }) => ({ join, ends: [from, to] }))
     .filter(({ ends }) => ends.every(end => end.table && named.has(idOf(end.table))));
   // null: which joins the SQL uses could not be read.
   const pairs = sqlJoinPairs(sql, doc);
