@@ -6,6 +6,14 @@
 !web
 !samples
 samples/*
+# Built into the program: the sample workspace.
+!samples/shop
+samples/shop/*
+!samples/shop/description.md
+!samples/shop/dictionary.csv
+!samples/schema-only
+samples/schema-only/*
+!samples/schema-only/shop-postgres.schema.sql
 !samples/hosted
 samples/hosted/*
 !samples/hosted/seed.sql

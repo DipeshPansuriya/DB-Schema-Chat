@@ -345,7 +345,7 @@ pub(crate) async fn upload(
     Ok(Json(report).into_response())
 }
 
-fn import(app: &App, wid: i64, path: &str, content: &[u8]) -> Result<ImportReport, Fail> {
+pub(crate) fn import(app: &App, wid: i64, path: &str, content: &[u8]) -> Result<ImportReport, Fail> {
     // A saved connection whose schema was not read gets the catalog's own message.
     if !crate::connection::is_saved(app, wid)? && !has_catalog(app, wid)? {
         return Err(Fail::unprocessable("NO_SCHEMA", "Connect the database first, so uploads can be matched to real tables."));

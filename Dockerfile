@@ -16,6 +16,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 RUN cargo fetch --locked --target x86_64-unknown-linux-gnu
 COPY web web
+# The files of the sample workspace, which are built into the program.
+COPY samples/shop/description.md samples/shop/dictionary.csv samples/shop/
+COPY samples/schema-only/shop-postgres.schema.sql samples/schema-only/
 RUN cargo build --release --locked -p dbsc-app --target x86_64-unknown-linux-gnu
 # The folders of the one volume, with their owners. The app's is private to user 10001.
 RUN install -d -m 0755 /out/data /out/data/seed \

@@ -896,3 +896,17 @@ async fn a_server_reads_one_schema_file_at_a_time() {
     assert_eq!(waited.0, 408);
     assert_eq!(owner.schema(other, SCHEMA.as_bytes()).await.0, 200);
 }
+
+#[tokio::test]
+async fn a_server_makes_no_sample_workspace_for_anyone() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let visitor = Account::visitor(&router, "visitor@example.com").await;
+    for account in [&owner, &visitor] {
+        let (status, answer) = account.call("POST", "/api/workspaces/sample", json!({})).await;
+        assert_eq!((status.as_u16(), &answer["error"]["code"]), (422, &json!("DEMO_LIMIT")), "{answer}");
+        assert_eq!(answer["error"]["message"], "This demo does not make sample workspaces.");
+    }
+    let made: i64 = app.store.connect().unwrap().query_row("SELECT COUNT(*) FROM workspaces", [], |r| r.get(0)).unwrap();
+    assert_eq!(made, 0);
+}

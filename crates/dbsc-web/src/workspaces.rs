@@ -1,17 +1,19 @@
 //! Workspaces and their settings.
 
+use std::collections::HashSet;
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::http::header::LOCATION;
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use dbsc_core::Store;
 use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::http::{Body, Fail, Owned, Reply, User, is_owner};
-use crate::{App, Shared, ask, caps, cloud};
+use crate::{App, Shared, ask, caps, cloud, schema_file};
 
 /// `settings_json`: query limits and data sharing of one workspace. Older stored fields are ignored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,10 +122,49 @@ pub(crate) async fn create(State(app): State<Shared>, User(user): User, Body(bod
     if !(1..=100).contains(&name.encode_utf16().count()) {
         return Err(Fail::invalid("Give the workspace a name (100 characters at most)."));
     }
+    let id = insert(&app, user.user, |_| Ok(name.clone()))?.0;
+    Ok(created(id, name))
+}
+
+/// The name of the sample workspace; a further one of an account gets a number after it.
+const SAMPLE: &str = "Sample shop (no database)";
+
+/// The shop of the samples as a workspace with no rows and no connection. Only on a person's own computer.
+pub(crate) async fn create_sample(State(app): State<Shared>, User(user): User) -> Reply {
+    if app.public_host.is_some() {
+        return Err(caps::reached("This demo does not make sample workspaces."));
+    }
+    let (id, name) = insert(&app, user.user, |db| {
+        let mut taken = db.prepare("SELECT name FROM workspaces WHERE user_id=?1")?;
+        let taken = taken.query_map([user.user], |r| r.get(0))?.collect::<Result<HashSet<String>, _>>()?;
+        let mut name = SAMPLE.to_string();
+        let mut number = 1;
+        while taken.contains(&name) {
+            number += 1;
+            name = format!("{SAMPLE} {number}");
+        }
+        Ok(name)
+    })?;
+    if let Err(fail) = schema_file::sample(&app, id) {
+        // Half a sample is of no use to anyone.
+        app.store.connect()?.execute("DELETE FROM workspaces WHERE id=?1", [id])?;
+        return Err(fail);
+    }
+    Ok(created(id, name))
+}
+
+fn created(id: i64, name: String) -> Response {
+    let location = [(LOCATION, format!("/api/workspaces/{id}"))];
+    (StatusCode::CREATED, location, Json(json!({ "id": id, "name": name }))).into_response()
+}
+
+/// A new empty workspace of `user`. `named` runs inside the write, so that it can look at the names there are.
+fn insert(app: &App, user: i64, named: impl FnOnce(&Connection) -> Result<String, Fail>) -> Result<(i64, String), Fail> {
     let settings = serde_json::to_string(&WorkspaceSettings::default())?;
     let mut db = app.store.connect()?;
     let creating = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    caps::workspace(&app, &creating, user.user)?;
+    caps::workspace(app, &creating, user)?;
+    let name = named(&creating)?;
     // A number is never used twice: the audit log is read by it and keeps the lines of a deleted workspace. The log is
     // looked at for numbers deleted before there was a counter.
     let id: i64 = creating.query_row(
@@ -137,11 +178,10 @@ pub(crate) async fn create(State(app): State<Shared>, User(user): User, Body(bod
     keep_number(&creating, id)?;
     creating.execute(
         "INSERT INTO workspaces(id, user_id, name, settings_json, created_at) VALUES(?1, ?2, ?3, ?4, ?5)",
-        (id, user.user, &name, settings, Store::now()),
+        (id, user, &name, settings, Store::now()),
     )?;
     creating.commit()?;
-    let location = [(LOCATION, format!("/api/workspaces/{id}"))];
-    Ok((StatusCode::CREATED, location, Json(json!({ "id": id, "name": name }))).into_response())
+    Ok((id, name))
 }
 
 pub(crate) async fn read(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {

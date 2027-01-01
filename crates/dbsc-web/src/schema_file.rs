@@ -69,6 +69,24 @@ pub(crate) async fn replace(
     Ok(Json(answer).into_response())
 }
 
+/// The shop of the samples, built into the program: its schema file, and the files that describe it. No rows.
+const SAMPLE_SCHEMA: (&str, &[u8]) =
+    ("shop-postgres.schema.sql", include_bytes!("../../../samples/schema-only/shop-postgres.schema.sql"));
+const SAMPLE_DETAILS: [(&str, &[u8]); 2] = [
+    ("description.md", include_bytes!("../../../samples/shop/description.md")),
+    ("dictionary.csv", include_bytes!("../../../samples/shop/dictionary.csv")),
+];
+
+/// Fills the new workspace `wid` as a person would who gives it these files.
+pub(crate) fn sample(app: &App, wid: i64) -> Result<(), Fail> {
+    let (name, schema) = SAMPLE_SCHEMA;
+    store(app, wid, DbKind::Postgres, false, name, schema)?;
+    for (name, content) in SAMPLE_DETAILS {
+        sources::import(app, wid, name, content)?;
+    }
+    Ok(())
+}
+
 /// The schema as read, as it is stored.
 fn stored_catalog(db: &Connection, wid: i64) -> Result<Option<String>, Fail> {
     Ok(db.query_row("SELECT doc_json FROM catalog WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?)
