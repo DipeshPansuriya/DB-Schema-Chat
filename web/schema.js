@@ -150,11 +150,17 @@ async function connect(view, id) {
     }
   });
   // One filled button a screen: saving is the first step, reading again is the quiet one.
-  const read = form('Read the schema again', readSchema);
+  // What comes after, beside the form; a read says it again in its own words.
+  const later = nextSteps(id, false);
+  const read = form('Read the schema again', async () => {
+    const said = await readSchema();
+    later.hidden = true;
+    return said;
+  });
   read.querySelector('button').className = '';
   const again = card(null, ...[el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
     read, remove && el('div', { className: 'actions' }, remove),
-    workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo), status].filter(Boolean));
+    workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo), status, later].filter(Boolean));
   again.hidden = !saved;
   const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
   const [hostRow, host] = field('Host', { required: true, value: saved?.host ?? '127.0.0.1' });
@@ -166,8 +172,8 @@ async function connect(view, id) {
   const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
   kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
   const note = hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.');
-  // Two columns once a connection is saved; before that the form takes the width.
-  const live = el('div', { className: 'cols' }, again, el('div', {}, ...[warn,
+  // Two columns once a connection is saved, the form first; before that the form takes the width.
+  const live = el('div', { className: 'cols' }, el('div', {}, ...[warn,
     card(null, note, form('Test and save', async () => {
       await api('PUT', `/workspaces/${id}/connection`, {
         kind: kind.value, host: host.value, port: Number(port.value), database: database.value,
@@ -177,7 +183,7 @@ async function connect(view, id) {
       // The schema of a file went with the save.
       await refresh();
       return readSchema();
-    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean)));
+    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean)), again);
   // The two ways, for a workspace that has no connection.
   let ways = '', file = '';
   if (offerFile) {

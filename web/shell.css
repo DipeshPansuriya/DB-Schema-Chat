@@ -44,7 +44,7 @@ p.small { font-size: var(--fs-s); }
 
 /* Fingers: the links of a title line, a link that stands alone and the demo notice are as high as a button. */
 @media (max-width: 40rem), (pointer: coarse) {
-  .title > p > a, .page > p > a:only-child { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .title > p > a, .page > p > a:only-child, .card > .actions > a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .short-notice { padding-block: 0; }
   .short-notice > summary { min-height: var(--tap); align-content: center; }
 }
