@@ -20,7 +20,7 @@ const MAX_DEPTH: usize = 256;
 const MAX_NAMESPACES: usize = 1_000;
 /// Far above the longest description; stops nested paragraphs from multiplying the text.
 const MAX_OUTPUT: usize = 1_000_000;
-const WORD: &[u8] = b"http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
 fn not_word() -> ImportError {
     refuse("That is not a readable Word document.")
@@ -63,12 +63,14 @@ enum Element {
 }
 
 fn declarations(start: &BytesStart) -> usize {
-    start.attributes().with_checks(false).flatten().filter(|a| a.key.as_ref().starts_with(b"xmlns")).count()
+    start.attributes().with_checks(false).flatten().filter(|a| a.key.as_ref().starts_with("xmlns")).count()
 }
 
 /// One line for each `w:p` with text, in the order the paragraphs start: the text of every `w:t` inside it.
 fn paragraphs(xml: &[u8]) -> Result<String, ImportError> {
     let mut reader = NsReader::from_reader(xml);
+    // The reader's own limit is lower than what real documents may need; ours is the one that counts.
+    reader.resolver_mut().set_max_namespace_bindings(MAX_NAMESPACES);
     let mut lines: Vec<String> = Vec::new();
     let mut open: Vec<usize> = Vec::new();
     // each open element and the number of namespaces it declares
@@ -82,8 +84,8 @@ fn paragraphs(xml: &[u8]) -> Result<String, ImportError> {
         let kind = |start: &BytesStart| {
             let (namespace, local) = reader.resolver().resolve_element(start.name());
             match (namespace, local.as_ref()) {
-                (ResolveResult::Bound(Namespace(WORD)), b"p") => Element::Paragraph,
-                (ResolveResult::Bound(Namespace(WORD)), b"t") => Element::Text,
+                (ResolveResult::Bound(Namespace(WORD)), "p") => Element::Paragraph,
+                (ResolveResult::Bound(Namespace(WORD)), "t") => Element::Text,
                 _ => Element::Other,
             }
         };
@@ -124,11 +126,11 @@ fn paragraphs(xml: &[u8]) -> Result<String, ImportError> {
                 elements += 1;
                 continue;
             }
-            Event::Text(text) => text.xml10_content().map_err(|_| unreadable())?.into_owned(),
-            Event::CData(data) => data.xml10_content().map_err(|_| unreadable())?.into_owned(),
+            Event::Text(text) => text.xml10_content().into_owned(),
+            Event::CData(data) => data.xml10_content().into_owned(),
             Event::GeneralRef(entity) => match entity.resolve_char_ref().map_err(|_| unreadable())? {
                 Some(c) => c.to_string(),
-                None => match entity.decode().map_err(|_| unreadable())?.as_ref() {
+                None => match &*entity {
                     "amp" => "&",
                     "lt" => "<",
                     "gt" => ">",
