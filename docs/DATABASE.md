@@ -55,7 +55,7 @@ The admin part (PLAN.md 12) added `users.disabled` and the table `deleted_worksp
     "schema": "public", "name": "ord_hdr", "meaning": "One row per order",
     "usage": "Use for order counts and dates", "excluded": false, "origin": "user",
     "columns": [{ "name": "sts", "type": "char(1)", "pk": false, "meaning": "Order status",
-                  "values": { "N": "New", "S": "Shipped" }, "excluded": false, "origin": "dictionary" }]
+                  "values": { "N": "New", "S": "Shipped" }, "excluded": false, "origin": "dictionary", "file": "shop.csv" }]
   }],
   "joins": [{ "from": "public.ord_hdr.c_id", "to": "public.cust_mst.c_id",
               "kind": "many-to-one", "origin": "fk", "confirmed": true }],
@@ -67,6 +67,8 @@ The admin part (PLAN.md 12) added `users.disabled` and the table `deleted_worksp
 ```
 
 `views` (virtual views, PLAN.md 11.3 step 4) is left out when empty. A schema read keeps them. An uploaded view is stored unconfirmed, `origin` `dictionary`, with `checked` and column types empty, and never replaces a view that is confirmed or has `origin` `user`. Only the view route (`API.md`) sets `confirmed`, `checked` and the column types, after a good check, and it stores `origin` `user`; `PUT knowledge` keeps the stored views. A check run writes a row of `audit_log` with an empty `model`.
+
+`file` (on a table, column, join and glossary word) is the name of the uploaded file or schema file the text came from, at most 200 characters; left out when empty. It is shown on screen and never written into a prompt. Older documents have none: they load and save as they are, and show the kind of source only.
 
 `origin`: `user | dictionary | document | diagram | fk | inferred | ai-draft`. Priority for merging is in PLAN.md D9. `version` increases on every save; a save with an old version is refused (409).
 

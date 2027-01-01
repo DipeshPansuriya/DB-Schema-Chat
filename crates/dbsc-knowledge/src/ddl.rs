@@ -364,6 +364,7 @@ fn foreign_key(doc: &mut KnowledgeModel, table: &str, key: ForeignKey, report: &
             kind: "many-to-one".into(),
             origin: "dictionary".into(),
             confirmed: true,
+            ..JoinInfo::default()
         };
         add_join(doc, join, report);
     }

@@ -51,7 +51,7 @@ pub(crate) fn mermaid(doc: &mut KnowledgeModel, text: &str, report: &mut ImportR
         match columns {
             Some((from, to)) if !(left_many && right_many) && many != one => {
                 let kind = if left_many || right_many { "many-to-one" } else { "one-to-one" };
-                let join = JoinInfo { from, to, kind: kind.into(), origin: "diagram".into(), confirmed: false };
+                let join = JoinInfo { from, to, kind: kind.into(), origin: "diagram".into(), ..JoinInfo::default() };
                 add_join(doc, join, report);
             }
             _ => report.skipped.push(format!("{left_name} - {right_name}: the join columns cannot be guessed")),

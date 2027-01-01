@@ -27,6 +27,10 @@ pub struct TableInfo {
     pub usage: String,
     pub excluded: bool,
     pub origin: String,
+    /// The uploaded file or schema file the text came from; empty when a person typed it or it is not known. Not
+    /// written when empty, so a document from before reads and writes as it was. Never written into a prompt.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
     pub columns: Vec<ColumnInfo>,
 }
 
@@ -41,6 +45,10 @@ pub struct ColumnInfo {
     pub values: Values,
     pub excluded: bool,
     pub origin: String,
+    /// The uploaded file or schema file the text came from; empty when a person typed it or it is not known. Not
+    /// written when empty, so a document from before reads and writes as it was. Never written into a prompt.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,11 +59,22 @@ pub struct JoinInfo {
     pub kind: String,
     pub origin: String,
     pub confirmed: bool,
+    /// The uploaded file or schema file the text came from; empty when a person typed it or it is not known. Not
+    /// written when empty, so a document from before reads and writes as it was. Never written into a prompt.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 impl Default for JoinInfo {
     fn default() -> Self {
-        Self { from: String::new(), to: String::new(), kind: "many-to-one".into(), origin: String::new(), confirmed: false }
+        Self {
+            from: String::new(),
+            to: String::new(),
+            kind: "many-to-one".into(),
+            origin: String::new(),
+            confirmed: false,
+            file: String::new(),
+        }
     }
 }
 
@@ -65,6 +84,10 @@ pub struct GlossaryTerm {
     pub term: String,
     pub meaning: String,
     pub origin: String,
+    /// The uploaded file or schema file the text came from; empty when a person typed it or it is not known. Not
+    /// written when empty, so a document from before reads and writes as it was. Never written into a prompt.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 /// A virtual view (PLAN.md 11.3, step 4): a named `SELECT` a person wrote, offered to the model like a table.

@@ -212,23 +212,36 @@ pub(crate) async fn save_knowledge(
 }
 
 /// A text that differs from the stored one was written by the person who saves it, whatever the client says about it:
-/// a later schema read keeps it.
+/// a later schema read keeps it. The name of a file behind a text is the server's alone: it stays with a text that is
+/// unchanged and goes with an edit.
 fn mark_edits(doc: &mut KnowledgeModel, stored: &KnowledgeModel) {
     let tables: HashMap<(&str, &str), &TableInfo> =
         stored.tables.iter().map(|t| ((t.schema.as_str(), t.name.as_str()), t)).collect();
     for table in &mut doc.tables {
         let before = tables.get(&(table.schema.as_str(), table.name.as_str()));
-        let edited = before.is_none_or(|b| b.meaning != table.meaning || b.usage != table.usage);
-        if edited && !table.meaning.is_empty() {
+        let same = before.filter(|b| b.meaning == table.meaning && b.usage == table.usage);
+        table.file = same.map(|b| b.file.clone()).unwrap_or_default();
+        if same.is_none() && !table.meaning.is_empty() {
             table.origin = "user".into();
         }
         let columns: HashMap<&str, &ColumnInfo> = before.iter().flat_map(|b| &b.columns).map(|c| (c.name.as_str(), c)).collect();
         for column in &mut table.columns {
-            let was = columns.get(column.name.as_str());
-            if was.is_none_or(|w| w.meaning != column.meaning) && !column.meaning.is_empty() {
+            let same = columns.get(column.name.as_str()).filter(|w| w.meaning == column.meaning);
+            column.file = same.map(|w| w.file.clone()).unwrap_or_default();
+            if same.is_none() && !column.meaning.is_empty() {
                 column.origin = "user".into();
             }
         }
+    }
+    let joins: HashMap<(&str, &str), &str> =
+        stored.joins.iter().map(|j| ((j.from.as_str(), j.to.as_str()), j.file.as_str())).collect();
+    for join in &mut doc.joins {
+        join.file = joins.get(&(join.from.as_str(), join.to.as_str())).map_or_else(String::new, |f| (*f).to_string());
+    }
+    let words: HashMap<(&str, &str), &str> =
+        stored.glossary.iter().map(|g| ((g.term.as_str(), g.meaning.as_str()), g.file.as_str())).collect();
+    for term in &mut doc.glossary {
+        term.file = words.get(&(term.term.as_str(), term.meaning.as_str())).map_or_else(String::new, |f| (*f).to_string());
     }
 }
 

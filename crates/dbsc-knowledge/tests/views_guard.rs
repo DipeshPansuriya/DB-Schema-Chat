@@ -404,7 +404,12 @@ fn a_view_never_replaces_tables() {
     let sent = unwrap_sent(schema_prompt::select(&doc, &[&views[1]], &["weather"], true, 1, SendTables::Wide));
     assert!(!sent.tables.is_empty() && sent.views.len() == 1);
     // the glossary's words count, as for tables
-    doc.glossary = vec![dbsc_core::GlossaryTerm { term: "port".into(), meaning: "harbour".into(), origin: String::new() }];
+    doc.glossary = vec![dbsc_core::GlossaryTerm {
+        term: "port".into(),
+        meaning: "harbour".into(),
+        origin: String::new(),
+        ..Default::default()
+    }];
     assert_eq!(chosen(&doc, &views, "port", BUDGET, SendTables::Wide).1, ["v_calls"]);
 }
 

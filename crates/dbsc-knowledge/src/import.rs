@@ -63,6 +63,7 @@ pub fn import(
         return Err(refuse("The file is larger than 10 MB."));
     }
     let mut report = ImportReport::default();
+    let before = doc.clone();
     match extension.as_str() {
         ".csv" => csv(doc, text(content)?, &mut report)?,
         ".json" => json(doc, text(content)?, &mut report)?,
@@ -78,7 +79,55 @@ pub fn import(
             return Err(refuse("Use CSV, JSON, MD, TXT, DOCX, Mermaid (.mmd), DBML, PNG, JPG or PDF with matching content."));
         }
     }
+    name_changes(&before, doc, base);
     Ok(report)
+}
+
+/// Characters kept of a file's name.
+const MAX_FILE_NAME: usize = 200;
+
+fn kept_name(name: &str) -> String {
+    name.chars().take(MAX_FILE_NAME).collect()
+}
+
+/// Names `file` on each text the upload wrote. An upload adds no table or column, so both documents list them in the
+/// same order; glossary words are only added at the end.
+fn name_changes(before: &KnowledgeModel, doc: &mut KnowledgeModel, file: &str) {
+    let file = kept_name(file);
+    let wrote = |origin: &str| origin == "dictionary";
+    for (table, was) in doc.tables.iter_mut().zip(&before.tables) {
+        let changed = table.meaning != was.meaning || table.meaning.is_empty() && table.usage != was.usage;
+        if changed && wrote(&table.origin) {
+            table.file = file.clone();
+        }
+        for (column, was) in table.columns.iter_mut().zip(&was.columns) {
+            if column.meaning != was.meaning && wrote(&column.origin) {
+                column.file = file.clone();
+            }
+        }
+    }
+    let known: HashSet<(&str, &str, &str)> =
+        before.joins.iter().map(|j| (j.from.as_str(), j.to.as_str(), j.origin.as_str())).collect();
+    for join in &mut doc.joins {
+        if !known.contains(&(join.from.as_str(), join.to.as_str(), join.origin.as_str())) {
+            join.file = file.clone();
+        }
+    }
+    doc.glossary.iter_mut().skip(before.glossary.len()).for_each(|term| term.file = file.clone());
+}
+
+/// Names `file` on each comment and key of a model that was read from a schema file.
+pub fn named_file(model: &mut KnowledgeModel, file: &str) {
+    let file = kept_name(file);
+    for table in &mut model.tables {
+        if !table.meaning.is_empty() {
+            table.file = file.clone();
+        }
+        for column in table.columns.iter_mut().filter(|c| !c.meaning.is_empty()) {
+            column.file = file.clone();
+        }
+    }
+    model.joins.iter_mut().for_each(|join| join.file = file.clone());
 }
 
 fn stored(report: &mut ImportReport) {
@@ -228,7 +277,11 @@ pub(crate) fn join_named(
 ) {
     let Some(from) = resolve(doc, from.0, from.1, report) else { return };
     let Some(to) = resolve(doc, to.0, to.1, report) else { return };
-    add_join(doc, JoinInfo { from, to, kind: kind.into(), origin: origin.into(), confirmed: true }, report);
+    add_join(
+        doc,
+        JoinInfo { from, to, kind: kind.into(), origin: origin.into(), confirmed: true, ..JoinInfo::default() },
+        report,
+    );
 }
 
 pub(crate) fn split_last(reference: &str) -> (&str, &str) {
@@ -320,7 +373,14 @@ fn csv(doc: &mut KnowledgeModel, text: &str, report: &mut ImportReport) -> Resul
             let (to_table, to_column) = split_last(joins_to);
             if let Some(to) = resolve(doc, to_table, to_column, report) {
                 let from = column_id(&doc.tables[t], &doc.tables[t].columns[c]);
-                let join = JoinInfo { from, to, kind: "many-to-one".into(), origin: "dictionary".into(), confirmed: true };
+                let join = JoinInfo {
+                    from,
+                    to,
+                    kind: "many-to-one".into(),
+                    origin: "dictionary".into(),
+                    confirmed: true,
+                    ..JoinInfo::default()
+                };
                 add_join(doc, join, report);
             }
         }
@@ -518,7 +578,8 @@ fn json(doc: &mut KnowledgeModel, text: &str, report: &mut ImportReport) -> Resu
         if term.is_empty() || doc.glossary.iter().any(|g| same(&g.term, term)) {
             continue;
         }
-        doc.glossary.push(GlossaryTerm { term: term.into(), meaning: meaning.into(), origin: "dictionary".into() });
+        let origin = "dictionary".into();
+        doc.glossary.push(GlossaryTerm { term: term.into(), meaning: meaning.into(), origin, ..GlossaryTerm::default() });
         report.added += 1;
     }
     let mut listed = HashSet::new();

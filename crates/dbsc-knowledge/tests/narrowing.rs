@@ -230,7 +230,12 @@ fn over_the_budget_unmatched_meanings_and_then_values_are_left_out() {
 fn a_long_description_and_glossary_are_cut_to_the_question() {
     let mut doc = KnowledgeModel { tables: vec![table("s", "parcel", &["id"])], ..Default::default() };
     doc.description = format!("A parcel is sent once.\n{}", "Nothing to do with it.\n".repeat(100));
-    let term = |term: &str, meaning: &str| GlossaryTerm { term: term.into(), meaning: meaning.into(), origin: String::new() };
+    let term = |term: &str, meaning: &str| GlossaryTerm {
+        term: term.into(),
+        meaning: meaning.into(),
+        origin: String::new(),
+        ..Default::default()
+    };
     doc.glossary = vec![term("box", "a parcel"), term("van", "a vehicle")];
     let text = |doc: &KnowledgeModel| {
         unwrap_sent(schema_prompt::select(doc, &[], &["box weight"], false, 1, SendTables::Wide)).knowledge
@@ -370,6 +375,7 @@ fn a_table_a_rule_names_by_phrase_is_sent() {
         term: "carriage".into(),
         meaning: "a parcel value with the freight charge".into(),
         origin: String::new(),
+        ..Default::default()
     }];
     assert_eq!(named(&doc, &["parcel value"], BUDGET), ["s.parcel", "s.freight_charge", "s.depot"]);
 

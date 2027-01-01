@@ -27,7 +27,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
             continue;
         };
         if written(&before.meaning, &before.origin) {
-            (table.meaning, table.origin) = (before.meaning, before.origin);
+            (table.meaning, table.origin, table.file) = (before.meaning, before.origin, before.file);
         }
         table.usage = before.usage;
         table.excluded = before.excluded;
@@ -35,7 +35,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
         for column in &mut table.columns {
             let Some(was) = columns.remove(&column.name) else { continue };
             if written(&was.meaning, &was.origin) {
-                (column.meaning, column.origin) = (was.meaning, was.origin);
+                (column.meaning, column.origin, column.file) = (was.meaning, was.origin, was.file);
             }
             column.values = was.values;
             column.excluded = was.excluded;

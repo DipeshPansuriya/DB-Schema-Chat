@@ -14,7 +14,7 @@ pub mod views;
 use dbsc_core::{DbKind, TargetDbError};
 
 pub use ddl::{SchemaReport, read_schema};
-pub use import::{ImportError, ImportReport, import};
+pub use import::{ImportError, ImportReport, import, named_file};
 pub use merge::{MergeSummary, merge};
 
 /// What of a database error may go to the model (PLAN.md D6). Error text of a running query can quote row values in

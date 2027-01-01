@@ -8,7 +8,7 @@ use axum::extract::{Multipart, Query, State};
 use axum::response::IntoResponse;
 use dbsc_core::rusqlite::{Connection, TransactionBehavior};
 use dbsc_core::{DbKind, Store};
-use dbsc_knowledge::{merge, read_schema};
+use dbsc_knowledge::{merge, named_file, read_schema};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -67,7 +67,7 @@ pub(crate) async fn replace(
 
 /// Reads the file, then writes the catalog and the knowledge in one step, or nothing.
 fn store(app: &App, wid: i64, kind: DbKind, name: &str, content: &[u8]) -> Result<serde_json::Value, Fail> {
-    let (found, report) = read_schema(content, kind).map_err(|e| Fail::unprocessable("BAD_FILE", e.0))?;
+    let (mut found, report) = read_schema(content, kind).map_err(|e| Fail::unprocessable("BAD_FILE", e.0))?;
     let name: String = name.chars().take(MAX_NAME).collect();
     let read_at = Store::now();
     let mut db = app.store.connect()?;
@@ -84,6 +84,7 @@ fn store(app: &App, wid: i64, kind: DbKind, name: &str, content: &[u8]) -> Resul
            source=excluded.source, file_name=excluded.file_name",
         (wid, serde_json::to_string(&found)?, &read_at, &name),
     )?;
+    named_file(&mut found, &name);
     let (version, existing) = sources::load_from(&writing, wid)?;
     let (merged, summary) = merge(existing, found);
     sources::save_in(app, &writing, wid, version, &merged, 0)?

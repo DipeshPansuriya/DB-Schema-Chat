@@ -466,3 +466,38 @@ async fn a_new_comment_shows_and_a_typed_text_stays_also_when_no_origin_was_sent
     assert_eq!((&doc["tables"][0]["meaning"], &doc["tables"][0]["origin"]), (&json!("two"), &json!("")));
     assert_eq!((&doc["tables"][1]["meaning"], &doc["tables"][1]["origin"]), (&json!("typed"), &json!("user")));
 }
+
+#[tokio::test]
+async fn the_file_of_a_text_is_stored_dropped_on_an_edit_and_not_taken_from_a_client() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let sql = "CREATE TABLE a (id int PRIMARY KEY); CREATE TABLE b (a_id int REFERENCES a (id));\nCOMMENT ON TABLE a IS 'c';";
+    put_file(&client, wid, "postgres", sql.as_bytes()).await.ok();
+    let sources = format!("/api/workspaces/{wid}/sources");
+    let csv = b"table,column,meaning\nb,a_id,Owner\n";
+    client.upload(&sources, "file", "words.csv", csv).await.ok();
+
+    let mut stored = knowledge(&client, wid).await;
+    let doc = &stored["doc"];
+    assert_eq!(doc["tables"][0]["file"], "shop.sql");
+    assert_eq!(doc["joins"][0]["file"], "shop.sql");
+    assert_eq!(doc["tables"][1]["columns"][0]["file"], "words.csv");
+    assert!(doc["tables"][1].get("file").is_none(), "left out when empty");
+
+    // An untouched text keeps its file whatever is sent; an edited one loses it.
+    stored["doc"]["tables"][0]["file"] = "made up".into();
+    stored["doc"]["tables"][1]["file"] = "made up".into();
+    stored["doc"]["joins"][0]["file"] = "made up".into();
+    stored["doc"]["tables"][1]["columns"][0]["meaning"] = "typed".into();
+    stored["doc"]["glossary"] = json!([{ "term": "t", "meaning": "m", "origin": "user", "file": "made up" }]);
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    client.put(&path, &json!({ "version": stored["version"], "doc": stored["doc"] })).await.ok();
+
+    let doc = knowledge(&client, wid).await["doc"].clone();
+    assert_eq!(doc["tables"][0]["file"], "shop.sql");
+    assert_eq!(doc["joins"][0]["file"], "shop.sql");
+    for unnamed in [&doc["tables"][1], &doc["tables"][1]["columns"][0], &doc["glossary"][0]] {
+        assert!(unnamed.get("file").is_none(), "{unnamed}");
+    }
+}

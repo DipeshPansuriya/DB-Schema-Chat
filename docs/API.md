@@ -56,7 +56,7 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | POST /workspaces/{wid}/sources | multipart file | `{added, updated, unknown, skipped, note}`; 422 `NO_SCHEMA` without a connection or a schema file ("Connect the database first, ..."), before the schema was read ("... Read the schema again.") or when the read found no table. Nothing outside the catalog is kept. One upload at a time per user and 4 in the whole app, one of the 4 kept for the first account, else 409 `BUSY` before the body is read. A body that has not arrived within 60 seconds: 408 `UPLOAD_TIMEOUT`. CSV, JSON, MD, TXT, DOCX, Mermaid, DBML, SQL (DDL: foreign keys and comments only; at most 2 MB), PNG, JPG or PDF. 400 `INVALID` "Choose a file." or "The file is empty."; 413 `TOO_LARGE` "The file is larger than 10 MB.", also when the request is over the whole body limit; 422 `BAD_FILE` for another type or content that cannot be read |
 | GET /workspaces/{wid}/sources | | `[{fileName, report, createdAt}]`, newest first |
 | GET /workspaces/{wid}/knowledge | | version, doc, viewProblems `{name: reason}`: each confirmed view that no question uses, and why ([Virtual views](#virtual-views)) |
-| PUT /workspaces/{wid}/knowledge | version, doc | new version; 409 if stale; 422 `NO_SCHEMA` before the schema was read. Tables and columns not in the catalog are dropped. The stored views are kept: `doc.views` of the request is ignored. A meaning (or a table's `usage`) that differs from the stored one is stored with `origin` `user`, whatever was sent |
+| PUT /workspaces/{wid}/knowledge | version, doc | new version; 409 if stale; 422 `NO_SCHEMA` before the schema was read. Tables and columns not in the catalog are dropped. The stored views are kept: `doc.views` of the request is ignored. A meaning (or a table's `usage`) that differs from the stored one is stored with `origin` `user`, whatever was sent. `file` ([File behind a text](#file-behind-a-text)) is not read from the request |
 | PUT /workspaces/{wid}/views/{name} | version, meaning, sql, notes, columns `[{name, meaning}]`, confirmed | `{version, view}`: the view as stored; 409 `STALE` or `BUSY`; 422 `VIEW_INVALID`, `NO_CONNECTION` or `NO_SCHEMA` ([Virtual views](#virtual-views)) |
 | DELETE /workspaces/{wid}/views/{name}?version=n | | `{version}`; 404 when no view has this name; 409 `STALE`; 400 without `version` |
 | PUT /workspaces/{wid}/settings | settings_json shape, notice?, shown? | saved settings; 409 `STALE` ([Workspace settings](#workspace-settings-put-body)) |
@@ -206,6 +206,15 @@ In public mode `PUT /workspaces/{wid}/schema` is for the owner, on the owner's o
 - `POST run`, `POST examples` and `PUT views` need a connection (422 `NO_CONNECTION`). Questions saved while there was a connection stay and are answered as `not_run`. Their list gives a `problem` against the stored schema, from a file or as last read from the database, in its dialect.
 - A read of the schema, from a database or a new file, keeps the stored meaning of a table or column only when its `origin` is not empty (a person or an uploaded details file wrote it). A comment from the database or a schema file has an empty `origin` and follows the new comment, also when that one is gone.
 - Saving a connection deletes the schema from the file. After `introspect`, `differences` is there when the read changed the stored schema: `{tablesGone, tablesNew, columnsGone, columnsNew, typesChanged: [{column, was, now}], joinsGone: [{from, to}]}`, names as `schema.table.column`, at most 50 in each list.
+
+## File behind a text
+
+`doc.tables[]`, `doc.tables[].columns[]`, `doc.joins[]` and `doc.glossary[]` of `GET knowledge` may carry `file`: a string, the name of the file the text came from, at most 200 characters, without folders. Absent when there is none.
+
+- An upload (`POST sources`) sets it on each meaning, join and glossary word it writes (their `origin` is `dictionary`, or `diagram` for a join from a diagram). A text the upload does not change keeps what it had.
+- A schema file (`PUT schema`) sets it on each of its comments (`origin` empty) and keys (`origin` `fk`).
+- `PUT knowledge` ignores what is sent. A text that is unchanged keeps the stored name; an edited meaning (or a table's `usage`) loses it. A join keeps it while its `from` and `to` are stored, a glossary word while its `term` and `meaning` are unchanged.
+- A read of a database sets no name: a comment from it has none.
 
 ## Cloud models
 

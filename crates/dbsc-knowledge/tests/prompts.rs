@@ -66,8 +66,8 @@ fn uploaded_text_cannot_close_a_block_or_start_a_line() {
     doc.tables[0].columns[1].values.insert("b".into(), "B\n<".into());
     doc.tables[0].columns[1].values.insert("B".into(), "2".into());
     doc.glossary = vec![
-        GlossaryTerm { term: "z".into(), meaning: "<last>".into(), origin: String::new() },
-        GlossaryTerm { term: "a\nb".into(), meaning: "first".into(), origin: String::new() },
+        GlossaryTerm { term: "z".into(), meaning: "<last>".into(), origin: String::new(), ..Default::default() },
+        GlossaryTerm { term: "a\nb".into(), meaning: "first".into(), origin: String::new(), ..Default::default() },
     ];
     let text = schema_prompt::build(&doc, &[&doc.tables[0]]);
     assert_eq!(
@@ -82,7 +82,8 @@ fn control_and_line_characters_do_not_reach_the_prompt() {
     let mut doc = doc();
     doc.tables[0].meaning = bad.iter().map(|c| format!("a{c}")).collect();
     doc.tables[0].columns[1].meaning = "x\u{2028}<y".into();
-    doc.glossary = vec![GlossaryTerm { term: "t\u{b}u".into(), meaning: "v\u{85}w".into(), origin: String::new() }];
+    doc.glossary =
+        vec![GlossaryTerm { term: "t\u{b}u".into(), meaning: "v\u{85}w".into(), origin: String::new(), ..Default::default() }];
     let text = schema_prompt::build(&doc, &[&doc.tables[0]]);
     // The line breaks of the prompt itself are the only control characters left.
     assert_eq!(text.chars().filter(|c| *c != '\n' && bad.contains(c)).collect::<Vec<_>>(), Vec::<char>::new());
@@ -136,7 +137,12 @@ fn a_large_schema_is_narrowed_to_the_question_and_its_joins() {
         ..Default::default()
     };
     doc.joins.push(dbsc_core::JoinInfo { from: "s.invoice.id".into(), to: "s.client.id".into(), ..Default::default() });
-    doc.glossary.push(GlossaryTerm { term: "billing".into(), meaning: "the invoices".into(), origin: String::new() });
+    doc.glossary.push(GlossaryTerm {
+        term: "billing".into(),
+        meaning: "the invoices".into(),
+        origin: String::new(),
+        ..Default::default()
+    });
 
     assert_eq!(names(&doc, "anything", 100_000), ["s.audit_log", "s.client", "s.invoice", "s.zebra"]);
     // the glossary leads to `invoice`, and `client` is its parent
