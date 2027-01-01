@@ -326,3 +326,17 @@ It is a list that opens and closes, and is gone when all are done. Under the sam
 - "Rename" turns the chat list into a field with "Save" and "Cancel". Enter saves, Escape cancels, focus returns to "Rename". Empty: "Type a name." Longer than 80 characters cannot be typed.
 - Pinned chats are listed first under "Pinned". An 11th pin: "You can pin 10 chats. Unpin one first."
 - 360 px: the head of the chat wraps; the list takes the full width, the buttons stand under it.
+
+## Open in Superset
+
+Planned, not built (PLAN.md 16.9).
+
+- Settings, card "Superset", saved with the same "Save": "Superset address" (hint: "https://, or http:// for localhost only."), "Database number in Superset", "Schema (optional)". Empty address and number: off. Not shown in public mode.
+- Help text in the card: "Your database must be added in your Superset first; its number is in the address of its page there." (Where the number is read is to be confirmed with a real Superset before release.)
+- Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there."
+- A wrong value: the server's message by the form, nothing saved.
+- On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
+- Beside the link, in muted text: "Runs under your Superset rights, without this app's check."
+- SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." or "Copy failed. Use Copy under Show SQL."
+- 360 px: the line wraps; no sideways scroll.
+

@@ -59,6 +59,7 @@ Local models stay the default, no new package is added, public mode keeps its li
 | FR-29 | A plain line that says what the SQL does | built from the SQL by rule; absent when unsure | P2 |
 | FR-30 | Rate an answer | good or not good, kept with the chat, own chats only; saving stays "This is correct" | P2 |
 | FR-31 | Rename and pin chats | pinned first, at most 10 | P2 |
+| FR-32 | Open the checked SQL of an answer in a Superset the person already runs (PLAN.md 16.9) | address and database number set per workspace; SQL Lab opens with the SQL filled in and nothing run; no Superset login stored; not in public mode | P2 |
 
 ## 5. Non-functional
 - Security: PLAN.md D4 to D6.

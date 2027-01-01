@@ -3002,6 +3002,10 @@ Risk: low. The parts are one script, not modules: a name must be unique across f
 | E14 | Rename and pin: server | changes data | `store.rs` (column `pinned`), `history.rs`, `lib.rs`, `tests/chats.rs` | `PUT .../conversations/{cid}` with `title` (1 to 80) or `pinned`; pinned first; an 11th pin is refused; another account gets 404; an older data folder opens | server builder | S | yes | no |
 | E15 | Rename and pin: screen | screen | `chats.js`, `chat.css` | rename in place, pin and unpin; the list and the open chat stay in step | screen builder | S | no | no |
 | E16 | Browser check of E1 to E15 | check | - | light, dark, 360 px, keyboard only, public mode; the download and copy tried in a real browser | QA | S | no | no |
+| E17 | Open in Superset: setting and its rules (16.9, points 1, 2, 6) | changes data (API) | `dbsc-web/src/workspaces.rs`, new `tests/superset.rs`, `docs/API.md`, `docs/DATABASE.md` | every rule of point 2 has a test that accepts and one that refuses; a refused save changes nothing; public mode refuses a filled value and returns none; settings stored before still load; another account gets 404 | server builder | S | yes | no |
+| E18 | Open in Superset: the checked text on an answer that ran (16.9, point 3) | changes data (API) | `dbsc-web/src/ask.rs`, `web/chat.js` (the line that picks the shown SQL), `tests/ask_flow.rs`, `tests/ui_assets.rs` (the test of that line), `docs/API.md`, `docs/DATABASE.md` | `checkedSql` is on answered and not-run answers, also after a reload; absent on blocked and failed ones; the card shows the same SQL as before | server builder | S | yes | no |
+| E19 | Open in Superset: screen (16.9, points 4, 5) | screen | new `web/superset.js`, `web/settings.js`, `web/chat.js`, `web/chat.css`, `dbsc-web/src/lib.rs` (one `concat!` line), new `tests/ui_superset.rs`, `tests/ui_assets.rs` (the order test) | the link is built only from the stored values and `checkedSql`; never `autorun`; hidden after an edit; the long case copies and opens SQL Lab; absent in public mode and when not set | screen builder | S | yes | no |
+| E20 | Open in Superset: check with a temporary Superset 6.1.0 (16.9, point 7) | check | - | every line of point 7 is written down as seen; the words and the link form are corrected if they differ; the temporary Superset is removed | QA | S | no | no |
 | later | Excel file | screen or server | - | only if the owner asks for it (16.7, question 2) | - | M | yes | no |
 
 ### 16.6 Order and lanes
@@ -3032,6 +3036,7 @@ Lanes of one wave share no file.
 | Sample workspace button | no | no |
 | Thumbs, rename, pin | own chats only | own chats only |
 | Dark mode | yes, as today | yes |
+| Open in Superset (16.9) | no: no setting and no button; the server refuses the setting | no |
 
 ### 16.8 Open questions for the project owner
 
@@ -3043,3 +3048,29 @@ The build can start on the first answer of each.
 4. **Sample on one computer.** (a) Without rows (recommended: nothing to install). (b) No sample button; only instructions for a sample database.
 5. **`LIMIT`.** (a) Repair line and wording only, then decide from the numbers (recommended). (b) Also turn a last `LIMIT n` into `TOP (n)` before the check: more SQL Server answers could run with no second call, but the app would change the model's SQL.
 6. **New packages.** None are needed for (a) of each question above.
+
+### 16.9 Open in Superset
+
+Asked by the project owner on 2027-01-01, after 16.1. Of the options looked at he chose a link to a Superset the person **already runs**. The app installs nothing, bundles nothing, calls nothing in Superset and stores no login or token. Screen texts are in [DESIGN.md](DESIGN.md), "Open in Superset". The code was read at `a9a1fcc`. Tasks are E17 to E20 in 16.5.
+
+The link is `<address>/sqllab/?dbid=<number>&sql=<SQL, percent-encoded>`, with `&schema=<schema>` when one is set. This form is read from the source of Superset 6.1.0, not from its documents: [LocationContext.tsx](https://github.com/apache/superset/blob/6.1.0/superset-frontend/src/pages/SqlLab/LocationContext.tsx), [PopEditorTab](https://github.com/apache/superset/blob/6.1.0/superset-frontend/src/SqlLab/components/PopEditorTab/index.tsx), [sqllab.py](https://github.com/apache/superset/blob/6.1.0/superset/views/sqllab.py).
+
+**What the code has today.** Settings of a workspace are one JSON text, read and checked in `dbsc-web/src/workspaces.rs:18-54` and saved by its owner with `PUT` (`:270-305`); the screen is `web/settings.js`. The checker's printed SQL (`checkedSql`) is set only on a draft that is not run (`ask.rs:644`); an answer that ran carries only the model's own `sql` (`ask.rs:623`), so E18 is needed. The page's headers (`http.rs:261-265`) need no change: they do not stop a link that opens a new tab, and `no-referrer` stays. Public mode is decided in `caps.rs` by `public_host`; the screen knows it as `hosted` (`web/core.js:14`).
+
+1. **Where the setting lives.** In the settings of each workspace, because Superset's database number belongs to one database: `supersetUrl`, `supersetDatabaseId` (1 to 2147483647) and `supersetSchema` (optional, up to 128 characters, no control characters). Address and number are both filled or both empty; empty means off. They are not secrets. A `PUT` without them clears them; "Reset to defaults" leaves them.
+2. **Address rules**, checked by the server on save, not only by the screen. `https://`, or `http://` only for `localhost` and `127.0.0.1`. A host of letters, digits, dots and hyphens, an optional port, and an optional path of letters, digits and `. _ ~ -` (for a Superset under a sub-path; no `.` or `..` part). So no user name, password, query, fragment, space, backslash or `%`. At most 200 characters; a last `/` is dropped. No new package. The screen builds the link from these saved values only, as an `<a target="_blank" rel="noopener noreferrer">`. `autorun` is never set.
+3. **Which SQL.** Only `checkedSql`, the text the check printed, of an answer that passed: a draft, a saved answer, an answer that ran, and the result of "Run this SQL". Never refused SQL, never the text of the edit box: after an edit the button hides until the SQL is run again. An answer stored before E18 that ran has no button until it is run again. The text has no row limit of this app.
+4. **Length.** A link of more than **4,000 characters** is not made. A Superset started by hand may cut the request line at [4094 bytes](https://github.com/benoitc/gunicorn/blob/master/gunicorn/config.py) (the official Docker start script sets no limit). The button then reads "Copy SQL and open SQL Lab": it copies the SQL and opens `<address>/sqllab/` without it.
+5. **Words on screen.** The button is "Open in Superset". The settings say where the number is found, and that the SQL runs in Superset under the person's own sign-in and rights, where this app's check does not apply.
+6. **Public mode: off for everyone**, the demo's owner too. An address typed by a visitor would put outward links on the demo. No card, no button; the server refuses a filled value and returns none that is stored.
+7. **Files and test.** The screen part is a new file, `web/superset.js`: it is used by both Settings and Chat, and no hook file is about that. It takes one line in the `concat!` list of `dbsc-web/src/lib.rs` and its place in the order test of `tests/ui_assets.rs`. Release waits for E20, on a temporary Superset 6.1.0 on a developer machine with one database added:
+   - signed in: SQL Lab opens with the SQL filled in, the right database (and schema) chosen, and nothing run;
+   - SQL with quotes, `%`, `&`, `#`, `+`, line breaks and non-English text arrives unchanged;
+   - signed out: after sign-in, whether the SQL is still there. If not, the settings text says to sign in to Superset first;
+   - typed by hand without `dbid`, or with a number that does not exist: what is shown;
+   - where a person can read the database number, and that the help text says it;
+   - a link just under 4,000 characters opens; the long case pastes into SQL Lab.
+8. **Open, UNVERIFIED** until E20 or longer: the link form is not a documented interface and may change in another Superset version (the same reading was seen in 7.0.0rc3, not tried); versions before 6.1.0 were not looked at; the sign-in redirect; where Superset shows the database number; limits of a proxy or browser in front. The SQL, with any value written in it, is part of the address, so it can be kept in the browser's history and in Superset's server logs.
+
+**Order.** E17 and E18 share no code file and can run side by side (both add lines to `docs/API.md` and `docs/DATABASE.md`: one writer). E19 after both, E20 last.
+
