@@ -130,18 +130,20 @@ async function workspaces(view) {
     }
     fillRecent(recent.slice(0, 5).map(c => {
       const w = c.workspace;
-      return el('li', {}, askLink(w.id, {}, () => askIn(w.id, c.title, false),
-        el('span', { className: 'q' }, c.title), el('span', { className: 'muted small' }, w.name)));
+      const words = [el('span', { className: 'q' }, c.title), el('span', { className: 'muted small' }, w.name)];
+      // The chat itself when its number is known, else its question in the box of Chat.
+      return el('li', {}, c.id ? el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)
+        : askLink(w.id, {}, () => askInChat(w.id, c.title), ...words));
     }));
     fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
       el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, ` ${q.workspace.name}`)),
-      askLink(q.workspace.id, { ariaLabel: `Run again: ${q.question}` }, () => askIn(q.workspace.id, q.question, true), 'Run again'))));
+      askLink(q.workspace.id, { ariaLabel: `Run again: ${q.question}` }, () => askInChat(q.workspace.id, q.question, true), 'Run again'))));
     if (!open) return;
     // Checked questions first, then ones made from the tables, as in an empty chat.
     const { doc } = await api('GET', `/workspaces/${open.id}/knowledge`);
     const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
     const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
-    chips.replaceChildren(...texts.map(text => button(text, 'chip', null, () => askIn(open.id, text, false))));
+    chips.replaceChildren(...texts.map(text => button(text, 'chip', null, () => askInChat(open.id, text))));
     trying.hidden = !texts.length;
   }).catch(() => {});
 }

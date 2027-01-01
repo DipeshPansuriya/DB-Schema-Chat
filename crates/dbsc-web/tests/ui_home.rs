@@ -52,10 +52,15 @@ fn home_uses_only_what_the_api_already_gives() {
 #[test]
 fn a_question_picked_on_home_goes_to_the_question_box_and_only_run_again_sends_it() {
     has(&[
-        "askIn(w.id, c.title, false)",
-        "askIn(q.workspace.id, q.question, true)",
-        "askIn(open.id, text, false)",
-        "if (send) box.form.requestSubmit();",
+        // A recent question opens its chat; without a number its words go to the box.
+        "el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)",
+        "askInChat(w.id, c.title)",
+        "askInChat(q.workspace.id, q.question, true)",
+        "askInChat(open.id, text)",
+        // The hook of Chat: nothing is sent unless asked for, and the question never goes into the address.
+        "function askInChat(id, question, send = false) {",
+        "const address = `#/w/${id}/ask`;",
+        "if (next.send) send.requestSubmit();",
     ]);
 }
 

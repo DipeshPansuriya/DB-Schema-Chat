@@ -26,26 +26,6 @@ async function guideRead(list, get) {
 }
 // ---- end of first steps state ----
 
-// Opens the Chat of a workspace with a question in its box; `send` also sends it. The question never goes into the
-// address, which the browser would keep.
-function askIn(id, text, send) {
-  const target = `#/w/${id}/ask`;
-  const drawn = new MutationObserver(() => {
-    const box = main.querySelector('form textarea');
-    if (!box) return;
-    stop();
-    box.value = text;
-    box.dispatchEvent(new Event('input'));
-    box.focus();
-    if (send) box.form.requestSubmit();
-  });
-  const left = () => { if (location.hash !== target) stop(); };
-  const stop = () => { drawn.disconnect(); window.removeEventListener('hashchange', left); };
-  location.hash = target;
-  window.addEventListener('hashchange', left);
-  drawn.observe(main, { childList: true, subtree: true });
-}
-
 // One press makes the sample workspace and opens its Chat. `status` says why it could not.
 function guideSample(kind, status) {
   const make = button('Try the sample shop', kind, null, async () => {
