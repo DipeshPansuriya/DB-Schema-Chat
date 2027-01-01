@@ -315,3 +315,13 @@ fn chat_and_your_tables_lead_somewhere_after_a_fresh_sign_in() {
     assert_eq!(take(&json!([]), "null", "null"), json!(null));
     assert!(APP_JS.contains("barWorkspace(list, id, last, hosted)"));
 }
+
+/// A workspace with no tables is at step 1, whatever step the screen is.
+#[test]
+fn the_steps_mark_the_first_unfinished_one() {
+    let at = |done: &str| node(&format!("{}\nprocess.stdout.write(JSON.stringify(stepAt(2, {done})));", part("step at")));
+    assert_eq!(at("{ ai: true }"), json!([0, [false, false, false]]));
+    assert_eq!(at("{ connect: true, ai: true }"), json!([2, [true, false, false]]));
+    assert_eq!(at("{ connect: true, ask: true }"), json!([2, [true, false, true]]));
+    assert!(APP_JS.contains("stepAt(at[current] ?? -1, done)"));
+}

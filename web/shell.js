@@ -165,6 +165,14 @@ function stepList(hrefs, current, done) {
 // In an empty chat of a first time. Adding files belongs to the step of checking the tables.
 function steps(id, current, done) {
   const at = { ai: 0, connect: 0, upload: 1, review: 1, ask: 2 };
-  return stepList(STEPS.map(step => `#/w/${id}/${step[2]}`), at[current] ?? -1, [done.connect, done.review, done.ask]);
+  return stepList(STEPS.map(step => `#/w/${id}/${step[2]}`), ...stepAt(at[current] ?? -1, done));
 }
+
+// ---- step at ----
+// The step marked as current, and the ones ticked. Without tables it is the first, and no later one counts as done.
+function stepAt(current, done) {
+  const tables = !!done.connect;
+  return [tables ? current : 0, [tables, tables && !!done.review, tables && !!done.ask]];
+}
+// ---- end of step at ----
 
