@@ -265,3 +265,13 @@ fn the_first_steps_card_hides_when_done_and_points_a_demo_to_its_shop() {
     assert!(APP_JS.contains("'Done: ' : 'To do: '"));
     assert!(APP_CSS.contains(".first-steps"));
 }
+
+#[test]
+fn one_press_makes_the_sample_and_opens_its_chat_except_in_a_demo() {
+    assert!(APP_JS.contains("api('POST', '/workspaces/sample')"));
+    assert!(APP_JS.contains("location.hash = `#/w/${id}/ask`;"));
+    assert!(APP_JS.contains("hosted ? null : guideSample()"));
+    assert!(APP_JS.contains("'Try the sample shop'"));
+    assert!(APP_JS.contains("'Tables and descriptions only, no rows. The SQL is written but not run.'"));
+    assert!(APP_JS.contains("'Make a workspace, or try the sample shop'"));
+}
