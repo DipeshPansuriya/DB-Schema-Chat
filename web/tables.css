@@ -102,7 +102,7 @@
 /* All links: the map and the links in words beside it, in a dialog that takes nearly the whole window. */
 dialog.yt-all { width: 96vw; max-width: 96vw; height: 95dvh; max-height: 95dvh; padding: 0; }
 dialog.yt-all[open] { display: flex; flex-direction: column; }
-.yt-all-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem); grid-template-rows: minmax(0, 1fr); gap: var(--s3); padding: var(--s3) var(--s4); }
+.yt-all-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(20rem, 24vw, 25rem); grid-template-rows: minmax(0, 1fr); gap: var(--s3); padding: var(--s3) var(--s4); }
 .yt-all-body > .diagram { min-height: 0; }
 .yt-all .diagram-body { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .yt-all :is(.diagram-canvas, .diagram-frame) { height: 100%; min-height: 0; }
