@@ -38,6 +38,55 @@ function starterMade(doc) {
   return made;
 }
 
+// One row of whole chips, as on the sample: those that do not fit wait behind "More", which opens them under each other
+// or in further rows. The row is measured again when its width changes.
+function starterRow(box) {
+  const chips = [...box.querySelectorAll('button')];
+  if (!chips.length) return;
+  const more = button('More', 'chip more-chip', null, () => {
+    box.classList.toggle('open');
+    fit();
+  });
+  const fit = () => {
+    const open = box.classList.contains('open');
+    more.textContent = open ? 'Fewer' : 'More';
+    more.setAttribute('aria-expanded', String(open));
+    for (const chip of chips) chip.hidden = false;
+    chips[0].classList.remove('shrink');
+    more.hidden = false;
+    if (open || !box.clientWidth) return;
+    // A phone shows two at most (chat.css), so "More" is needed for a third even when the row has room.
+    const over = () => box.scrollWidth > box.clientWidth;
+    const narrow = matchMedia('(max-width: 40rem)').matches;
+    if (narrow) chips.slice(2).forEach(chip => { chip.hidden = true; });
+    more.hidden = !chips.some(chip => chip.hidden);
+    if (!over() && more.hidden) return;
+    more.hidden = false;
+    for (let last = chips.length - 1; last > 0 && over(); last--) chips[last].hidden = true;
+    // A single question longer than the row is cut with its dots.
+    if (over()) chips[0].classList.add('shrink');
+  };
+  // A question was picked: the row closes again.
+  for (const chip of chips) {
+    chip.addEventListener('click', () => {
+      box.classList.remove('open');
+      fit();
+    });
+  }
+  box.append(more);
+  box.fitStarters = fit;
+  if (!box.starterSize) {
+    let width;
+    box.starterSize = new ResizeObserver(() => requestAnimationFrame(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      box.fitStarters();
+    }));
+    box.starterSize.observe(box);
+  }
+  fit();
+}
+
 // Saved questions that still work come first, under their own heading; made ones fill up to STARTER_MOST.
 function starters({ box, heading, saved, doc, pick }) {
   const mine = saved.filter(q => !q.problem).slice(0, STARTER_SAVED).map(q => q.question);
@@ -49,4 +98,5 @@ function starters({ box, heading, saved, doc, pick }) {
   box.replaceChildren(...mine.map(text => chip(text, 'check')),
     ...(mine.length && made.length ? [el('h3', { className: 'try-heading sr' }, 'Try these')] : []),
     ...made.map(text => chip(text)));
+  starterRow(box);
 }

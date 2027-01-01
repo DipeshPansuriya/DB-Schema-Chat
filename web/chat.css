@@ -42,6 +42,10 @@
 /* One line each, as in the sample; a long question is cut and its title holds the whole of it. */
 .composer .chips button { flex: 0 0 auto; max-width: min(22rem, 85%); line-height: 1.25; }
 .composer .chips button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Only whole chips (starters.js); "More" shows the others, in a box that scrolls when they are many. */
+.composer .chips button.shrink { flex-shrink: 1; min-width: 0; }
+.composer .chips button.more-chip { flex: 0 0 auto; color: var(--muted); }
+.composer .chips.open { flex-wrap: wrap; max-height: 40dvh; overflow-y: auto; }
 .ask { display: flex; gap: var(--s2); align-items: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); padding: var(--s1) var(--s1) var(--s1) var(--s3); box-shadow: var(--shadow); }
 .ask:focus-within { outline: var(--focus) solid var(--accent); outline-offset: 1px; }
 .ask textarea:not([hidden]) { border: 0; outline: 0; resize: none; background: transparent; padding-inline: var(--s1); }
@@ -107,9 +111,12 @@
 }
 @media (max-width: 40rem) {
   .log, .composer { padding-inline: var(--s3); }
-  .composer .chips button:nth-of-type(n+3), .composer .meta.local { display: none; }
+  .composer .meta.local { display: none; }
   .composer .chips button { flex: 1 1 0; min-width: 0; max-width: none; }
-  .composer .chips button > span { white-space: normal; }
+  /* Two lines at most, as on the sample. */
+  .composer .chips button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .composer .chips.open button { flex: 1 1 100%; }
+  .composer .chips.open button.more-chip { flex: 0 0 auto; }
 }
 
 /* Starter questions: the second heading takes its own line among the buttons. */

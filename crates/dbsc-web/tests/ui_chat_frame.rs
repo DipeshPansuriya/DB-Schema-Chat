@@ -129,3 +129,13 @@ fn another_screen_can_open_chat_with_a_question_or_a_chat() {
         "function starterMade(doc) {",
     ]);
 }
+
+/// No half chip above the question box: what does not fit in the row waits behind "More".
+#[test]
+fn the_starter_row_shows_whole_chips_and_keeps_the_rest_behind_more() {
+    let body = part("function starterRow(", "function starters(");
+    assert!(body.contains("'More'") && body.contains("box.scrollWidth > box.clientWidth"));
+    assert!(body.contains("'aria-expanded'") && body.contains("new ResizeObserver("));
+    assert!(part("function starters(", "// ---- ").contains("starterRow(box);"));
+    assert!(APP_CSS.contains(".composer .chips.open { flex-wrap: wrap;"));
+}
