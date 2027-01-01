@@ -146,11 +146,12 @@ fn no_starter_chip_is_cut() {
 }
 
 #[test]
-fn on_a_phone_the_kept_folds_of_your_tables_stand_behind_one() {
+fn on_a_phone_the_kept_folds_of_your_tables_stand_behind_one_and_a_type_keeps_one_line() {
     has(&[
         "el('details', { className: 'morefolds' }, el('summary', {}, 'Connections, words and about this database'), ...folds)",
         "more.open = !phone.matches;",
     ]);
     let css = include_str!("../../../web/tables.css");
     assert!(css.contains(".yt .morefolds > summary { display: none; }"));
+    assert!(css.contains(".yt .colpanel td:nth-child(2) { white-space: nowrap; }"));
 }
