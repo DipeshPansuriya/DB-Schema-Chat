@@ -86,7 +86,7 @@ function schemaFile(id, workspace, ai, done) {
         listed('Keys or comments for something the file does not give', report.unknown),
         report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
         nextSteps(id, first)].filter(Boolean));
-  }, el('div', { className: 'cols' }, el('div', {}, modes, kindRow), el('div', {}, drop)));
+  }, el('div', { className: 'file-parts' }, el('div', {}, modes, kindRow), el('div', {}, drop)));
   // With no stored schema there is nothing to add to or to replace.
   const action = upload.querySelector('button.primary');
   const arrange = () => {
@@ -95,43 +95,157 @@ function schemaFile(id, workspace, ai, done) {
   };
   modes.addEventListener('change', arrange);
   arrange();
-  return card(null,
+  return card('Add tables from a file',
     el('p', {}, 'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'),
     measured,
     upload);
 }
 
-async function connect(view, id) {
-  const own = api('GET', `/workspaces/${id}`);
-  let [saved, workspace, ai] = await Promise.all([connectionOf(id, own), own, api('GET', '/ai')]);
-  // A demo takes a schema file from its owner alone, and its screen removes no connection.
-  const offerFile = takesSchemaFile() && !saved;
-  const offerRemove = !hosted && workspace.canDelete !== false;
-  const from = el('p', { className: 'muted' });
-  const warn = el('div', {});
-  const draw = () => {
-    from.textContent = schemaLine(workspace);
-    from.hidden = !from.textContent;
-    warn.replaceChildren(fromFile(workspace) ? callout('warn',
-      'Saving a connection replaces the schema from the file with a live read of the database. What you wrote is kept by name, and the differences are listed.') : '');
+// The saved connection in plain words, with its actions. `read` is the form that reads the tables again; it is kept by
+// the screen, so what it said stays when the card is drawn anew.
+function connectionCard(saved, workspace, read, change, remove) {
+  const ready = saved.schemaRead;
+  const day = !ready ? 'tables not read yet'
+    : workspace.schemaReadAt ? `tables read on ${dayOf(workspace.schemaReadAt)}` : 'tables read';
+  const kind = saved.kind === 'sqlserver' ? 'SQL Server' : 'PostgreSQL';
+  return el('section', { className: `card status-card ${ready ? 'good' : 'warn'}` },
+    el('div', { className: 'status-head' }, el('span', { className: 'state-mark' }, icon(ready ? 'check' : 'alert')),
+      el('div', {}, el('h2', {}, `Connected to ${saved.database} on ${saved.host}`), el('p', { className: 'muted' }, day))),
+    el('dl', { className: 'facts' }, el('dt', {}, 'Database type'), el('dd', {}, kind), el('dt', {}, 'Port'), el('dd', {}, String(saved.port)),
+      el('dt', {}, 'Read-only user'), el('dd', {}, saved.username),
+      el('dt', {}, 'Encrypted (TLS)'), el('dd', {}, !saved.useTls ? 'No' : saved.trustCert ? 'Yes, certificate not checked' : 'Yes')),
+    read,
+    el('div', { className: 'actions' }, ...[change, remove].filter(Boolean)),
+    ...[workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo)].filter(Boolean));
+}
+
+// The popup that adds or changes the connection. The password is typed into a fresh field each time and is never shown.
+function connectionPopup(id, saved, workspace, opener) {
+  const warn = fromFile(workspace) ? callout('warn',
+    'Saving a connection replaces the schema from the file with a live read of the database. What you wrote is kept by name, and the differences are listed.') : '';
+  const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
+  const [hostRow, host] = field('Host', { required: true, value: saved?.host ?? '127.0.0.1' });
+  const [portRow, port] = field('Port', { type: 'number', required: true, min: 1, max: 65535, value: saved?.port ?? 5432 });
+  const [dbRow, database] = field('Database', { required: true, value: saved?.database ?? '' });
+  const [userRow, username] = field('Read-only user', { required: true, value: saved?.username ?? '', autocomplete: 'off' });
+  const [passwordRow, password] = field(saved ? 'Password (enter again to change anything)' : 'Password', { type: 'password', required: true, autocomplete: 'new-password' });
+  const [tlsRow, useTls] = check('Use TLS', saved?.useTls ?? true);
+  const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
+  kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
+  const about = el('p', { className: 'muted' }, 'Use a database account that can only read.',
+    info(['An account that can change data is refused.',
+      hosted ? null : 'Before you connect a real database, read the section of that name in README.md.'].filter(Boolean)));
+  const typed = () => [kind.value, host.value, port.value, database.value, username.value, password.value, useTls.checked, trustCert.checked].join('\n');
+  const before = typed();
+  return editPopup({
+    title: saved ? 'Change the connection' : 'Connect a database',
+    body: [warn, about, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow],
+    saveLabel: 'Test and save',
+    changed: () => typed() !== before,
+    opener,
+    save: () => api('PUT', `/workspaces/${id}/connection`, {
+      kind: kind.value, host: host.value, port: Number(port.value), database: database.value,
+      username: username.value, password: password.value, useTls: useTls.checked, trustCert: trustCert.checked,
+    }),
+  });
+}
+
+// The names of the tables the app knows, with the next step.
+function knownTables(id, tables) {
+  const shown = 60;
+  const names = tables.slice(0, shown).map(t => el('li', { className: t.excluded ? 'left-out' : '', title: t.meaning || '' }, t.name));
+  return el('section', { className: 'card known' },
+    el('h2', {}, `Tables the app knows (${tables.length})`),
+    el('ul', { className: 'table-names' }, ...names),
+    ...[tables.length > shown && el('p', { className: 'muted' }, `and ${tables.length - shown} more.`)].filter(Boolean),
+    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: check your tables')));
+}
+
+// The files that explain the data: the upload, and what was read from each file.
+function filesCards(id, ai, workspace, uploaded) {
+  const files = el('ul', { className: 'files' });
+  const count = n => `${n} ${n === 1 ? 'description' : 'descriptions'}`;
+  const added = r => [r.added > 0 && `Added ${count(r.added)}.`, r.updated > 0 && `Updated ${count(r.updated)}.`].filter(Boolean).join(' ')
+    || 'Nothing new in this file.';
+  const describe = r => added(r) +
+    (r.unknown.length ? ` Not in the database: ${r.unknown.join(', ')}.` : '') +
+    (r.skipped.length ? ` Skipped: ${r.skipped.join('; ')}.` : '') + (r.note ? ` ${r.note}` : '');
+  const refresh = async () => {
+    const list = await api('GET', `/workspaces/${id}/sources`);
+    files.replaceChildren(...(list.length
+      ? list.map(f => el('li', {}, icon('check'), el('div', {}, el('strong', {}, f.fileName), el('span', { className: 'muted' }, describe(f.report)))))
+      : [el('li', { className: 'muted' }, 'No files yet.')]));
   };
+  const types = hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL table definitions (CREATE TABLE).'
+    : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL table definitions (CREATE TABLE), ER picture or PDF.';
+  const [file, drop] = dropArea({ accept: '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql,.png,.jpg,.jpeg,.pdf' }, 'Drop a file here or click to choose',
+    hosted ? 'SQL files up to 128 KB, others up to 512 KB.' : 'SQL files up to 2 MB, others up to 10 MB.');
+  // A demo stores no file that it does not read.
+  if (hosted) file.accept = '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql';
+  const where = whereOf(ai, workspace.settings);
+  const { to } = where.cloud;
+  const read = !where.here && away(ai)
+    ? `What you upload is kept ${hosted ? 'on this server' : 'by this app'}. For a new question the AI model, when it is available, reads what your uploads say about the tables, together with the question. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
+    : !where.here
+    ? here('What you upload is read by the AI on this computer, together with your questions. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.')
+    : where.values
+      ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
+      : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`;
+  const add = el('section', { className: 'card' },
+    el('h2', {}, 'Add a file that explains your data', info(['Add a data dictionary, ER diagram or description so answers use your words.', types])),
+    el('p', { className: 'muted' }, read),
+    form('Upload', async () => {
+      const data = new FormData();
+      data.append('file', file.files[0]);
+      const report = await api('POST', `/workspaces/${id}/sources`, data);
+      await refresh();
+      await uploaded?.();
+      return callout('good', describe(report), el('p', {}, el('a', { href: `#/w/${id}/review` }, 'See them in Your tables')));
+    }, drop));
+  const list = card('Files you added', files);
+  return { add, list, refresh };
+}
+
+// One page for where the tables come from: the connection or the schema file, the files, and what the app knows.
+// Database and Files are the same page; `title` says which address was opened.
+async function sourcesPage(view, id, saved, workspace, ai, title) {
+  view.classList.add('rest');
+  const board = el('div', { className: 'board' });
+  const from = el('p', { className: 'muted from' });
+  const status = el('div', { role: 'status' });
+  // null until it is asked for, then the list of tables.
+  let tables = [];
+  const known = async () => {
+    tables = hasSchema(workspace) ? await api('GET', `/workspaces/${id}/knowledge`).then(k => k?.doc?.tables ?? [], () => []) : [];
+  };
+  const files = filesCards(id, ai, workspace, async () => { await known(); draw(); });
   const refresh = async () => {
     workspace = await api('GET', `/workspaces/${id}`);
+    await known();
     draw();
     return workspace;
   };
-  draw();
-  const unread = saved && !saved.schemaRead && badge('Schema not read', 'warn');
-  const readSchema = async () => {
+  const read = form('Read the tables again', async () => {
     const first = !workspace.schemaReadAt;
     const summary = await api('POST', `/workspaces/${id}/introspect`);
-    if (unread) unread.remove();
+    saved = { ...saved, schemaRead: true };
     await refresh();
     return callout('good', `Read-only confirmed. ${summary.tables} tables and ${summary.joins} joins read.`,
       ...[changes(summary.differences), nextSteps(id, first)].filter(Boolean));
+  });
+  read.querySelector('button').className = '';
+  const open = async opener => {
+    if (!await connectionPopup(id, saved, workspace, opener)) return;
+    status.replaceChildren();
+    // The schema of a file went with the save.
+    workspace = await api('GET', `/workspaces/${id}`);
+    saved = await connectionOf(id, workspace);
+    await known();
+    draw();
+    // Reads the tables with the connection just saved; the card says how it went.
+    read.requestSubmit();
   };
-  const status = el('div', { role: 'status' });
-  const remove = offerRemove && button('Remove the connection', 'small', null, async () => {
+  const removeConnection = async remove => {
     const question = [
       'Remove the connection of this workspace?',
       'Erased: the saved host, user and password.',
@@ -148,111 +262,66 @@ async function connect(view, id) {
       status.replaceChildren(formError(error));
       remove.disabled = false;
     }
-  });
-  // One filled button a screen: saving is the first step, reading again is the quiet one.
-  // What comes after, beside the form; a read says it again in its own words.
-  const later = nextSteps(id, false);
-  const read = form('Read the schema again', async () => {
-    const said = await readSchema();
-    later.hidden = true;
-    return said;
-  });
-  read.querySelector('button').className = '';
-  const again = card(null, ...[el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
-    read, remove && el('div', { className: 'actions' }, remove),
-    workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo), status, later].filter(Boolean));
-  again.hidden = !saved;
-  const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
-  const [hostRow, host] = field('Host', { required: true, value: saved?.host ?? '127.0.0.1' });
-  const [portRow, port] = field('Port', { type: 'number', required: true, min: 1, max: 65535, value: saved?.port ?? 5432 });
-  const [dbRow, database] = field('Database', { required: true, value: saved?.database ?? '' });
-  const [userRow, username] = field('Read-only user', { required: true, value: saved?.username ?? '', autocomplete: 'off' });
-  const [passwordRow, password] = field(saved ? 'Password (enter again to change anything)' : 'Password', { type: 'password', required: true, autocomplete: 'new-password' });
-  const [tlsRow, useTls] = check('Use TLS', saved?.useTls ?? true);
-  const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
-  kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
-  const note = hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.');
-  // Two columns once a connection is saved, the form first; before that the form takes the width.
-  const live = el('div', { className: 'cols' }, el('div', {}, ...[warn,
-    card(null, note, form('Test and save', async () => {
-      await api('PUT', `/workspaces/${id}/connection`, {
-        kind: kind.value, host: host.value, port: Number(port.value), database: database.value,
-        username: username.value, password: password.value, useTls: useTls.checked, trustCert: trustCert.checked,
-      });
-      again.hidden = false;
-      // The schema of a file went with the save.
-      await refresh();
-      return readSchema();
-    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean)), again);
-  // The two ways, for a workspace that has no connection.
-  let ways = '', file = '';
-  if (offerFile) {
-    file = schemaFile(id, workspace, ai, refresh);
-    const way = (label, useFile) => {
-      const node = button(label, 'chip', null, () => show(useFile));
-      node.dataset.file = useFile ? 'yes' : '';
-      return node;
-    };
-    ways = el('div', { className: 'chips', role: 'group', ariaLabel: 'How to give the schema' },
-      way('I can connect the database', false), way('I have no connection: use a schema file', true));
-    const show = useFile => {
-      file.hidden = !useFile;
-      live.hidden = useFile;
-      for (const node of ways.children) node.setAttribute('aria-pressed', String(!!node.dataset.file === useFile));
-    };
-    show(fromFile(workspace));
-  }
-  const title = titleRow('Database', workspace);
-  title.append(...[saved && badge('Saved', 'good'), unread].filter(Boolean));
-  view.append(
-    head(title, 'Use a database account that can only read. An account that can change data is refused.'),
-    from, ways, live, file);
+  };
+  // The card of the schema file, made once: what it said after an upload stays.
+  let fileCard = null, fileOpen = fromFile(workspace);
+  const draw = () => {
+    // A demo takes a schema file from its owner alone, and its screen removes no connection.
+    const offerFile = takesSchemaFile() && !saved;
+    const offerRemove = !hosted && workspace.canDelete !== false;
+    from.textContent = saved ? '' : schemaLine(workspace);
+    from.hidden = !from.textContent;
+    const cards = [];
+    if (saved) {
+      const change = button('Change', '', 'edit', () => open(change));
+      const remove = offerRemove && button('Remove the connection', 'ghost small', 'trash', () => removeConnection(remove));
+      cards.push(connectionCard(saved, workspace, read, change, remove));
+    } else {
+      const choice = (glyph, label, line, press) => {
+        const node = el('button', { type: 'button', className: 'choice' }, el('span', { className: 'state-mark' }, icon(glyph)),
+          el('span', {}, el('strong', {}, label), el('small', {}, line)));
+        node.addEventListener('click', () => press(node));
+        return node;
+      };
+      const choices = el('div', { className: 'choices', role: 'group', ariaLabel: 'How to give the tables' }, ...[
+        choice('plug', 'Connect a database', 'The app reads the tables and runs the SQL.', open),
+        offerFile && choice('upload', 'Add tables from a file', 'No connection: you get SQL as a draft, not run.', () => {
+          fileOpen = true;
+          draw();
+          fileCard.scrollIntoView({ block: 'nearest' });
+          fileCard.querySelector('input:checked, select, input')?.focus();
+        }),
+      ].filter(Boolean));
+      cards.push(choices);
+      if (offerFile) {
+        fileCard ??= schemaFile(id, workspace, ai, refresh);
+        fileCard.classList.add('file-card');
+        fileCard.hidden = !fileOpen;
+        cards.push(fileCard);
+      }
+    }
+    cards.push(files.add, files.list);
+    if (tables.length) cards.push(knownTables(id, tables));
+    board.classList.toggle('unlinked', !saved);
+    board.replaceChildren(...cards);
+  };
+  await known();
+  draw();
+  const headTitle = title === 'Files' ? titleRow('Files', workspace) : titleRow('Database', workspace);
+  view.append(head(headTitle), from, status, board);
+  await files.refresh();
+  // The Files address shows the same page at its part.
+  if (title === 'Files') files.add.scrollIntoView({ block: 'nearest' });
+}
+
+async function connect(view, id) {
+  const own = api('GET', `/workspaces/${id}`);
+  const [saved, workspace, ai] = await Promise.all([connectionOf(id, own), own, api('GET', '/ai')]);
+  await sourcesPage(view, id, saved, workspace, ai, 'Database');
 }
 
 async function upload(view, id) {
-  const files = el('ul', { className: 'files' });
-  const count = n => `${n} ${n === 1 ? 'description' : 'descriptions'}`;
-  const added = r => [r.added > 0 && `Added ${count(r.added)}.`, r.updated > 0 && `Updated ${count(r.updated)}.`].filter(Boolean).join(' ')
-    || 'Nothing new in this file.';
-  const describe = r => added(r) +
-    (r.unknown.length ? ` Not in the database: ${r.unknown.join(', ')}.` : '') +
-    (r.skipped.length ? ` Skipped: ${r.skipped.join('; ')}.` : '') + (r.note ? ` ${r.note}` : '');
-  const refresh = async () => {
-    const list = await api('GET', `/workspaces/${id}/sources`);
-    files.replaceChildren(...(list.length
-      ? list.map(f => el('li', {}, icon('check'), el('div', {}, el('strong', {}, f.fileName), el('span', { className: 'muted' }, describe(f.report)))))
-      : [el('li', { className: 'muted' }, 'No files yet.')]));
-  };
-  const [file, drop] = dropArea({ accept: '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql,.png,.jpg,.jpeg,.pdf' }, 'Drop a file here or click to choose',
-    hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL table definitions (CREATE TABLE). SQL files up to 128 KB, others up to 512 KB.'
-      : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL table definitions (CREATE TABLE), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.');
-  // A demo stores no file that it does not read.
-  if (hosted) file.accept = '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql';
   const own = api('GET', `/workspaces/${id}`);
   const [saved, workspace, ai] = await Promise.all([connectionOf(id, own), own, api('GET', '/ai')]);
-  const where = whereOf(ai, workspace.settings);
-  const { to } = where.cloud;
-  const read = !where.here && away(ai)
-    ? `What you upload is kept ${hosted ? 'on this server' : 'by this app'}. For a new question the AI model, when it is available, reads what your uploads say about the tables, together with the question. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
-    : !where.here
-    ? here('What you upload is read by the AI on this computer, together with your questions. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.')
-    : where.values
-      ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
-      : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`;
-  view.append(
-    head(titleRow('Files', workspace), 'Add a data dictionary, ER diagram or description so answers use your words.'),
-    notRead(saved) || '',
-    el('div', { className: 'cols' }, card(null,
-      el('p', { className: 'muted' }, read),
-      form('Upload', async () => {
-        const data = new FormData();
-        data.append('file', file.files[0]);
-        const report = await api('POST', `/workspaces/${id}/sources`, data);
-        await refresh();
-        return callout('good', describe(report), el('p', {}, el('a', { href: `#/w/${id}/review` }, 'See them in Your tables')));
-      }, drop)),
-    card('Uploaded', files)),
-    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: check your tables')));
-  await refresh();
+  await sourcesPage(view, id, saved, workspace, ai, 'Files');
 }
-
