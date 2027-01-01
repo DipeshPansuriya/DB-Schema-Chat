@@ -52,6 +52,7 @@ NOT_A_GATE = ("No longer a gate: one side is from before Phase 2 step 1 and one 
 SETS = {"shop": ("shop", SHOP, SHOP / "questions.md"),
         "bigshop-easy": ("bigshop", BIG, BIG / "questions-easy.md"),
         "bigshop-hard": ("bigshop", BIG, BIG / "questions.md")}
+MSSQL_SET = "shop-sqlserver"  # the shop questions on SQL Server; named on its own, not part of "all"
 CLOUD_PROVIDERS = ("openrouter", "ollama-cloud")
 CLOUD_LIST = "crates/dbsc-ai/cloud_models.json"  # inside the app; no name is typed by a user (ADR 0002, section 3)
 CLOUD_DAILY_LIMIT = 1000  # CloudDailyLimit of the app under test only (ADR 0002, section 7)
@@ -201,9 +202,48 @@ def run_bounded(env, db, sql):
     return rows[:RUN_ROWS], len(rows) > RUN_ROWS, ""
 
 
-def score_sql(env, db, sql, expected, same):
+def set_of(name):
+    """(database, folder, question file, kind) of a set name."""
+    return (*SETS["shop"], "sqlserver") if name == MSSQL_SET else (*SETS[name], "postgres")
+
+
+def run_mssql(env, db, sql):
+    """(rows, truncated, error) of one query on SQL Server, signed in as dbsc_ro (SELECT only), in a transaction that is
+    rolled back, with the time limit of a run and at most one row more than a run shows. sqlcmd's own commands and
+    variables are off."""
+    script = (f"SET NOCOUNT ON; SET ROWCOUNT {RUN_ROWS + 1}; BEGIN TRANSACTION;\n{sql}\n;ROLLBACK TRANSACTION;")
+    command = ["docker", "exec", "-e", "SQLCMDPASSWORD", MSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost",
+               "-U", "dbsc_ro", "-d", db, "-b", "-h", "-1", "-W", "-s", "\t", "-w", "65535", "-x", "-X1", "-I",
+               "-t", str(RUN_SECONDS), "-Q", script]
+    try:
+        run = subprocess.run(command, env=dict(os.environ, SQLCMDPASSWORD=env["DEMO_RO_PASSWORD"]), capture_output=True,
+                             text=True, timeout=RUN_SECONDS + 30)
+    except subprocess.TimeoutExpired:
+        raise Stop(f"sqlcmd on {db} did not end in {RUN_SECONDS + 30} seconds.")
+    output = run.stdout + run.stderr
+    if run.returncode:
+        error = re.search(r"^Msg \d+,.*\n(.*)", output, flags=re.M) or re.search(r"(Timeout expired)", output)
+        if not error:  # not the server's answer to this SQL: nothing to score
+            raise Stop(f"sqlcmd on {db} failed: {output.strip()[:500]}")
+        return [], False, error.group(1).strip()[:300]
+    rows = [[None if v == "NULL" else v for v in line.split("\t")] for line in run.stdout.splitlines()
+            if line and not line.startswith("Warning: Null value is eliminated")]
+    return rows[:RUN_ROWS], len(rows) > RUN_ROWS, ""
+
+
+def expected_rows(env, db, kind, sql):
+    """The rows of a reference query, run straight in the database."""
+    if kind == "postgres":
+        return reference(db, sql)
+    rows, _, error = run_mssql(env, db, sql)
+    if error:
+        raise Stop(f"A reference query failed on SQL Server: {error}")
+    return rows
+
+
+def score_sql(env, db, sql, expected, same, kind="postgres"):
     """(outcome, rows returned, database error): "correct", "wrong" or "db_error", as in a connected run."""
-    rows, truncated, error = run_bounded(env, db, sql)
+    rows, truncated, error = (run_mssql if kind == "sqlserver" else run_bounded)(env, db, sql)
     if error:
         return "db_error", None, error
     right = expected is not None and not truncated and same(expected, rows)
@@ -213,14 +253,14 @@ def score_sql(env, db, sql, expected, same):
 def score_file(env, target, file):
     """--score-sql: the scoring step of --no-connection on its own."""
     name, _, wanted = target.partition(":")
-    if name not in SETS:
-        raise Stop(f"--score-sql wants SET:QUESTION, the set one of {', '.join(SETS)}.")
-    db, _, golden = SETS[name]
-    q = next((q for q in questions(golden) if q["id"] == wanted and "void" not in q), None)
+    if name not in [*SETS, MSSQL_SET]:
+        raise Stop(f"--score-sql wants SET:QUESTION, the set one of {', '.join([*SETS, MSSQL_SET])}.")
+    db, _, golden, kind = set_of(name)
+    q = next((q for q in questions(golden, kind) if q["id"] == wanted and "void" not in q), None)
     if not q or not q["sql"]:
         raise Stop(f"{name} has no question {wanted} with a reference query.")
-    expected = reference(db, q["sql"])
-    outcome, rows, error = score_sql(env, db, Path(file).read_text(), expected, comparer())
+    expected = expected_rows(env, db, kind, q["sql"])
+    outcome, rows, error = score_sql(env, db, Path(file).read_text(), expected, comparer(), kind)
     print(f"{name} {wanted}: {outcome}" + (f": {error}" if error else f" (rows {rows}, reference {len(expected)})"))
 
 
@@ -918,13 +958,13 @@ def save(run, stem):
 
 
 def run_set(app, env, args, run, stem, name, model, same):
-    db, folder, file = SETS[name]
-    chosen = [q for q in questions(file) if "void" not in q]
+    db, folder, file, kind = set_of(name)
+    chosen = [q for q in questions(file, kind) if "void" not in q]
     total = len(chosen)
     if args.limit:
         chosen = chosen[:args.limit]
-    expected = {q["id"]: reference(db, q["sql"]) if q["sql"] else None for q in chosen}
-    base, info = app.workspace(db, folder, env, name=name)
+    expected = {q["id"]: expected_rows(env, db, kind, q["sql"]) if q["sql"] else None for q in chosen}
+    base, info = app.workspace(db, folder, env, kind=kind, name=db if name == MSSQL_SET else name)
     if app.no_connection:
         run["schema_files"][name] = app.schema_used[name]
     if db in app.saved_views:
@@ -938,7 +978,7 @@ def run_set(app, env, args, run, stem, name, model, same):
              "questions": total, "workspace": info, "records": [], "memory": []}
     run["sets"].append(block)
     for number, q in enumerate(chosen, 1):
-        execute = (lambda sql: score_sql(env, db, sql, expected[q["id"]], same)) if app.no_connection else None
+        execute = (lambda sql: score_sql(env, db, sql, expected[q["id"]], same, kind)) if app.no_connection else None
         record = one_question(app, base, q, expected[q["id"]], same, args.time_limit, execute)
         block["records"].append(record)
         if app.cloud:
@@ -1002,7 +1042,7 @@ def run_questions(app, env, args, models, sets):
             for model in models:
                 for attempt in (1, 2):
                     run_set(app, env, args, run, stem, name, model, same)
-                    state = bigshop_state() if SETS[name][0] == "bigshop" else "ok"
+                    state = bigshop_state() if set_of(name)[0] == "bigshop" else "ok"
                     if state == "ok":
                         break
                     if app.cloud:  # no second run of a cloud set (ADR 0002, section 7); it would be paid again
@@ -2043,7 +2083,7 @@ def arguments():
     p = argparse.ArgumentParser(prog="model-test.command", description="Test local Ollama models, or with --cloud one cloud model, on the sample databases.")
     p.add_argument("models", nargs="*", help="built-in model ids or Ollama names; none shows a menu (question runs) or means all")
     p.add_argument("--list", action="store_true", help="show the app's built-in models and whether each is installed")
-    p.add_argument("--set", default="all", help="shop, bigshop-easy, bigshop-hard or all; several with commas")
+    p.add_argument("--set", default="all", help="shop, bigshop-easy, bigshop-hard or all; shop-sqlserver (not in all); several with commas")
     p.add_argument("--limit", type=int, default=0, help="first N questions of each set, for a quick check")
     p.add_argument("--check-engine", action="store_true", help="engine check per model, no scoring")
     p.add_argument("--record-prompts", action="store_true", help="record the requests the app sends, against a stub engine")
@@ -2127,7 +2167,8 @@ def main():
         return
     if args.score_sql:
         env = load_env()
-        check_databases()
+        if not args.score_sql[0].startswith(MSSQL_SET + ":"):
+            check_databases()
         score_file(env, *args.score_sql)
         return
     print(f"Share data values with the AI: {sharing()}.", flush=True)
@@ -2159,10 +2200,13 @@ def main():
         if missing:
             raise Stop(f"Not installed in Ollama: {', '.join(missing)}.")
     sets = list(SETS) if sets == "all" else sets.split(",")
-    if [s for s in sets if s not in SETS]:
-        raise Stop(f"Unknown set. Choose from {', '.join(SETS)} or all.")
+    if [s for s in sets if s not in [*SETS, MSSQL_SET]]:
+        raise Stop(f"Unknown set. Choose from {', '.join([*SETS, MSSQL_SET])} or all.")
     env = load_env()
-    check_databases(args.reseed)
+    if MSSQL_SET in sets and MSSQL not in running_containers():
+        raise Stop(f"{MSSQL} is not up.")
+    if sets != [MSSQL_SET]:
+        check_databases(args.reseed)
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
     if args.http_parity:
