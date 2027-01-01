@@ -319,6 +319,8 @@ fn a_question_saved_from_this_page_is_not_offered_to_save_again() {
 #[test]
 fn the_sql_is_folded_under_show_sql() {
     let block = part("const sqlBlock = ", "const chooseTables = ");
-    assert!(block.contains("el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)"));
+    assert!(
+        block.contains("el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)")
+    );
     assert!(!block.contains("showsql.open"));
 }
