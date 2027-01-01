@@ -1022,3 +1022,13 @@ fn a_long_file_name_in_a_badge_wraps() {
     assert!(badge.contains("max-width: 100%;"));
     assert!(badge.contains("overflow-wrap: anywhere;"));
 }
+
+#[test]
+fn a_workspace_without_a_connection_is_not_asked_for_one() {
+    // The request would answer 404, which the browser logs as an error.
+    assert!(APP_JS.contains("(await workspace).hasConnection\n  ? api('GET', `/workspaces/${id}/connection`)"));
+    assert_eq!(APP_JS.matches("/connection`)").count(), 2, "the one read, and the removal");
+    // Every screen hands it the workspace it reads.
+    assert_eq!(APP_JS.matches("connectionOf(id)").count(), 0);
+    assert_eq!(APP_JS.matches("connectionOf(id, own)").count(), 4);
+}

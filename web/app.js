@@ -138,8 +138,10 @@ function callout(tone, title, ...children) {
 const readLink = () => el('a', { href: `#/w/${location.hash.split('/')[2]}/connect` }, 'Read the schema again');
 const readAgain = message => message?.includes('Read the schema again') && el('p', {}, readLink());
 
-// The saved connection, or null when there is none.
-const connectionOf = id => api('GET', `/workspaces/${id}/connection`).catch(() => null);
+// The saved connection, or null when there is none. The workspace says whether there is one, and without one it is not
+// asked for: the browser would log the refusal as an error.
+const connectionOf = async (id, workspace) => (await workspace).hasConnection
+  ? api('GET', `/workspaces/${id}/connection`).catch(() => null) : null;
 const notRead = saved => saved && !saved.schemaRead && callout('warn', 'The schema of this database has not been read yet.',
   el('p', {}, readLink()));
 
@@ -401,7 +403,7 @@ const keptForDemo = 'This workspace was prepared for the demo and cannot be dele
 
 async function workspaces(view) {
   const list = await api('GET', '/workspaces');
-  await Promise.all(list.filter(w => w.hasConnection).map(async w => { w.unread = (await connectionOf(w.id))?.schemaRead === false; }));
+  await Promise.all(list.filter(w => w.hasConnection).map(async w => { w.unread = (await connectionOf(w.id, w))?.schemaRead === false; }));
   const state = w => fromFile(w) ? badge('Schema file, not connected')
     : !w.hasConnection ? badge('Not connected')
     : w.unread ? badge('Connected, schema not read', 'warn') : badge('Connected', 'good');
@@ -543,7 +545,8 @@ function schemaFile(id, workspace, ai, done) {
 }
 
 async function connect(view, id) {
-  let [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
+  const own = api('GET', `/workspaces/${id}`);
+  let [saved, workspace, ai] = await Promise.all([connectionOf(id, own), own, api('GET', '/ai')]);
   // A demo takes a schema file from its owner alone, and its screen removes no connection.
   const offerFile = takesSchemaFile() && !saved;
   const offerRemove = !hosted && workspace.canDelete !== false;
@@ -658,7 +661,8 @@ async function upload(view, id) {
       : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL table definitions (CREATE TABLE), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.');
   // A demo stores no file that it does not read.
   if (hosted) file.accept = '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql';
-  const [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
+  const own = api('GET', `/workspaces/${id}`);
+  const [saved, workspace, ai] = await Promise.all([connectionOf(id, own), own, api('GET', '/ai')]);
   const where = whereOf(ai, workspace.settings);
   const { to } = where.cloud;
   const read = !where.here && away(ai)
@@ -727,8 +731,9 @@ function readDatabaseAgain(id) {
 }
 
 async function review(view, id) {
+  const own = api('GET', `/workspaces/${id}`);
   const [{ version, doc }, saved, workspace] = await Promise.all(
-    [api('GET', `/workspaces/${id}/knowledge`), connectionOf(id), api('GET', `/workspaces/${id}`)]);
+    [api('GET', `/workspaces/${id}/knowledge`), connectionOf(id, own), own]);
   let current = version;
   let dirty = false;
   await setupSteps(view, id, 'review');
@@ -1754,9 +1759,9 @@ function usedInAnswer(id, sql, workspace, known, after) {
 async function ask(view, id) {
   // The saved questions are only examples here: without them the generated ones are shown.
   const savedList = () => api('GET', `/workspaces/${id}/examples`).catch(() => []);
-  const [workspace, past, { doc }, ai, saved, kept] = await Promise.all([api('GET', `/workspaces/${id}`),
-    api('GET', `/workspaces/${id}/conversations`), api('GET', `/workspaces/${id}/knowledge`), api('GET', '/ai'), connectionOf(id),
-    savedList()]);
+  const own = api('GET', `/workspaces/${id}`);
+  const [workspace, past, { doc }, ai, saved, kept] = await Promise.all([own, api('GET', `/workspaces/${id}/conversations`),
+    api('GET', `/workspaces/${id}/knowledge`), api('GET', '/ai'), connectionOf(id, own), savedList()]);
   const chosen = ai.models.find(m => m.id === ai.selected);
   // The stored descriptions, as last read: what "Used in this answer" shows.
   const known = { doc };
