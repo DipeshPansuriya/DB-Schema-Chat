@@ -792,12 +792,18 @@ async function review(view, id) {
     const [confirmRow, input] = check('Confirmed', j.confirmed);
     const [removeRow, remove] = check('Remove', false);
     const from = badge(joinLabel(j.origin, j.file));
+    const [wrongRow, wrong] = check('This join is wrong', j.excluded);
+    const mark = badge('Not used in questions', 'warn');
+    const say = () => { mark.hidden = !wrong.checked; };
+    wrong.addEventListener('change', say);
+    say();
     const row = el('li', { ariaLabel: `${j.from} to ${j.to}` },
       el('span', { className: 'grow' }, el('code', {}, j.from), ' to ', el('code', {}, j.to)),
-      from,
-      confirmRow, j.origin !== 'fk' && removeRow);
+      from, mark,
+      wrongRow, confirmRow, j.origin !== 'fk' && removeRow);
     edits.push(() => {
       j.confirmed = input.checked;
+      j.excluded = wrong.checked;
       if (remove.checked && j.origin !== 'fk') removed.add(j);
       else removed.delete(j);
     });
@@ -854,14 +860,19 @@ async function review(view, id) {
     edits.forEach(apply => apply());
     // The ticked joins are left out of what is sent; the list itself changes only when that was saved.
     const kept = doc.joins.filter(j => !removed.has(j));
-    current = (await api('PUT', `/workspaces/${id}/knowledge`, { version: current, doc: { ...doc, joins: kept } })).version;
+    try {
+      current = (await api('PUT', `/workspaces/${id}/knowledge`, { version: current, doc: { ...doc, joins: kept } })).version;
+    } catch (error) {
+      // The screen keeps every edit; only the person can say what to do with them.
+      throw error.code === 'STALE' ? new Error(changedOnScreen) : error;
+    }
     doc.joins = doc.joins.filter(j => kept.includes(j));
     dirty = false;
     shows.forEach(show => show());
     return 'Saved. The next question uses it.';
   }, card(null, descriptionRow),
   el('div', { className: 'section-head' }, el('h2', {}, `Tables (${doc.tables.length})`), find), el('div', { className: 'chips' }, bareOnly), ...tables,
-  card('Joins', joins.length ? el('ul', { className: 'joins' }, ...joins) : noJoins()),
+  card('Joins', ...(joins.length ? [el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins)] : [noJoins()])),
   card('Glossary', el('p', { className: 'muted' }, 'Words your team uses, and what they mean in this data.'), terms, add));
   node.classList.add('sticky-save');
   // The search box changes nothing that is saved.
@@ -1541,6 +1552,8 @@ function namedInSql(sql, doc) {
 
 const changedElsewhere = 'This was changed somewhere else. Close the table, open it and try again.';
 const notStored = 'Not in the stored tables any more.';
+const changedOnScreen = 'This was changed somewhere else, so nothing was saved. What you typed is still here: copy it, reload the page and change it again.';
+const wrongJoinNote = 'A wrong join is no longer suggested to the model. SQL that uses it is not refused.';
 const tableIn = (doc, { schema, name }) => doc.tables.find(t => t.schema === schema && t.name === name);
 
 // Changes one meaning in the document as stored now. `find` picks the table or column, `shown` is the text the person
@@ -1552,6 +1565,20 @@ async function saveMeaning(id, find, shown, text) {
   if (target.meaning !== shown) throw new Error(changedElsewhere);
   target.meaning = text;
   target.origin = 'user';
+  try {
+    await api('PUT', `/workspaces/${id}/knowledge`, { version, doc });
+  } catch (error) {
+    throw error.code === 'STALE' ? new Error(changedElsewhere) : error;
+  }
+  return doc;
+}
+
+// Marks one join of the document as stored now wrong, or right again.
+async function saveJoin(id, { from, to }, excluded) {
+  const { version, doc } = await api('GET', `/workspaces/${id}/knowledge`);
+  const target = doc.joins.find(j => j.from === from && j.to === to);
+  if (!target) throw new Error('This join is not stored any more.');
+  target.excluded = excluded;
   try {
     await api('PUT', `/workspaces/${id}/knowledge`, { version, doc });
   } catch (error) {
@@ -1624,14 +1651,31 @@ function usedInAnswer(id, sql, workspace, known, after) {
     const inside = end => tables.find(t => end.toLowerCase().startsWith(`${t.item.schema}.${t.item.name}.`.toLowerCase()));
     const short = end => end.split('.').slice(1).join('.');
     const joins = known.doc.joins.filter(j => inside(j.from) && inside(j.to));
-    return joins.length > 0 && el('ul', { className: 'joins' }, ...joins.map(j => el('li', {},
-      el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))), badge(joinLabel(j.origin, j.file)))));
+    const row = j => {
+      const [wrongRow, box] = check('This join is wrong', j.excluded);
+      const mark = badge('Not used in questions', 'warn');
+      mark.hidden = !j.excluded;
+      box.addEventListener('change', async () => {
+        box.disabled = true;
+        try {
+          known.doc = await saveJoin(id, j, box.checked);
+          mark.hidden = !box.checked;
+          done.replaceChildren(el('p', {}, 'Saved. The next question uses it.'), after());
+        } catch (error) {
+          box.checked = !box.checked;
+          done.replaceChildren(formError(error));
+        }
+        box.disabled = false;
+      });
+      return el('li', {}, el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))),
+        badge(joinLabel(j.origin, j.file)), mark, wrongRow);
+    };
+    return joins.length ? [el('h3', {}, 'Joins'), el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
   };
   const draw = () => {
     const { tables, gone } = namedInSql(sql(), known.doc);
     const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
-    const joins = joinsOf(tables);
-    const joinBox = el('div', { hidden: true }, ...[joins && el('h3', {}, 'Joins'), joins].filter(Boolean));
+    const joinBox = el('div', { hidden: true }, ...joinsOf(tables));
     const toggles = tables.map((t, i) => {
       const toggle = button(t.item.name, 'chip', null, async () => {
         const open = panels[i].hidden;
@@ -1640,6 +1684,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
           try {
             known.doc = (await api('GET', `/workspaces/${id}/knowledge`)).doc;
             fill(panels[i], t);
+            joinBox.replaceChildren(...joinsOf(tables));
           } catch (error) {
             panels[i].replaceChildren(formError(error));
           }

@@ -885,7 +885,8 @@ fn v9_plain_words_and_the_next_step() {
     assert!(!APP_JS.contains("DDL"));
     assert!(!APP_JS.contains("Schema knowledge'"));
     // 8. The save says what it means; Settings keeps its own word.
-    assert!(part("async function review(", "// ---- AI on this computer ----").contains("return 'Saved. The next question uses it.';"));
+    assert!(part("async function review(", "// ---- AI on this computer ----")
+        .contains("return 'Saved. The next question uses it.';"));
 }
 
 #[test]
@@ -917,4 +918,32 @@ fn v6_a_source_names_its_file_when_one_is_kept() {
         "sourceLabel(origin(), item.meaning, workspace, item.file)",
         "badge(joinLabel(j.origin, j.file))",
     ]);
+}
+
+#[test]
+fn v7_a_join_can_be_marked_wrong_and_ticked_back() {
+    has(&[
+        "'This join is wrong'",
+        "'Not used in questions'",
+        "'A wrong join is no longer suggested to the model. SQL that uses it is not refused.'",
+        "j.excluded = wrong.checked;",
+    ]);
+    // Your tables: every join has the box, a foreign key too; only a guess has Remove.
+    let review = part("async function review(", "// ---- AI on this computer ----");
+    assert!(review.contains("check('This join is wrong', j.excluded)"));
+    assert!(review.contains("wrongRow, confirmRow, j.origin !== 'fk' && removeRow"));
+    assert!(review.contains("error.code === 'STALE'"));
+    // From an answer: one join changes in a document read just now; a refusal leaves the box as it was.
+    let save = part("function saveJoin(", "function described(");
+    for text in [
+        "api('GET', `/workspaces/${id}/knowledge`)",
+        "target.excluded = excluded;",
+        "{ version, doc }",
+        "error.code === 'STALE' ? new Error(changedElsewhere)",
+    ] {
+        assert!(save.contains(text), "{text}");
+    }
+    let answer = part("function usedInAnswer(", "async function ask(");
+    assert!(answer.contains("check('This join is wrong', j.excluded)"));
+    assert!(answer.contains("box.checked = !box.checked;"));
 }
