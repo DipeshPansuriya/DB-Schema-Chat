@@ -178,6 +178,7 @@ async function ask(view, id) {
       question.value = '';
       fit();
       done();
+      status.replaceChildren();
       show(text, answer).scrollIntoView({ block: 'start' });
       chatChanged?.();
     } catch (error) {
@@ -215,7 +216,10 @@ async function ask(view, id) {
 
   // The same question in a new chat, so that the wrong SQL is not context for it. `tables`: the ones the person chose.
   async function askAgain(text, tables) {
-    if (action.disabled) return;
+    if (action.disabled) {
+      status.replaceChildren(el('p', { className: 'muted' }, 'Wait for the running question to finish.'));
+      return;
+    }
     pick.value = '';
     await load();
     question.value = text;

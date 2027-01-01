@@ -135,3 +135,15 @@ fn a_pinned_chat_is_listed_first_and_the_list_stays_in_step() {
     assert!(body.contains("return changed;"));
     assert!(matches(r"\.chat-head \{ flex-wrap: wrap", APP_CSS));
 }
+
+#[test]
+fn asking_again_while_a_question_runs_says_to_wait() {
+    let from = APP_JS.find("async function askAgain(").expect("askAgain");
+    let body = &APP_JS[from..from + APP_JS[from..].find("send.requestSubmit();").expect("it sends")];
+    assert!(matches(
+        r"if \(action\.disabled\) \{\s*status\.replaceChildren\([^;]*'Wait for the running question to finish\.'",
+        body
+    ));
+    // The line goes when the running question is answered.
+    assert!(matches(r"done\(\);\s*status\.replaceChildren\(\);\s*show\(text, answer\)", APP_JS));
+}
