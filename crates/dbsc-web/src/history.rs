@@ -12,7 +12,7 @@ use dbsc_core::rusqlite::{TransactionBehavior, params_from_iter};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::http::{Fail, Owned, Reply, User, bad_request, path_id};
+use crate::http::{Body, Fail, Owned, Reply, User, bad_request, path_id};
 use crate::{App, Shared, caps};
 
 pub(crate) async fn conversations(State(app): State<Shared>, Owned { wid, .. }: Owned) -> Reply {
@@ -61,18 +61,30 @@ pub(crate) async fn conversation(
     }
     let db = app.store.connect()?;
     let mut statement = db.prepare(
-        "SELECT id, question, status, sql, explanation, assumptions_json, options_json, model, details_json, checked_sql
+        "SELECT id, question, status, sql, explanation, assumptions_json, options_json, model, details_json, checked_sql, rating
          FROM messages WHERE conversation_id=?1 ORDER BY id",
     )?;
     type Text = Option<String>;
     let rows = statement
         .query_map([cid], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                r.get(7)?,
+                r.get(8)?,
+                r.get(9)?,
+                r.get(10)?,
+            ))
         })?
-        .collect::<Result<Vec<(i64, Text, Text, Text, Text, Text, Text, Text, Text, Text)>, _>>()?;
+        .collect::<Result<Vec<(i64, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text)>, _>>()?;
     let messages = rows
         .into_iter()
-        .map(|(id, question, status, sql, explanation, assumptions, options, model, details, checked)| {
+        .map(|(id, question, status, sql, explanation, assumptions, options, model, details, checked, rating)| {
             // A clarify turn keeps the question it asked where the others keep the explanation.
             let clarify = status.as_deref() == Some("clarify");
             let none = Some(String::new());
@@ -81,7 +93,7 @@ pub(crate) async fn conversation(
                 "conversationId": cid, "messageId": id, "userText": question, "status": status, "sql": sql,
                 "explanation": explanation, "question": asked,
                 "assumptions": stored_json(assumptions)?, "options": stored_json(options)?,
-                "model": model, "details": stored_json(details)?,
+                "model": model, "details": stored_json(details)?, "rating": rating,
             });
             if let Some(checked) = checked {
                 message["checkedSql"] = checked.into();
@@ -90,6 +102,42 @@ pub(crate) async fn conversation(
         })
         .collect::<Result<Vec<_>, Fail>>()?;
     Ok(Json(messages).into_response())
+}
+
+/// The `{mid}` of the path.
+pub(crate) struct MessageId(i64);
+
+impl FromRequestParts<Shared> for MessageId {
+    type Rejection = Fail;
+
+    async fn from_request_parts(parts: &mut Parts, _: &Shared) -> Result<Self, Fail> {
+        path_id(parts, "mid").await.map(Self)
+    }
+}
+
+/// What the person thought of an answer: `up`, `down`, or `null` to take it back. Kept with the turn, nowhere else.
+pub(crate) async fn rate(
+    State(app): State<Shared>,
+    Owned { wid, .. }: Owned,
+    ConversationId(cid): ConversationId,
+    MessageId(mid): MessageId,
+    Body(body): Body<Value>,
+) -> Reply {
+    let rating = match body.get("rating") {
+        Some(Value::Null) => None,
+        Some(Value::String(rating)) if rating == "up" || rating == "down" => Some(rating.as_str()),
+        _ => return Err(Fail::invalid("A rating is up, down or null.")),
+    };
+    // One statement, so that the chat is still of this workspace when it is written.
+    let changed = app.store.connect()?.execute(
+        "UPDATE messages SET rating=?1 WHERE id=?2 AND conversation_id=?3
+         AND EXISTS (SELECT 1 FROM conversations WHERE id=?3 AND workspace_id=?4)",
+        (rating, mid, cid, wid),
+    )?;
+    if changed == 0 {
+        return Err(Fail::not_found());
+    }
+    Ok(Json(json!({ "messageId": mid, "rating": rating })).into_response())
 }
 
 /// One attempted query. A line is added once and ended once when the query was sent. The app deletes none, but in
