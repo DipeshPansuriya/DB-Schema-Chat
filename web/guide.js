@@ -73,6 +73,22 @@ function guideSample(kind, status) {
   return make;
 }
 
+// ---- where a press goes ----
+// Read at the press: what was read when Home was drawn may have been changed since, in another tab.
+async function whereNow(id) {
+  const [ai, workspace] = await Promise.all([api('GET', '/ai'), api('GET', `/workspaces/${id}`)]);
+  const where = whereOf(ai, workspace.settings);
+  return { line: whereLine(ai, where), stays: !where.here && !where.cloud.far };
+}
+
+// "Run again" sends by itself only when the AI is on this computer. Otherwise the question waits in Chat, where the
+// line about what leaves is on screen and the person presses Ask. `screen`: nothing happens once it has been left.
+async function runAgain(id, question, screen) {
+  const now = await whereNow(id).catch(() => null);
+  if (screen.isConnected) askInChat(id, question, now?.stays === true);
+}
+// ---- end of where a press goes ----
+
 // The main thing on Home: one box that asks the chosen workspace, and questions to start with. `ready`: the workspaces
 // that can be asked; `open`: the one chosen at first. `read`: what guideRead() gives, for the saved questions.
 function askBox(ready, open, read) {

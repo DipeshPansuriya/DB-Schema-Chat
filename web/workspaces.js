@@ -172,9 +172,15 @@ async function workspaces(view) {
       link.addEventListener('click', event => pressedChat(event, w.id, c.id));
       return el('li', {}, link);
     }));
+    let running = false;
+    const again = q => {
+      if (running) return;
+      running = true;
+      runAgain(q.workspace.id, q.question, savedBox);
+    };
     fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
       el('span', { className: 'q', title: q.question }, q.question, el('span', { className: 'muted small' }, q.workspace.name)),
-      askLink(q.workspace.id, { className: 'btn', ariaLabel: `Run again: ${q.question}` }, () => askInChat(q.workspace.id, q.question, true), 'Run again'))));
+      askLink(q.workspace.id, { className: 'btn', ariaLabel: `Run again: ${q.question}` }, () => again(q), 'Run again'))));
   }).catch(() => {});
 }
 

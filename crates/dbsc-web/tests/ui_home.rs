@@ -88,7 +88,7 @@ fn a_question_asked_on_home_is_sent_once_and_a_recent_one_only_opens() {
         // Typed, picked from the tiles, or "Run again": sent, and a second press while leaving sends nothing more.
         "once(() => askInChat(chosen.id, words, told))",
         "once(() => askInChat(open.id, text, told))",
-        "askInChat(q.workspace.id, q.question, true)",
+        "runAgain(q.workspace.id, q.question, savedBox)",
         "if (sent) return;",
         "if (!words) return input.focus();",
         // The hook of Chat: nothing is sent unless asked for, and the question never goes into the address.
@@ -157,4 +157,36 @@ fn home_says_where_a_question_goes_in_the_words_of_chat() {
     );
     // One helper for both screens, and Home says it for the chosen workspace.
     has(&["const source = whereLine(ai, where);", "goes.textContent = whereLine(ai, whereOf(ai, workspace.settings));"]);
+}
+
+// What a press on Home hands to Chat: [workspace, question, send]. `press` is run in Node over the real code, with
+// the AI on this computer, on another one, in the cloud, and with a state that cannot be read.
+fn pressed(press: &str) -> String {
+    let where_of = part("function cloudOf(", "const dollars = ");
+    let presses = part("// ---- where a press goes ----", "// ---- end of where a press goes ----");
+    let script = format!(
+        "const here = t => t, away = () => false, hosted = false, services = {{ acme: 'Acme' }};\n{where_of}\n{presses}\n\
+         const local = {{ models: [{{ id: 'm', name: 'Small' }}], selected: 'm', engine: {{ state: 'running' }} }};\n\
+         const states = [local, {{ ...local, engine: {{ state: 'running', remote: true }} }},\n\
+           {{ ...local, cloud: {{ on: true, provider: 'acme', name: 'Big' }} }}, null];\n\
+         let ai;\n\
+         const api = async (method, path) => {{ if (!ai) throw new Error('down'); return path === '/ai' ? ai : {{ settings: {{ localOnly: false }} }}; }};\n\
+         const out = [];\n\
+         const askInChat = (...a) => out.push(a);\n\
+         const screen = {{ isConnected: true }};\n\
+         (async () => {{ {press}\n process.stdout.write(JSON.stringify(out)); }})();\n"
+    );
+    let out = std::process::Command::new("node").arg("-e").arg(script).output().expect("node is needed");
+    assert!(out.status.success(), "node failed: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn run_again_sends_by_itself_only_when_the_ai_is_on_this_computer() {
+    assert_eq!(
+        pressed("for (ai of states) await runAgain(7, 'q', screen);"),
+        r#"[[7,"q",true],[7,"q",false],[7,"q",false],[7,"q",false]]"#
+    );
+    // The person has left Home meanwhile: nothing pulls them to Chat.
+    assert_eq!(pressed("ai = local; await runAgain(7, 'q', { isConnected: false });"), "[]");
 }
