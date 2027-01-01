@@ -16,6 +16,8 @@ async function ask(view, id) {
   let conversationId = null;
   let replyTo = null;
   let before = ''; // the question that was asked back about
+  let pickedTables; // the tables the person chose, for the next question only
+  let chatChanged; // what follows another chat being open (chats.js)
   const question = el('textarea', { rows: 1, required: true, maxLength: 2000, ariaLabel: 'Your question', placeholder: 'Ask a question about your data...' });
   const fit = () => { question.style.height = 'auto'; question.style.height = `${Math.min(question.scrollHeight + 2, 200)}px`; };
   question.addEventListener('input', fit);
@@ -63,6 +65,9 @@ async function ask(view, id) {
       el('div', { className: 'toolbar' }, !noRun && run, toggle, copyButton(() => editor.value)));
   };
 
+  const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
+    askWith: tables => askAgain(asked, tables) }) ?? '';
+
   const show = (userText, answer) => {
     const first = !log.childElementCount;
     const asked = replyTo ? `${before} ${userText}` : userText;
@@ -85,6 +90,7 @@ async function ask(view, id) {
         el('div', { className: 'chips' }, ...answer.options.map(option =>
           button(option, 'chip', null, () => { question.value = option; send.requestSubmit(); }))),
         el('p', { className: 'muted' }, 'Pick one, or type your own answer.'));
+      reply.append(chooseTables(answer, free, asked));
     } else {
       const text = answer.explanation || (answer.status === 'cannot_answer' ? 'This cannot be answered from the schema.' : '');
       const lead = text && el('p', { className: 'lead' }, text);
@@ -111,13 +117,15 @@ async function ask(view, id) {
         const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };
         const block = sqlBlock(answer, after, first, () => redraw(), ran);
         const editor = block.querySelector('textarea');
+        const [meaning, redrawMeaning] = sqlMeaning({ answer, sql: () => editor.value, known, workspace }) ?? [];
         const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
           ? button('Ask again', 'small', null, () => askAgain(asked))
           : el('p', { className: 'muted' }, 'A saved answer does not change. To get a new one, delete it under Saved and ask again.')));
-        redraw = draw;
+        redraw = () => { draw(); redrawMeaning?.(); };
         // Here the SQL is the answer.
         block.open = answer.status === 'not_run';
-        reply.append(block, after, used);
+        const rating = thumbs({ id, conversationId, answer, free, card: reply }) ?? '';
+        reply.append(meaning ?? '', block, after, rating, used, chooseTables(answer, free, asked));
         if (free) reply.append(el('p', { className: 'muted' },
           from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
             : where.cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
@@ -156,6 +164,8 @@ async function ask(view, id) {
     action.disabled = true;
     status.replaceChildren();
     empty.hidden = true;
+    const tables = pickedTables;
+    pickedTables = undefined;
     const cancel = new AbortController();
     const [waiting, done] = waitingFor(id, text, bubble, cancel, where.here, where.cloud.far);
     log.append(waiting);
@@ -163,12 +173,13 @@ async function ask(view, id) {
     waiting.scrollIntoView({ block: 'end' });
     try {
       const answer = await api('POST', `/workspaces/${id}/ask`,
-        { conversationId, question: text, replyTo, ...(where.here ? { notice: where.cloud.notice, cloudModel: where.cloud.model, cloudValues: where.values } : {}) }, cancel.signal);
+        { conversationId, question: text, replyTo, ...(tables && { tables }), ...(where.here ? { notice: where.cloud.notice, cloudModel: where.cloud.model, cloudValues: where.values } : {}) }, cancel.signal);
       conversationId = answer.conversationId;
       question.value = '';
       fit();
       done();
       show(text, answer).scrollIntoView({ block: 'start' });
+      chatChanged?.();
     } catch (error) {
       done();
       empty.hidden = log.childElementCount > 0;
@@ -194,6 +205,7 @@ async function ask(view, id) {
     replyTo = null;
     conversationId = pick.value ? Number(pick.value) : null;
     empty.hidden = !!conversationId;
+    chatChanged?.();
     // A new chat offers what was saved since the screen was opened.
     if (!conversationId) offer(await savedList());
     else (await api('GET', `/workspaces/${id}/conversations/${conversationId}`)).forEach(m => show(m.userText, m));
@@ -201,14 +213,16 @@ async function ask(view, id) {
   pick.addEventListener('change', load);
   const fresh = button('New chat', 'small', 'plus', () => { pick.value = ''; load(); question.focus(); });
 
-  // The same question in a new chat, so that the wrong SQL is not context for it.
-  async function askAgain(text) {
+  // The same question in a new chat, so that the wrong SQL is not context for it. `tables`: the ones the person chose.
+  async function askAgain(text, tables) {
     if (action.disabled) return;
     pick.value = '';
     await load();
     question.value = text;
     fit();
+    pickedTables = tables;
     send.requestSubmit();
+    if (tables) question.focus();
   }
 
   const tables = doc.tables.filter(t => !t.excluded);
@@ -222,6 +236,8 @@ async function ask(view, id) {
     checked.hidden = !mine.length;
     examples.replaceChildren(...(mine.length ? mine : generated).map(text =>
       button(text, 'chip', null, () => { question.value = text; fit(); question.focus(); })));
+    starters({ box: examples, heading: checked, saved: kept, doc: known.doc, workspace,
+      pick: text => { question.value = text; fit(); question.focus(); } });
   };
   offer(kept);
   empty.append(...[el('span', { className: 'mark big' }, icon('chat')), el('h2', {}, `What do you want to know about ${workspace.name}?`),
@@ -240,6 +256,8 @@ async function ask(view, id) {
 
   view.classList.add('chat');
   if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: hasSchema(workspace) }, fromFile(workspace)));
-  view.append(el('div', { className: 'chat-head' }, el('h1', {}, 'Chat'), pick, fresh), empty, log, send);
+  const chatHead = el('div', { className: 'chat-head' }, el('h1', {}, 'Chat'), pick, fresh);
+  view.append(chatHead, empty, log, send);
+  chatChanged = chatTools({ id, head: chatHead, pick, fresh, past, current: () => conversationId });
 }
 

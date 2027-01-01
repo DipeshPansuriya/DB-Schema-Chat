@@ -1,6 +1,11 @@
 # DB-Schema-Chat - Screens
 
-The files are in `web/` and are built into the program. Plain HTML, one CSS file, two JS files (`app.js` with hash routes, `theme.js`), one SVG favicon. No framework, web font, icon library or CDN. One main action per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2). The one badge of a saved answer (`0a4af0e`) is covered by those tests only (UNVERIFIED on screen).
+The files are in `web/` and are built into the program. Plain HTML, one served style sheet (`/app.css`), two served scripts (`/app.js` with hash routes, `theme.js`), one SVG favicon. `/app.js` and `/app.css` are each joined from several files when the program is built (`crates/dbsc-web/src/lib.rs`, in this order):
+
+- script: `core.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `main.js`
+- style: `app.css`, `results.css`, `chat.css`, `guide.css`
+
+The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One main action per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2). The one badge of a saved answer (`0a4af0e`) is covered by those tests only (UNVERIFIED on screen).
 
 ## Look
 

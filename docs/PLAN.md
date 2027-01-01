@@ -2985,7 +2985,7 @@ Risk: low. The parts are one script, not modules: a name must be unique across f
 
 | Order | Task | Kind | Files | Done when | Who | Size | Security look | Measurement |
 |---|---|---|---|---|---|---|---|---|
-| E0 | Split the screen files and add the empty hooks (16.4); update the file list in DESIGN.md | screen | `web/*`, `dbsc-web/src/lib.rs` | after the first commit `APP_JS` and `APP_CSS` are byte for byte as before; all tests pass after both; each file passes `node --check` | screen builder | S | no | no |
+| E0 (built) | Split the screen files and add the empty hooks (16.4); update the file list in DESIGN.md | screen | `web/*`, `dbsc-web/src/lib.rs` | after the first commit `APP_JS` and `APP_CSS` are byte for byte as before; all tests pass after both; each file passes `node --check` | screen builder | S | no | no |
 | E1 | Starter questions | screen | `starters.js`, `chat.css` | up to 6, saved first and marked; no shape without its column; hidden tables and columns give none; a press fills the box and does not send | screen builder | S | no | yes: run the made questions on both samples and drop a shape that mostly fails |
 | E2 | `tables` on a question | changes data (API) | `ask.rs`, `schema_prompt.rs`, `tests/ask_flow.rs` | chosen tables are the ones sent; unknown, excluded, none or more than 4 give 400 and no model call; without `tables` the prompt is unchanged | server builder | M | yes | no |
 | E3 | Table list under asking back and under a draft | screen | `clarify.js`, `chat.css` | search, tick up to 4, ask; keyboard only works; 360 px does not scroll sideways | screen builder | M | no | no |

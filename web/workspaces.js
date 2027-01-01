@@ -44,6 +44,7 @@ async function workspaces(view) {
   };
   view.append(
     head('Workspaces', 'One workspace per database.'),
+    firstSteps({ list }) ?? '',
     list.length ? el('ul', { className: 'tiles' }, ...list.map(tile))
       : el('p', { className: 'empty' }, 'No workspaces yet. Create the first one below.'),
     card('New workspace', form('Create workspace', async () => {

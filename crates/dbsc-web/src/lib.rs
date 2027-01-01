@@ -51,9 +51,21 @@ pub const APP_JS: &str = concat!(
     include_str!("../../../web/chat.js"),
     include_str!("../../../web/saved.js"),
     include_str!("../../../web/admin.js"),
+    include_str!("../../../web/starters.js"),
+    include_str!("../../../web/clarify.js"),
+    include_str!("../../../web/chats.js"),
+    include_str!("../../../web/results.js"),
+    include_str!("../../../web/guide.js"),
+    include_str!("../../../web/explain.js"),
+    include_str!("../../../web/feedback.js"),
     include_str!("../../../web/main.js"),
 );
-pub const APP_CSS: &str = include_str!("../../../web/app.css");
+pub const APP_CSS: &str = concat!(
+    include_str!("../../../web/app.css"),
+    include_str!("../../../web/results.css"),
+    include_str!("../../../web/chat.css"),
+    include_str!("../../../web/guide.css"),
+);
 pub const THEME_JS: &str = include_str!("../../../web/theme.js");
 pub const FAVICON_SVG: &str = include_str!("../../../web/favicon.svg");
 

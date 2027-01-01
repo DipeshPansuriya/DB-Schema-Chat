@@ -1084,9 +1084,16 @@ const SCRIPTS: &[&str] = &[
     "chat.js",
     "saved.js",
     "admin.js",
+    "starters.js",
+    "clarify.js",
+    "chats.js",
+    "results.js",
+    "guide.js",
+    "explain.js",
+    "feedback.js",
     "main.js",
 ];
-const STYLES: &[&str] = &["app.css"];
+const STYLES: &[&str] = &["app.css", "results.css", "chat.css", "guide.css"];
 
 #[test]
 fn every_screen_file_is_served_once_and_in_order() {
@@ -1105,5 +1112,15 @@ fn every_screen_file_is_served_once_and_in_order() {
                 assert!(parts.contains(&name.as_str()), "web/{name} is not served");
             }
         }
+    }
+}
+
+// Places where a later part of the screen is added without editing the screen around it.
+#[test]
+fn every_screen_hook_is_defined_once_and_called() {
+    for hook in ["starters", "tableChoice", "chatTools", "resultTools", "firstSteps", "sqlMeaning", "thumbs"] {
+        let defined = APP_JS.matches(&format!("function {hook}(")).count();
+        assert_eq!(defined, 1, "{hook} must be defined once");
+        assert!(APP_JS.matches(&format!("{hook}(")).count() > 1, "{hook} is never called");
     }
 }

@@ -20,12 +20,14 @@ function resultTable(answer) {
       text ?? el('span', { className: 'muted' }, none));
   };
   const count = `${answer.rows.length} ${answer.rows.length === 1 ? 'row' : 'rows'}`;
-  return el('figure', { className: 'result' },
+  const figure = el('figure', { className: 'result' },
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'Query result' }, el('table', {},
       el('thead', {}, el('tr', {}, ...answer.columns.map((c, i) => cell('th', i, c.name)))),
       el('tbody', {}, ...answer.rows.map(r => el('tr', {}, ...r.map((v, i) => cell('td', i, v))))))),
     el('figcaption', {}, count + (answer.ms ? ` in ${answer.ms} ms` : ''),
       answer.truncated && badge(`Cut at ${answer.rows.length} rows.`, 'warn')));
+  resultTools(figure, answer);
+  return figure;
 }
 
 function outcome(answer) {
