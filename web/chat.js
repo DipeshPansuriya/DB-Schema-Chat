@@ -144,7 +144,7 @@ async function ask(view, id) {
     checked, examples].filter(Boolean));
 
   view.classList.add('chat');
-  if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: hasSchema(workspace) }, fromFile(workspace)));
+  if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: hasSchema(workspace) }));
   const chatHead = el('div', { className: 'chat-head' }, el('h1', {}, 'Chat'), pick, fresh);
   view.append(chatHead, empty, log, send);
   chatChanged = chatTools({ id, head: chatHead, pick, fresh, past, current: () => chat.number });

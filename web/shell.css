@@ -1,57 +1,63 @@
-/* The frame around every screen: side bar, page, setup steps, notices. */
-/* Shell */
-#shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); min-height: 100dvh; }
-body:not(.signed-out) #shell { background: linear-gradient(to right, var(--surface) calc(15.5rem - 1px), var(--line) calc(15.5rem - 1px), var(--line) 15.5rem, transparent 15.5rem); }
-.signed-out #shell { grid-template-columns: minmax(0, 1fr); }
-#side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s3); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; }
-.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 650; color: var(--text); text-decoration: none; padding: 0 var(--s1); }
-#side nav { display: flex; flex-direction: column; gap: 2px; }
-#side nav a { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r1); color: var(--muted); text-decoration: none; font-weight: 500; white-space: nowrap; }
-#side nav a:hover { background: var(--sunken); color: var(--text); }
-#side nav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
-.account { margin-top: auto; display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
-.who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); align-items: center; }
-.who button { grid-column: 1 / -1; justify-content: flex-start; }
-.avatar { display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); }
-#view { min-width: 0; outline: 0; }
-.page { max-width: 54rem; margin: 0 auto; padding: var(--s6) var(--s5) var(--s7); }
-.page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); }
+/* The frame around every screen: top bar (bottom bar on a phone), page, setup steps, notices. */
+#shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.topbar { position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: 0 var(--s4); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 700; color: var(--text); text-decoration: none; }
+.nav { display: flex; gap: var(--s1); margin-left: var(--s3); }
+.nav > a, .more-button { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); border: 0; background: transparent; color: var(--muted); text-decoration: none; font-size: var(--fs-m); font-weight: 600; white-space: nowrap; }
+.nav > a:hover, .more-button:hover { background: var(--sunken); color: var(--text); }
+.nav [aria-current] { background: var(--nav-on); color: var(--nav-on-text); }
+.nav [aria-current]:hover { background: var(--nav-on); color: var(--nav-on-text); }
+.more-button .icon { stroke-width: 3.5; }
+.more { position: relative; }
+.menu { position: absolute; top: 100%; left: 0; z-index: 10; display: grid; min-width: 12rem; max-height: calc(100dvh - 2 * var(--bar-h)); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s2); box-shadow: var(--shadow); }
+.menu > a { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--text); text-decoration: none; font-weight: 500; white-space: nowrap; }
+.menu > a:hover { background: var(--sunken); }
+.account { display: grid; gap: var(--s1); margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.account button { justify-content: flex-start; }
+.email { max-width: 16rem; padding: 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); color: var(--muted); }
+.picker { display: flex; flex: 1 1 8rem; justify-content: flex-end; min-width: 0; }
+.picker select { max-width: 16rem; padding-block: 0; font-size: var(--fs-s); text-overflow: ellipsis; }
+/* Where questions go, while the cloud is on. */
+.cloudline { flex: 1 1 14rem; min-width: 0; margin: 0; padding: var(--s1) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
+#view { flex: 1; min-width: 0; outline: 0; }
+.page { max-width: none; padding: var(--s4) var(--s4) var(--s5); }
+/* Running text stays readable; tables, lists and cards take the width. */
+.page p:not([class]), .page p.muted, .page p.lead { max-width: 75ch; }
+.page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s3); }
 .page-head p { margin-top: var(--s1); }
-.menu { display: none; }
-.short-notice { padding: var(--s2) var(--s3); margin-bottom: var(--s3); border-radius: var(--r1); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); }
+.look { display: grid; grid-template-columns: auto minmax(0, 18rem); justify-content: start; gap: var(--s2) var(--s4); align-items: center; }
+.short-notice { padding: var(--s1) var(--s3); margin-bottom: var(--s3); border-radius: var(--r1); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); }
 .short-notice p { margin-top: var(--s2); color: var(--text); }
 .short-notice .more { text-decoration: underline; font-weight: 600; }
-/* Setup steps */
-.steps { display: flex; gap: var(--s2); list-style: none; padding: 0; margin: 0 0 var(--s6); }
-.steps li { flex: 1; border-top: 3px solid var(--line); padding-top: var(--s2); }
-.steps li.done, .steps li:has([aria-current]) { border-color: var(--accent); }
-.steps a { display: flex; align-items: center; gap: var(--s2); color: var(--muted); text-decoration: none; font-size: var(--fs-s); font-weight: 500; }
-.steps a[aria-current] { color: var(--text); font-weight: 650; }
-.dot { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--sunken); font-size: .75rem; flex: none; }
+
+/* The three steps (Home and the setup screens) */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); list-style: none; padding: 0; margin: 0 0 var(--s4); }
+.steps li { display: grid; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
+.steps li > * { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r2); color: var(--text); text-decoration: none; }
+.steps li:has([aria-current]) { border: 2px solid var(--accent); }
+.steps .muted { font-size: var(--fs-s); }
+.dot { grid-row: span 2; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--sunken); font-weight: 700; flex: none; }
 .dot .icon { width: .875rem; height: .875rem; stroke-width: 2.4; }
 [aria-current] > .dot { background: var(--accent); color: var(--accent-text); }
-/* Where questions go, while the cloud is on. */
-.cloudline { margin: 0; padding: var(--s2) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
+
+/* A phone: the four places stand at the bottom, under the thumb. */
+@media (max-width: 52rem) {
+  :root { --bottom: 3.75rem; }
+  body:not(.signed-out) { padding-bottom: var(--bottom); }
+  .topbar { position: static; padding-block: var(--s1); }
+  .nav { position: fixed; inset: auto 0 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; background: var(--surface); border-top: 1px solid var(--line); padding: var(--s1); }
+  .nav > a, .more-button { flex-direction: column; justify-content: center; gap: 0; width: 100%; min-height: 3.25rem; padding: 0; font-size: .75rem; }
+  .menu { left: auto; right: 0; top: auto; bottom: 100%; max-height: calc(100dvh - 8rem); }
+  .menu > a { min-height: 2.75rem; font-size: var(--fs-s); }
+  .cloudline { order: 1; flex-basis: 100%; }
+  .picker { flex-basis: 0; }
+}
+@media (max-width: 40rem) {
+  .page { padding-inline: var(--s3); }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+}
 @media (max-width: 48rem) {
-  #shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  #side { position: static; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s3); }
-  #side nav { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
-  .menu { display: inline-flex; justify-self: end; }
-  #side > select { grid-column: 1 / -1; }
-  #side:not(.open) > :is(select, nav, .account) { display: none; }
-  body:not(.signed-out) #shell { background: none; }
-  #side { background: var(--surface); }
-  #side nav:empty { display: none; }
-  .cloudline { grid-column: 1 / -1; }
-  #side nav a { gap: var(--s2); padding: var(--s2); }
-  .account { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; margin: 0; }
-  .who { display: flex; min-width: 0; }
-  .avatar, .email { display: none; }
-  .page { padding: var(--s5) var(--s4) var(--s6); }
   /* Long names of tables, columns and files wrap, so that no screen scrolls sideways. */
   .page { min-width: 0; overflow-wrap: anywhere; }
   .page pre, .page code { overflow-wrap: anywhere; }
-  .steps li { min-width: 0; }
-  .steps a { flex-direction: column; gap: var(--s1); }
 }

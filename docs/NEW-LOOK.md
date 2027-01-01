@@ -392,3 +392,85 @@ The build can start on the recommended answers.
 | 4. Chart first when a chart fits | Yes |
 | 5. The word "Workspace" | Keep it, and explain it once on Home |
 | 6. A nicer plain line, such as "Counted the customers in each city", instead of the text the app writes today | Keep today's text. Writing better lines is its own task |
+
+## 9. After the foundation
+
+Tasks 0a, 0b and 0c are in. This section is the contract for the five lanes.
+
+### Targets
+
+The target is the approved sample pages, Calm and compact, not something like them. Take sizes, spacing, colours, corners, borders and fonts from the variables. Never write a new number where a variable exists. A size the samples have and no variable holds (a column width, an avatar of 1.75rem) is copied exactly from the sample.
+
+| Lane | Line |
+|---|---|
+| A (Home, sign-in) | Target = the sample page `home.html`; take values from the variables, never new numbers |
+| B (chat frame, example) | Target = the sample page `chat.html` (chat list, log, question box); take values from the variables, never new numbers |
+| C (answer card, Details) | Target = the sample page `chat.html` (answer bubble and "About this answer"); take values from the variables, never new numbers |
+| D (Your tables) | Target = the sample page `tables.html`; take values from the variables, never new numbers |
+| E (other screens) | Target = the shared parts of `tables.html` and `home.html` (cards, rows, fields, two columns); take values from the variables, never new numbers |
+
+### File order
+
+Script: `core`, `cloud`, `shell`, `workspaces`, `schema`, `review`, `models`, `superset`, `settings`, `answer`, `names`, `chat`, `saved`, `admin`, `starters`, `clarify`, `chats`, `results`, `guide`, `explain`, `feedback`, `map`, `tablemap`, `diagram`, `answermap`, `example`, `main`.
+
+Style sheet: `app` (shared, frozen), `shell` (frozen), `results`, `chat`, `guide`, `tables`, `pages`, `map`, `answermap`.
+
+Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `index.html`, `theme.js`, `ui_assets.rs`, `tests/common/screen.rs`.
+
+### The answer card
+
+`answerCard(context, question, answer)` in `answer.js` returns `{ turn, details }`. `turn` is the question bubble and the answer. `details` is an element, empty today; lane C moves the parts of 3.4 into it. Today `chat.js` appends it under the turn; lane B puts it into the panel or the drawer, and shows nothing for an empty one. The fields of `context` are listed at the top of `answer.js`: `id`, `workspace`, `cloud`, `known`, `chat` (`number`, `replyTo`, `before`), `question`, `send`, `askAgain`, `isFirst`.
+
+### Variables
+
+| Variable | What it is |
+|---|---|
+| `--bg` | page |
+| `--surface` | bar, cards, fields |
+| `--sunken` | hover, code, quiet ground |
+| `--line` | dividers and card edges |
+| `--line-strong` | edges of controls |
+| `--text`, `--muted` | text and quiet text |
+| `--accent`, `--accent-text`, `--accent-soft` | the one strong colour, text on it, its soft ground |
+| `--good`, `--good-soft` | success line (a "good" badge uses the accent) |
+| `--warn`, `--warn-soft` | drafts and cautions |
+| `--bad`, `--bad-soft` | errors and removals |
+| `--code-fn` | function names in SQL |
+| `--you`, `--you-text` | the person's bubble |
+| `--nav-on`, `--nav-on-text` | the current place in the bar |
+| `--avatar-bg`, `--avatar-text` | the mark beside an answer |
+| `--chats-bg` | ground of the chat list |
+| `--shadow` | cards, menus, the question box |
+| `--s1` to `--s7` | space steps |
+| `--fs-s`, `--fs-m`, `--fs-l`, `--fs-xl`, `--fs-xxl` | text sizes |
+| `--r1`, `--r2`, `--r3` | corners: fields, panels, cards |
+| `--r-btn`, `--r-avatar`, `--r-you`, `--r-bubble`, `--r-ask` | corners of buttons, mark, the two bubbles, question box |
+| `--font`, `--mono`, `--head-weight`, `--lh` | type |
+| `--focus`, `--stroke` | focus outline, icon line |
+| `--bar`, `--bar-end` | height and end of a chart bar |
+| `--tap` | height of buttons and fields |
+| `--row` | height of a table row |
+| `--bar-h` | height of the top bar |
+| `--bottom` | what the bottom bar of a phone covers; sticky things use `bottom: var(--bottom)` |
+
+### The shell
+
+- Bar: `.topbar` (id `side`), `.brand`, `.mark`, `.nav`, `.more`, `.more-button`, `.menu`, `.account`, `.email`, `.picker`, `.cloudline`.
+- Page: `#view` holds `.page`; Chat adds `.chat`. The page uses the whole width; `.page.chat` still has its old limit in `chat.css`.
+- Titles: `head(title, lead, ...actions)` gives `.page-head`.
+- Steps: `stepList(hrefs, current, done)` gives `ol.steps`; `STEPS` holds the words. Home uses it.
+- Appearance: `appearanceCard()`, already placed on Settings and on `#/settings`.
+- Buttons: `primary` (one a screen), none (outlined), `ghost` (the samples' "quiet"), `small`, `chip`.
+- Icons in `core.js`: `home`, `chat`, `schema`, `more`, `plug`, `upload`, `history`, `settings`, `chip`, `logo`, `copy`, `edit`, `pin`, `up`, `down`, `close`, `trash`, `search`, `chevron`, `download`, `chart`, `panel`, `external`, `info`, `play`, `send`, `plus`, `check`, `alert`, `out`, `admin`.
+- Phone: the bar moves to the bottom at 52rem and below, as in the samples.
+
+### Tests
+
+| File | Holds |
+|---|---|
+| `ui_assets.rs` | rules for every screen, the shell, the file order |
+| `ui_home.rs`, `ui_guide.rs` | lane A |
+| `ui_chat.rs`, `ui_chat_frame.rs` | lane B |
+| `ui_answer.rs`, `ui_results.rs`, `ui_superset.rs`, `ui_answermap.rs` | lane C |
+| `ui_tables.rs`, `ui_map.rs`, `ui_map_helpers.rs`, `ui_diagram.rs` | lane D |
+| `ui_rest.rs` | lane E |

@@ -15,7 +15,7 @@
 .term .field { margin-bottom: 0; }
 .term > button { margin-top: 1.5rem; }
 .term > .source { grid-column: 1 / -1; }
-.sticky-save > .actions { position: sticky; bottom: 0; background: var(--bg); padding: var(--s3) 0; border-top: 1px solid var(--line); z-index: 2; }
+.sticky-save > .actions { position: sticky; bottom: var(--bottom); background: var(--bg); padding: var(--s3) 0; border-top: 1px solid var(--line); z-index: 2; }
 @media (max-width: 48rem) {
   .table-card { padding: var(--s4); }
   .section-head input[type=search] { max-width: none; }

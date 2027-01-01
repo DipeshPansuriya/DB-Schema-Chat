@@ -334,8 +334,7 @@ fn e2e3387_a_person_stays_beside_their_button_in_a_narrow_window() {
 #[test]
 fn adm_the_admin_page_has_its_sections() {
     for text in [
-        // The link, and the sections everyone gets.
-        "el('a', { href: '#/admin' }, icon('admin'), el('span', {}, 'Admin'))",
+        // The sections everyone gets.
         "card('My workspaces'",
         "card('Deleted workspaces'",
         "card('My password'",

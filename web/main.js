@@ -20,9 +20,10 @@ async function route() {
       return await login(view);
     }
     const inWorkspace = page === 'w' && /^\d+$/.test(id) && Object.hasOwn(tabs, tab);
-    const me = await sidebar(inWorkspace ? id : null, inWorkspace ? tab : null, page);
-    document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : 'Workspaces'} - DB Schema Chat`;
+    const me = await topBar(inWorkspace ? id : null, inWorkspace ? tab : null, page);
+    document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : page === 'settings' ? 'Settings' : 'Workspaces'} - DB Schema Chat`;
     if (inWorkspace) await tabs[tab][2](view, id);
+    else if (page === 'settings') view.append(head('Settings', 'How the app looks in this browser.'), appearanceCard());
     else if (page !== 'admin') await workspaces(view);
     else if (id === 'deleted' && /^\d+$/.test(tab)) await deletedQueries(view, tab);
     else await admin(view, me);

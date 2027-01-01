@@ -117,7 +117,7 @@ async function settings(view, id) {
   say();
   const superset = supersetCard(s);
 
-  view.append(head('Settings', 'The AI, and how far a query may go.'), form('Save', async () => {
+  view.append(head('Settings', 'The AI, and how far a query may go.'), appearanceCard(), form('Save', async () => {
     const options = Object.fromEntries(numbers.map(n => [n.key, n.input.value === '' ? null : Number(n.input.value)]));
     try {
       // Another tab may have changed the cloud since this screen was drawn: a yes for one service is none for another.

@@ -1,39 +1,92 @@
 // ---- shell ----
+// The top bar (Home, Chat, Your tables, More), its bottom form on a phone, the look switches and the setup steps.
 
-function themeSwitch() {
+// A choice of the look: theme.js applies it before the first paint. '' is the default, and then nothing is stored.
+function lookSwitch(label, attr, choices, store) {
   const root = document.documentElement;
-  const buttons = [['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([value, label]) => {
-    const node = button(label, '', null, () => {
-      if (value) { localStorage.setItem('dbsc-theme', value); root.dataset.theme = value; }
-      else { localStorage.removeItem('dbsc-theme'); delete root.dataset.theme; }
+  const buttons = choices.map(([value, text]) => {
+    const node = button(text, '', null, () => {
+      if (value) root.dataset[attr] = value;
+      else delete root.dataset[attr];
+      store(value);
       mark();
     });
     node.dataset.value = value;
     return node;
   });
-  const mark = () => buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === (root.dataset.theme ?? ''))));
+  const mark = () => buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === (root.dataset[attr] ?? ''))));
   mark();
-  return el('div', { className: 'segmented', role: 'group', ariaLabel: 'Theme' }, ...buttons);
+  return el('div', { className: 'segmented', role: 'group', ariaLabel: label }, ...buttons);
 }
+
+const themeSwitch = () => lookSwitch('Theme', 'theme', [['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']],
+  value => (value ? localStorage.setItem('dbsc-theme', value) : localStorage.removeItem('dbsc-theme')));
+const styleSwitch = () => lookSwitch('Style', 'style', [['', 'Calm'], ['friendly', 'Friendly']],
+  value => (value ? localStorage.setItem('dbsc-style', value) : localStorage.removeItem('dbsc-style')));
+
+// In Settings, and alone on #/settings for a person with no workspace.
+const appearanceCard = () => card('Appearance',
+  el('div', { className: 'look' }, el('span', {}, 'Style'), styleSwitch(), el('span', {}, 'Theme'), themeSwitch()));
 
 const brand = () => el('a', { className: 'brand', href: '#/workspaces' }, el('span', { className: 'mark' }, icon('logo')), 'DB Schema Chat');
 
 const tabs = {
   ask: ['Chat', 'chat', ask], review: ['Your tables', 'schema', review], upload: ['Files', 'upload', upload],
-  connect: ['Connection', 'plug', connect], history: ['History', 'history', history], settings: ['Settings', 'settings', settings],
+  connect: ['Database', 'plug', connect], history: ['History', 'history', history], settings: ['Settings', 'settings', settings],
   ai: ['AI setup', 'chip', aiSetup], saved: ['Saved', 'check', savedQuestions],
 };
 
-async function sidebar(id, tab, page) {
+// A link of the bar or of "More"; `current` marks the screen that is shown.
+function place(href, title, glyph, current) {
+  const link = el('a', { href }, glyph && icon(glyph), el('span', {}, title));
+  if (current) link.setAttribute('aria-current', 'page');
+  return link;
+}
+
+// "More" of the screen that is drawn. It closes on Escape, on a press outside, and with the next screen.
+const menuState = { outside: () => {}, key: () => {} };
+document.addEventListener('pointerdown', event => menuState.outside(event.target));
+document.addEventListener('keydown', event => menuState.key(event));
+
+function moreMenu(current, ...entries) {
+  const panel = el('div', { id: 'more-menu', className: 'menu' }, ...entries);
+  const opener = button('More', 'more-button', 'more', () => setOpen(panel.hidden));
+  opener.setAttribute('aria-controls', panel.id);
+  if (current) opener.setAttribute('aria-current', 'true');
+  const box = el('div', { className: 'more' }, opener, panel);
+  const setOpen = open => {
+    panel.hidden = !open;
+    opener.setAttribute('aria-expanded', String(open));
+  };
+  setOpen(false);
+  menuState.outside = target => { if (!box.contains(target)) setOpen(false); };
+  menuState.key = event => {
+    if (event.key !== 'Escape' || panel.hidden) return;
+    setOpen(false);
+    opener.focus();
+  };
+  // Tabbing past the last entry closes it too.
+  box.addEventListener('focusout', event => { if (event.relatedTarget && !box.contains(event.relatedTarget)) setOpen(false); });
+  // Also a link to the screen that is already shown.
+  panel.addEventListener('click', event => { if (event.target.closest('a')) setOpen(false); });
+  return box;
+}
+
+// `id` and `tab` are those of the address, null outside a workspace; `page` is its first part.
+async function topBar(id, tab, page) {
   // One after the other: a sign-in that has ended is found by the first call alone.
   const me = await api('GET', '/auth/me');
   ownerState.here = me.isOwner === true;
   const list = await api('GET', '/workspaces');
+  // Chat and Your tables need a workspace: the one in the address, else the last one visited, else the only one.
+  if (id && list.some(w => String(w.id) === id)) localStorage.setItem('dbsc-workspace', String(Number(id)));
+  const last = localStorage.getItem('dbsc-workspace');
+  const chosen = id ?? (list.some(w => String(w.id) === last) ? last : list.length === 1 ? String(list[0].id) : null);
   const picker = el('select', { ariaLabel: 'Workspace' },
     el('option', { value: '' }, 'All workspaces'), ...list.map(w => el('option', { value: String(w.id) }, w.name)));
   picker.value = id ?? '';
   picker.addEventListener('change', () => { location.hash = picker.value ? `#/w/${picker.value}/${tab ?? 'ask'}` : '#/workspaces'; });
-  const signout = button('Sign out', 'ghost small', 'out', async () => {
+  const signout = button('Sign out', 'ghost small', null, async () => {
     if (!mayLeave()) return;
     editState.unsaved = null;
     // Also when the call fails (the app is stopped): this page keeps no key.
@@ -41,31 +94,26 @@ async function sidebar(id, tab, page) {
     localStorage.removeItem('dbsc-key');
     location.hash = '#/login';
   });
-  const adminLink = el('a', { href: '#/admin' }, icon('admin'), el('span', {}, 'Admin'));
-  if (page === 'admin') adminLink.setAttribute('aria-current', 'page');
   const line = el('p', { className: 'cloudline', role: 'status', hidden: true });
-  // Not waited for: the side bar is drawn at once, and a screen says for itself when the app does not answer.
+  // Not waited for: the bar is drawn at once, and a screen says for itself when the app does not answer.
   cloudLineState.redraw = () => cloudLine(line, id).catch(() => {});
   cloudLineState.redraw();
-  // In a narrow window the side bar is one row, and the rest opens with this button.
-  const setMenu = open => {
-    side.classList.toggle('open', open);
-    menu.setAttribute('aria-expanded', String(open));
-  };
-  const menu = button('Menu', 'small menu', null, () => setMenu(!side.classList.contains('open')));
-  side.onkeydown = event => {
-    if (event.key === 'Escape' && side.classList.contains('open')) { setMenu(false); menu.focus(); }
-  };
-  setMenu(false);
-  side.replaceChildren(brand(), menu, picker, line,
-    el('nav', { ariaLabel: 'Workspace' }, ...(id ? Object.entries(tabs).filter(([key]) => key !== 'ai').map(([key, [title, glyph]]) => {
-      const link = el('a', { href: `#/w/${id}/${key}` }, icon(glyph), el('span', {}, title));
-      if (key === tab) link.setAttribute('aria-current', 'page');
-      return link;
-    }) : []), adminLink),
-    el('div', { className: 'account' }, themeSwitch(),
-      el('div', { className: 'who' }, el('span', { className: 'avatar', ariaHidden: 'true' }, (me.email ?? '?')[0].toUpperCase()),
-        el('span', { className: 'email', title: me.email }, me.email), signout)));
+  const to = key => (chosen ? `#/w/${chosen}/${key}` : '#/workspaces');
+  const inMore = chosen ? ['upload', 'connect', 'saved', 'history', 'ai', 'settings'] : [];
+  const entries = [
+    ...inMore.map(key => place(`#/w/${chosen}/${key}`, tabs[key][0], null, key === tab)),
+    !chosen && place('#/settings', 'Settings', null, page === 'settings'),
+    place('#/admin', 'Admin', null, page === 'admin'),
+    el('div', { className: 'account' }, el('span', { className: 'email', title: me.email }, me.email), signout),
+  ].filter(Boolean);
+  const home = !id && page !== 'admin' && page !== 'settings';
+  side.replaceChildren(brand(),
+    el('nav', { className: 'nav', ariaLabel: 'Main' },
+      place('#/workspaces', 'Home', 'home', home),
+      place(to('ask'), 'Chat', 'chat', tab === 'ask'),
+      place(to('review'), 'Your tables', 'schema', tab === 'review'),
+      moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), ...entries)),
+    line, el('div', { className: 'picker' }, picker));
   return me;
 }
 
@@ -73,20 +121,32 @@ const fromFile = workspace => !workspace.hasConnection && workspace.schemaSource
 // Ready to ask: a connection, or a stored schema to write SQL from.
 const hasSchema = workspace => workspace.hasConnection || !!workspace.schemaSource;
 
-// First-time setup only: where you are on the way to the first question.
-function steps(id, current, done, file) {
-  const all = [['ai', 'AI'], ['connect', file ? 'Schema' : 'Connection'], ['upload', 'Files'], ['review', 'Check'], ['ask', 'Ask']];
-  return el('ol', { className: 'steps', ariaLabel: 'Setup steps' }, ...all.map(([key, title], i) => {
-    const link = el('a', { href: `#/w/${id}/${key}` },
-      el('span', { className: 'dot' }, done[key] && key !== current ? icon('check') : String(i + 1)), title);
-    if (key === current) link.setAttribute('aria-current', 'step');
-    return el('li', { className: done[key] ? 'done' : '' }, link);
+// The three steps to a first answer, the same on Home and on the setup screens: title, hint, screen.
+const STEPS = [
+  ['Add your database', 'Or try the sample shop.', 'connect'],
+  ['Check your tables', 'Fix any wrong description.', 'review'],
+  ['Ask a question', 'Like you would ask a colleague.', 'ask'],
+];
+
+// `hrefs`: where each step goes, null for nowhere. `current`: 0 to 2, or -1. `done`: three truths.
+function stepList(hrefs, current, done) {
+  return el('ol', { className: 'steps', ariaLabel: 'Three steps to your first answer' }, ...STEPS.map(([title, hint], i) => {
+    const parts = [el('span', { className: 'dot' }, done[i] && i !== current ? icon('check') : String(i + 1)),
+      el('strong', {}, title), !(hosted && i === 0) && el('span', { className: 'muted' }, hint)].filter(Boolean);
+    const node = hrefs[i] ? el('a', { href: hrefs[i] }, ...parts) : el('span', {}, ...parts);
+    if (i === current) node.setAttribute('aria-current', 'step');
+    return el('li', { className: done[i] ? 'done' : '' }, node);
   }));
 }
 
-async function setupSteps(view, id, current) {
-  const [workspace, past, files, ai] = await Promise.all([api('GET', `/workspaces/${id}`),
-    api('GET', `/workspaces/${id}/conversations`), api('GET', `/workspaces/${id}/sources`), api('GET', '/ai')]);
-  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: hasSchema(workspace), upload: files.length > 0 }, fromFile(workspace)));
+// On the setup screens of a first time. Adding files belongs to the step of checking the tables.
+function steps(id, current, done) {
+  const at = { ai: 0, connect: 0, upload: 1, review: 1, ask: 2 };
+  return stepList(STEPS.map(step => `#/w/${id}/${step[2]}`), at[current] ?? -1, [done.connect, done.review, done.ask]);
 }
 
+async function setupSteps(view, id, current) {
+  const [workspace, past, ai] = await Promise.all([api('GET', `/workspaces/${id}`),
+    api('GET', `/workspaces/${id}/conversations`), api('GET', '/ai')]);
+  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: hasSchema(workspace) }));
+}

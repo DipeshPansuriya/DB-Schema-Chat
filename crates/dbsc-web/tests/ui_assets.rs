@@ -5,7 +5,7 @@ mod screen;
 
 use dbsc_web::{APP_CSS, APP_JS, INDEX_HTML, THEME_JS};
 use regex::Regex;
-use screen::{has, matches, narrow_css};
+use screen::{has, matches};
 
 #[test]
 fn loads_nothing_from_the_internet() {
@@ -140,18 +140,39 @@ fn a_signed_out_page_asks_for_nothing_that_needs_a_sign_in() {
 }
 
 #[test]
-fn v10_a_phone_has_a_one_row_menu_and_a_short_demo_notice() {
+fn v10_a_phone_has_a_bottom_bar_and_a_short_demo_notice() {
     has(&[
-        "button('Menu', 'small menu', null",
-        "menu.setAttribute('aria-expanded', String(open));",
+        // The four places of the top bar. "More" opens by keyboard, says whether it is open, and closes on Escape.
+        "const opener = button('More', 'more-button', 'more', () => setOpen(panel.hidden));",
+        "opener.setAttribute('aria-expanded', String(open));",
+        "if (event.key !== 'Escape' || panel.hidden) return;",
+        "opener.focus();",
+        "el('nav', { className: 'nav', ariaLabel: 'Main' }",
         "'Demo for sample data only. Type nothing private. Check dates in answers. '",
         "el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE)",
     ]);
-    // Closed, the side bar of a narrow window is one row; no screen is wider than a small phone.
-    assert!(narrow_css().contains("#side:not(.open) > :is(select, nav, .account) { display: none; }"));
+    // On a phone the four places stand at the bottom; no screen is wider than a small phone.
+    assert!(matches(r"@media \(max-width: 52rem\) \{[\s\S]*?\.nav \{ position: fixed;", APP_CSS));
     assert!(APP_CSS.contains("repeat(auto-fit, minmax(min(17rem, 100%), 1fr))"));
     assert!(APP_CSS.contains("repeat(auto-fill, minmax(min(14rem, 100%), 1fr))"));
-    assert!(APP_CSS.contains(".menu { display: none; }"));
+}
+
+/// docs/NEW-LOOK.md 3.1: the top bar keeps every screen in reach.
+#[test]
+fn the_top_bar_reaches_every_screen() {
+    has(&[
+        "place('#/workspaces', 'Home', 'home'",
+        "'Chat', 'chat'",
+        "'Your tables', 'schema'",
+        "['upload', 'connect', 'saved', 'history', 'ai', 'settings']",
+        "connect: ['Database', 'plug', connect]",
+        // Chat and Your tables take the workspace of the address, else the last one, else the only one.
+        "id ?? (list.some(w => String(w.id) === last) ? last : list.length === 1 ? String(list[0].id) : null)",
+        // Without a workspace, More offers the look of the app.
+        "'#/settings'",
+        "place('#/admin', 'Admin',",
+        "card('Appearance'",
+    ]);
 }
 
 #[test]
@@ -163,7 +184,7 @@ fn a_long_file_name_in_a_badge_wraps() {
     assert!(badge.contains("overflow-wrap: anywhere;"));
     // Beside the badges, the line under a text and the line about the schema name a file too, also in a wide window.
     assert!(APP_CSS.contains(".source { margin-top: var(--s1); overflow-wrap: anywhere; }"));
-    assert!(APP_CSS.contains("p { margin: 0 0 var(--s3); text-wrap: pretty; overflow-wrap: anywhere; }"));
+    assert!(APP_CSS.contains("p { margin: 0 0 var(--s2); text-wrap: pretty; overflow-wrap: anywhere; }"));
 }
 
 #[test]
@@ -201,9 +222,11 @@ fn the_example_env_file_names_no_provider_key() {
 
 #[test]
 fn a_password_is_kept_nowhere_in_the_browser() {
-    // The browser stores the theme and the sign-in key only.
+    // The browser stores the theme, the style, the number of the last workspace and the sign-in key only.
     for call in Regex::new(r"localStorage\.setItem\([^;]*;").unwrap().find_iter(APP_JS) {
-        assert!(matches(r"'dbsc-theme', value\)|'dbsc-key', .*\.key\);", call.as_str()), "{}", call.as_str());
+        let known =
+            r"'dbsc-theme', value\)|'dbsc-style', value\)|'dbsc-workspace', String\(Number\(id\)\)\)|'dbsc-key', .*\.key\);";
+        assert!(matches(known, call.as_str()), "{}", call.as_str());
     }
     assert!(!APP_JS.contains("sessionStorage"));
 }
@@ -213,7 +236,10 @@ fn v9_the_same_names_everywhere() {
     has(&[
         "review: ['Your tables', 'schema', review]",
         "saved: ['Saved', 'check', savedQuestions]",
-        "['connect', file ? 'Schema' : 'Connection'], ['upload', 'Files'], ['review', 'Check'], ['ask', 'Ask']",
+        // The same three steps as on Home.
+        "['Add your database', 'Or try the sample shop.', 'connect']",
+        "['Check your tables', 'Fix any wrong description.', 'review']",
+        "['Ask a question', 'Like you would ask a colleague.', 'ask']",
     ]);
     assert!(!APP_JS.contains("DDL"));
     assert!(!APP_JS.contains("Schema knowledge'"));

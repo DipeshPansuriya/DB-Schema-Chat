@@ -1,7 +1,7 @@
 'use strict';
 // All database and model text goes in through textContent (createTextNode), never innerHTML.
 const main = document.getElementById('view');
-const side = document.getElementById('side');
+const side = document.getElementById('side'); // the top bar
 
 // Public mode, as the app says: the app runs on a server and is a demo.
 let hosted = false;
@@ -37,17 +37,31 @@ function el(tag, props, ...children) {
 
 // Own line icons (24x24, stroke). Path data only, built with the DOM.
 const icons = {
-  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z',
+  home: 'M4 11l8-7 8 7M6 10v10h12V10',
+  chat: 'M4 5h16v11H9l-5 4z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   schema: 'M4 5h16v14H4zM4 10h16M10 10v9',
   plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
   upload: 'M12 16V4M7 9l5-5 5 5M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
-  logo: 'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',
+  logo: 'M5 6c0-1.7 3-3 7-3s7 1.3 7 3-3 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
-  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  edit: 'M4 20l1-4L16 5l3 3L8 19z',
+  pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
+  up: 'M7 11v9H4v-9zM7 11l4-7c2 0 2 2 1.5 3L12 10h7c1 0 1.5 1 1.2 2l-2 6.5c-.3 1-1 1.5-2 1.5H7',
+  down: 'M7 13V4H4v9zM7 13l4 7c2 0 2-2 1.5-3L12 14h7c1 0 1.5-1 1.2-2l-2-6.5C17.9 4.5 17.2 4 16.2 4H7',
+  close: 'M6 6l12 12M18 6L6 18',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
+  chevron: 'M9 6l6 6-6 6',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  chart: 'M4 20V4M4 20h16M8 20v-7M13 20V8M18 20v-10',
+  panel: 'M4 5h16v14H4zM14 5v14',
+  external: 'M14 4h6v6M20 4l-9 9M18 13v7H4V6h7',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.1',
   play: 'M7 5l12 7-12 7z',
-  send: 'M12 19V5M5 12l7-7 7 7',
+  send: 'M12 19V5M6 11l6-6 6 6',
   plus: 'M12 5v14M5 12h14',
   chip: 'M7 7h10v10H7zM10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3',
   check: 'M5 12.5l4.5 4.5L19 7.5',
