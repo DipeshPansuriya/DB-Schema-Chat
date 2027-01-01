@@ -1338,6 +1338,226 @@ function waitingFor(id, text, bubble, cancel, goesOut, far) {
   return [node, () => { clearInterval(timer); node.remove(); }];
 }
 
+// ---- names in SQL ----
+// Which stored tables and columns a SQL text names. A reading aid for the screen, not a safety check.
+const reserved = new Set(('all and any apply array as asc between both by case cast check collate column cross current default desc distinct'
+  + ' else end escape except exists false fetch filter following for from full group having ilike in inner intersect interval into is'
+  + ' join lateral leading left like limit natural not null nulls offset on only or order outer over partition preceding right rows'
+  + ' select some symmetric then to top trailing true unbounded union unique using when where window with within').split(' '));
+// Their first word inside the brackets is a part of a date, not a column.
+const dateWords = new Set(['extract', 'datepart', 'dateadd', 'datediff', 'datename', 'datetrunc', 'date_part']);
+
+function sqlTokens(sql) {
+  const found = [];
+  const rules = [
+    ['skip', /\s+|--[^\n]*/y],
+    ['string', /[eE]'(?:[^'\\]|\\[\s\S]|'')*'?|[nN]?'(?:[^']|'')*'?/y],
+    ['string', /\$([A-Za-z_]*)\$[\s\S]*?(?:\$\1\$|$)/y],
+    ['quoted', /"(?:[^"]|"")*"|\[(?:[^\]]|\]\])*\]/y],
+    ['number', /\d+(?:\.\d+)?/y],
+    ['word', /[\p{L}_@#][\p{L}\p{N}_$#]*/uy],
+    ['punct', /[\s\S]/y],
+  ];
+  for (let at = 0; at < sql.length;) {
+    // Block comments nest in PostgreSQL.
+    if (sql.startsWith('/*', at)) {
+      let depth = 0;
+      do {
+        const step = sql.startsWith('/*', at) ? 1 : sql.startsWith('*/', at) ? -1 : 0;
+        depth += step;
+        at += step ? 2 : 1;
+      } while (depth && at < sql.length);
+      continue;
+    }
+    for (const [kind, rule] of rules) {
+      rule.lastIndex = at;
+      const m = rule.exec(sql);
+      if (!m) continue;
+      at = rule.lastIndex;
+      if (kind === 'skip') break;
+      const text = kind !== 'quoted' ? m[0] : m[0].slice(1, -1).replaceAll(m[0][0] === '"' ? '""' : ']]', m[0][0] === '"' ? '"' : ']');
+      found.push({ kind, text, word: kind === 'word' ? text.toLowerCase() : '' });
+      break;
+    }
+  }
+  return found;
+}
+
+// Dotted names become one token: `a.b`, `[a].[b]`, `t.*`.
+function sqlNames(tokens) {
+  const isName = t => t?.kind === 'quoted' || (t?.kind === 'word' && !reserved.has(t.word));
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!isName(tokens[i])) { out.push(tokens[i]); continue; }
+    const name = { kind: 'name', parts: [tokens[i].text], quoted: tokens[i].kind === 'quoted', star: false };
+    while (tokens[i + 1]?.text === '.' && tokens[i + 2]) {
+      const next = tokens[i + 2];
+      if (next.text === '*') name.star = true;
+      else if (next.kind === 'word' || next.kind === 'quoted') name.parts.push(next.text);
+      else break;
+      i += 2;
+      if (name.star) break;
+    }
+    out.push(name);
+  }
+  return out;
+}
+
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function namedInSql(sql, doc) {
+  const tokens = sqlNames(sqlTokens(sql));
+  const known = [...(doc.tables ?? []).map(item => ({ item, view: false })), ...(doc.views ?? []).map(item => ({ item, view: true }))];
+  const named = new Map(); // item -> { item, view, all, columns: Set }
+  const aliases = new Map();
+  const cte = new Set();
+  const gone = [];
+  const used = new Set(); // tokens that are a table, an alias or the name of a CTE
+  const matching = parts => {
+    const [table, schema] = [parts.at(-1), parts.at(-2)];
+    return known.filter(k => same(k.item.name, table) && (!schema || !k.item.schema || same(k.item.schema, schema)));
+  };
+  const entry = k => {
+    if (!named.has(k.item)) named.set(k.item, { ...k, all: false, columns: new Set() });
+    return named.get(k.item);
+  };
+
+  // `x AS (` or `x (a, b) AS (` after WITH or a comma.
+  tokens.forEach((t, i) => {
+    if (t.kind !== 'name' || !['with', 'recursive'].includes(tokens[i - 1]?.word) && tokens[i - 1]?.text !== ',') return;
+    let at = i + 1;
+    if (tokens[at]?.text === '(') while (at < tokens.length && tokens[at++].text !== ')');
+    if (tokens[at]?.word === 'as' && tokens[at + 1]?.text === '(') {
+      cte.add(t.parts[0].toLowerCase());
+      used.add(t);
+    }
+  });
+
+  // The tables: what follows FROM, JOIN, APPLY, or a comma of a FROM list. One frame for each open bracket.
+  const frames = [{ fn: '', list: false }];
+  let expect = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    const frame = frames.at(-1);
+    if (t.text === '(' && t.kind === 'punct') {
+      frames.push({ fn: tokens[i - 1]?.parts?.at(-1).toLowerCase() ?? '', list: false });
+      expect = false;
+    } else if (t.text === ')' && t.kind === 'punct') {
+      if (frames.length > 1) frames.pop();
+      expect = false;
+    } else if (t.word === 'from' && !['extract', 'trim', 'substring', 'overlay'].includes(frame.fn) && tokens[i - 1]?.word !== 'distinct'
+      || t.word === 'join' || t.word === 'apply') {
+      expect = frame.list = true;
+    } else if (t.text === ',' && frame.list) {
+      expect = true;
+    } else if (['where', 'group', 'order', 'having', 'union', 'except', 'intersect', 'select', 'window', 'limit'].includes(t.word)) {
+      expect = frame.list = false;
+    } else if (expect && t.kind === 'name') {
+      expect = false;
+      if (tokens[i + 1]?.text === '(') continue; // a function that gives rows
+      used.add(t);
+      const local = t.parts.length === 1 && cte.has(t.parts[0].toLowerCase());
+      const matches = local ? [] : matching(t.parts);
+      if (!local && !matches.length) gone.push(t.parts.join('.'));
+      const found = matches.map(entry);
+      const alias = tokens[i + (tokens[i + 1]?.word === 'as' ? 2 : 1)];
+      if (alias?.kind === 'name') {
+        aliases.set(alias.parts[0].toLowerCase(), found);
+        used.add(alias);
+      }
+    } else if (t.word !== 'only' && t.word !== 'lateral') {
+      expect = false;
+    }
+  }
+
+  // The columns.
+  const add = (entries, column) => entries.forEach(e => {
+    const hit = (e.item.columns ?? []).find(c => same(c.name, column));
+    if (hit) e.columns.add(hit);
+  });
+  const open = [];
+  let closedTop = false;
+  tokens.forEach((t, i) => {
+    const before = tokens[i - 1];
+    if (t.kind === 'punct' && t.text === '(') open.push(before?.word || before?.parts?.at(-1).toLowerCase() || '');
+    if (t.kind === 'punct' && t.text === ')') closedTop = open.pop() === 'top';
+    const afterTop = before?.kind === 'number' && (tokens[i - 2]?.word === 'top' || tokens[i - 2]?.text === '(' && tokens[i - 3]?.word === 'top')
+      || before?.text === ')' && closedTop;
+    if (t.text === '*' && t.kind === 'punct') {
+      if (['select', 'distinct', 'all'].includes(before?.word) || before?.text === ',' || afterTop) named.forEach(e => { e.all = true; });
+      return;
+    }
+    if (t.kind !== 'name' || used.has(t) || tokens[i + 1]?.text === '(' || tokens[i + 1]?.kind === 'string') return;
+    const column = t.parts.at(-1);
+    if (t.star || t.parts.length > 1) {
+      const owner = t.star ? t.parts : t.parts.slice(0, -1);
+      const entries = aliases.get(owner.at(-1).toLowerCase()) ?? matching(owner).filter(k => named.has(k.item)).map(entry);
+      if (t.star) entries.forEach(e => { e.all = true; });
+      else add(entries, column);
+      return;
+    }
+    // A new name given to a value: `AS total`, or `sum(x) total`.
+    if (before?.word === 'as' || before?.word === 'end' || (!afterTop && (['name', 'number', 'string'].includes(before?.kind) || before?.text === ')'))) return;
+    if (before?.text === '(' && dateWords.has(open.at(-1))) return;
+    add([...named.values()], column);
+  });
+
+  return {
+    tables: [...named.values()].map(e => ({ ...e, columns: (e.item.columns ?? []).filter(c => e.all || e.columns.has(c)) })),
+    gone,
+  };
+}
+// ---- end of names in SQL ----
+
+// One meaning with the line that says where it came from.
+function described(name, meaning, origin, workspace) {
+  return el('div', { className: 'column' }, el('div', { className: 'name' }, el('code', {}, name)),
+    el('div', {}, meaning && el('p', {}, meaning), el('small', { className: 'source' }, sourceLabel(origin, meaning, workspace))));
+}
+
+// Under an answer: the tables its SQL names, each opening in place. `sql` is read again when the person edits it.
+function usedInAnswer(id, sql, workspace, known) {
+  const node = el('div', { className: 'used', role: 'group', ariaLabel: 'Used in this answer' });
+  const panel = table => {
+    const { item, view, all, columns } = table;
+    return [el('div', { className: 'used-table', hidden: true },
+      described(item.name, item.meaning, item.origin, workspace),
+      el('h3', {}, all ? 'All columns' : 'Columns named in this SQL'),
+      ...(columns.length ? columns.map(c => described(c.name, c.meaning, view ? item.origin : c.origin, workspace))
+        : [el('p', { className: 'muted' }, 'No column is named.')]))];
+  };
+  const joinsOf = tables => {
+    const inside = end => tables.find(t => end.toLowerCase().startsWith(`${t.item.schema}.${t.item.name}.`.toLowerCase()));
+    const short = end => end.split('.').slice(1).join('.');
+    const joins = known.doc.joins.filter(j => inside(j.from) && inside(j.to));
+    return joins.length > 0 && el('ul', { className: 'joins' }, ...joins.map(j => el('li', {},
+      el('span', { className: 'grow' }, el('code', {}, short(j.from)), ' to ', el('code', {}, short(j.to))), badge(joinLabel(j.origin)))));
+  };
+  const draw = () => {
+    const { tables, gone } = namedInSql(sql(), known.doc);
+    const panels = tables.map(t => panel(t)[0]);
+    const joins = joinsOf(tables);
+    const joinBox = el('div', { hidden: true }, ...[joins && el('h3', {}, 'Joins'), joins].filter(Boolean));
+    const toggles = tables.map((t, i) => {
+      const toggle = button(t.item.name, 'chip', null, () => {
+        panels[i].hidden = !panels[i].hidden;
+        toggle.setAttribute('aria-expanded', String(!panels[i].hidden));
+        joinBox.hidden = panels.every(p => p.hidden);
+      });
+      toggle.setAttribute('aria-expanded', 'false');
+      return toggle;
+    });
+    node.replaceChildren(...[
+      toggles.length > 0 && el('div', { className: 'chips' }, el('span', { className: 'muted' }, 'Used:'), ...toggles),
+      ...panels, joinBox,
+      ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', 'Not in the stored tables any more.')),
+    ].filter(Boolean));
+    node.hidden = !tables.length && !gone.length;
+  };
+  draw();
+  return [node, draw];
+}
+
 async function ask(view, id) {
   // The saved questions are only examples here: without them the generated ones are shown.
   const savedList = () => api('GET', `/workspaces/${id}/examples`).catch(() => []);
@@ -1345,6 +1565,8 @@ async function ask(view, id) {
     api('GET', `/workspaces/${id}/conversations`), api('GET', `/workspaces/${id}/knowledge`), api('GET', '/ai'), connectionOf(id),
     savedList()]);
   const chosen = ai.models.find(m => m.id === ai.selected);
+  // The stored descriptions, as last read: what "Used in this answer" shows.
+  const known = { doc };
   const where = whereOf(ai, workspace.settings);
   const { to, name: model } = where.cloud;
   // Opening Chat loads the model, so the first question does not wait for it. Not for a workspace answered elsewhere.
@@ -1361,7 +1583,7 @@ async function ask(view, id) {
   const bubble = text => el('p', { className: 'you' }, text);
   // Without a connection there is nothing to run SQL on.
   const noRun = !workspace.hasConnection;
-  const sqlBlock = (answer, after, first) => {
+  const sqlBlock = (answer, after, first, reread) => {
     const view = el('pre', {}, highlight(answer.sql));
     const editor = el('textarea', { rows: 6, value: answer.sql, ariaLabel: 'SQL', hidden: true, spellcheck: false });
     const toggle = button('Edit', 'ghost small', 'edit', () => {
@@ -1370,6 +1592,7 @@ async function ask(view, id) {
       view.replaceChildren(highlight(editor.value));
       toggle.querySelector('span').textContent = editor.hidden ? 'Edit' : 'Done';
       if (!editor.hidden) editor.focus();
+      else reread();
     });
     const run = button('Run this SQL', 'small', 'play', async () => {
       run.disabled = true;
@@ -1434,10 +1657,14 @@ async function ask(view, id) {
           after.append(el('p', { className: 'muted' }, answer.status !== 'answered' ? 'History shows the reason.'
             : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
         }
-        const block = sqlBlock(answer, after, first);
+        let redraw;
+        const block = sqlBlock(answer, after, first, () => redraw());
+        const editor = block.querySelector('textarea');
+        const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known);
+        redraw = draw;
         // Here the SQL is the answer.
         block.open = answer.status === 'not_run';
-        reply.append(block, after);
+        reply.append(block, after, used);
         if (free) reply.append(el('p', { className: 'muted' },
           from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
             : where.cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'

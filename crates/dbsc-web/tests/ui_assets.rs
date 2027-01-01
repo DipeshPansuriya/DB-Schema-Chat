@@ -822,3 +822,15 @@ fn v2_the_knowledge_screen_says_where_each_text_came_from() {
         "window.addEventListener('beforeunload'",
     ]);
 }
+
+#[test]
+fn v3_an_answer_names_the_tables_and_columns_of_its_sql() {
+    has(&[
+        "function namedInSql(sql, doc)",
+        "'Used in this answer'",
+        "'Columns named in this SQL'",
+        "'All columns'",
+        "'Not in the stored tables any more.'",
+        "usedInAnswer(id, () => editor.value, workspace, known)",
+    ]);
+}

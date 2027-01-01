@@ -277,6 +277,13 @@ pre { background: var(--sunken); border-radius: var(--r2); padding: var(--s3) va
 .send { width: 2.5rem; padding: 0; border-radius: var(--r2); flex: none; }
 .meta { font-size: .75rem; text-align: center; margin: var(--s2) 0 0; }
 
+.used { margin-top: var(--s3); }
+.used .chips { align-items: center; margin-bottom: var(--s2); }
+.used h3 { margin-top: var(--s3); }
+.used-table { border-left: 3px solid var(--line); padding-left: var(--s3); margin-bottom: var(--s3); }
+.used .column { grid-template-columns: minmax(7rem, 1fr) 2.4fr auto; align-items: start; }
+.used .column p { margin: 0; }
+
 /* History */
 .entry { padding: var(--s4); overflow-wrap: anywhere; }
 .entry .model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -322,7 +329,7 @@ dialog h3 { margin-top: var(--s3); }
   .result td { white-space: normal; overflow-wrap: anywhere; min-width: 6rem; }
   .pitch h1 { font-size: 1.75rem; margin-top: var(--s5); }
   .card, .answer { padding: var(--s4); }
-  .column { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .column, .used .column { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .term { grid-template-columns: minmax(0, 1fr); }
   .model { grid-template-columns: auto minmax(0, 1fr); }
   .model .state { grid-column: 2; align-items: flex-start; text-align: left; }
