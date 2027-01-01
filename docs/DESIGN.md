@@ -214,7 +214,7 @@ Joins
 
 ## A draft that is not run
 
-"Show SQL", "Edit" and the copy button give the SQL as the check printed it (with its row limit), which is what the app would send to a database. Older answers have only the model's own text.
+"Show SQL", "Edit" and the copy button give the SQL as the check printed it, which is what the app would send to a database. No row limit is written into it: the app applies the workspace's limit while it reads the rows. The draft says so: "The row limit is applied when the app runs the SQL. It is not part of this text." Older answers have only the model's own text.
 
 ## Add tables
 

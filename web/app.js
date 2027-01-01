@@ -1859,7 +1859,8 @@ async function ask(view, id) {
         if (answer.status === 'not_run') {
           after.append(el('p', {}, noRun
             ? 'Not run: this workspace has no database connection.'
-            : 'Not run: no database was connected when this was written.', ' Check the SQL, then run it with an account that can only read.'));
+            : 'Not run: no database was connected when this was written.', ' Check the SQL, then run it with an account that can only read.'),
+            el('p', { className: 'muted' }, 'The row limit is applied when the app runs the SQL. It is not part of this text.'));
         } else if (!answer.columns && !answer.reason) {
           after.append(el('p', { className: 'muted' }, answer.status !== 'answered' ? 'History shows the reason.'
             : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));

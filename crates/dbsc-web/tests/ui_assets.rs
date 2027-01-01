@@ -1044,3 +1044,9 @@ fn texts_of_columns_missing_from_a_new_file_are_announced_and_counted() {
         "`${report.lostDescriptions} descriptions were on columns that are not in this file any more.`",
     ]);
 }
+
+#[test]
+fn a_draft_says_that_the_row_limit_is_added_when_it_runs() {
+    // The checked text has no limit of its own: the app stops reading at the row limit of the workspace.
+    has(&["'The row limit is applied when the app runs the SQL. It is not part of this text.'"]);
+}
