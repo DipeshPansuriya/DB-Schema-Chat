@@ -210,11 +210,16 @@ check that the server's delete keeps it), then send `compose.phase-a.yml`. This 
 
 ## Not yet proven
 
-Phase B was tried on a local Docker on ARM, with the app image for x86 under emulation and the engine image for ARM.
-The model file was copied in, not downloaded. Still to be seen on the server: the download itself, memory and speed on
-x86, and that `engine` reaches nothing outside.
+Phase B was first tried on a local Docker on ARM, then deployed on 2027-01-01. On the server the model download worked
+and new questions were answered over https. Still to be seen there:
 
-Phase A was tried on a local Docker (Engine 29) with a local proxy before its deploy:
+- the memory of `engine`;
+- a long question against the time limit;
+- that `engine` reaches nothing outside, and that it and `db` cannot reach each other;
+- what a return to phase A does with the `engine` container.
+
+Phase A was tried on a local Docker (Engine 29) with a local proxy before its deploy. That trial could not show the
+following; on the server, answers over https and the redirect have since been seen:
 
 - The server's proxy reaching `relay` over the internal `edge` network, and the routers, limits and certificate there.
 - The networks without a host address on the server's Docker. An Engine older than 28 ignores the option without an

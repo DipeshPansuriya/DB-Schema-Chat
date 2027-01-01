@@ -1,6 +1,6 @@
 # ADR 0006: a workspace without a database connection
 
-Date: 2027-01-01. Status: accepted and **built**; its quality is **measured** on the PostgreSQL samples (section 8). The question of section 4 is answered. What was built, and where it differs from the design, is in section 11. Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-built-not-yet-measured).
+Date: 2027-01-01. Status: accepted and **built**; its quality is **measured** on the PostgreSQL samples (section 8). The question of section 4 is answered. What was built, and where it differs from the design, is in section 11. Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-built-and-measured).
 
 ## Answer first
 
