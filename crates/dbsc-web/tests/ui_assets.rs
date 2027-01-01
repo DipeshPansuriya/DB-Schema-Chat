@@ -1067,3 +1067,43 @@ fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
     let told = block.find("ran(editor.value !== asShown);").expect("told");
     assert!(told < block.find("await api('POST', `/workspaces/${id}/run`").expect("the run"));
 }
+
+// The binary serves one script and one style sheet, joined from files in `web/` (src/lib.rs). Every file must be in,
+// once, and in this order: the files are one script, so a value must be defined before the code that runs it.
+const SCRIPTS: &[&str] = &[
+    "core.js",
+    "cloud.js",
+    "shell.js",
+    "workspaces.js",
+    "schema.js",
+    "review.js",
+    "models.js",
+    "settings.js",
+    "answer.js",
+    "names.js",
+    "chat.js",
+    "saved.js",
+    "admin.js",
+    "main.js",
+];
+const STYLES: &[&str] = &["app.css"];
+
+#[test]
+fn every_screen_file_is_served_once_and_in_order() {
+    let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web");
+    for (extension, parts, served) in [("js", SCRIPTS, APP_JS), ("css", STYLES, APP_CSS)] {
+        let read = |name: &&str| std::fs::read_to_string(web.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let texts: Vec<String> = parts.iter().map(read).collect();
+        for (name, text) in parts.iter().zip(&texts) {
+            assert!(text.ends_with('\n'), "{name} must end with a new line");
+        }
+        assert!(texts.concat() == served, "the served {extension} is not these files in this order");
+        for entry in std::fs::read_dir(&web).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            // theme.js is served on its own: it runs before the page is drawn.
+            if name.ends_with(&format!(".{extension}")) && name != "theme.js" {
+                assert!(parts.contains(&name.as_str()), "web/{name} is not served");
+            }
+        }
+    }
+}

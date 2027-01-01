@@ -36,7 +36,23 @@ pub use env::{Network, Settings, find_project_root};
 
 /// The front end, built into the binary.
 pub const INDEX_HTML: &str = include_str!("../../../web/index.html");
-pub const APP_JS: &str = include_str!("../../../web/app.js");
+// One script from several files, joined in this order. tests/ui_assets.rs holds that none is left out.
+pub const APP_JS: &str = concat!(
+    include_str!("../../../web/core.js"),
+    include_str!("../../../web/cloud.js"),
+    include_str!("../../../web/shell.js"),
+    include_str!("../../../web/workspaces.js"),
+    include_str!("../../../web/schema.js"),
+    include_str!("../../../web/review.js"),
+    include_str!("../../../web/models.js"),
+    include_str!("../../../web/settings.js"),
+    include_str!("../../../web/answer.js"),
+    include_str!("../../../web/names.js"),
+    include_str!("../../../web/chat.js"),
+    include_str!("../../../web/saved.js"),
+    include_str!("../../../web/admin.js"),
+    include_str!("../../../web/main.js"),
+);
 pub const APP_CSS: &str = include_str!("../../../web/app.css");
 pub const THEME_JS: &str = include_str!("../../../web/theme.js");
 pub const FAVICON_SVG: &str = include_str!("../../../web/favicon.svg");
