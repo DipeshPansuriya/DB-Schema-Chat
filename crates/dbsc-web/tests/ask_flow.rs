@@ -4,9 +4,12 @@ mod common;
 
 use common::*;
 use dbsc_core::{
-    ColumnInfo, JoinInfo, KnowledgeModel, LlmUsage, ReadTable, Rejection, ReplyProfile, TableInfo, ViewColumn, ViewInfo,
+    AllowedObjects, BoxFuture, ColumnInfo, ConnectionSecret, DbKind, GuardResult, JoinInfo, KnowledgeModel, LlmUsage,
+    PrivilegeReport, QueryLimits, QueryResult, ReadTable, Rejection, ReplyProfile, RunPlace, SafeSql, TableInfo, TargetDatabase,
+    TargetDbError, ViewColumn, ViewInfo,
 };
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 async fn post(client: &Client, url: &str, body: Value) -> Value {
     client.post(url, &body).await.ok()
@@ -1447,4 +1450,76 @@ async fn picked_tables_ask_the_model_also_for_a_saved_question() {
     let again = post(&client, &ask_url(id), body).await;
 
     assert_eq!((again["sql"].as_str(), app.model.calls()), (Some("SELECT 2"), 2));
+}
+
+/// The database of the app, saying it is SQL Server.
+struct AsSqlServer(Arc<dyn TargetDatabase>);
+
+impl TargetDatabase for AsSqlServer {
+    fn kind(&self) -> DbKind {
+        DbKind::SqlServer
+    }
+
+    fn check_read_only<'a>(&'a self, secret: &'a ConnectionSecret) -> BoxFuture<'a, Result<PrivilegeReport, TargetDbError>> {
+        self.0.check_read_only(secret)
+    }
+
+    fn introspect<'a>(&'a self, secret: &'a ConnectionSecret) -> BoxFuture<'a, Result<KnowledgeModel, TargetDbError>> {
+        self.0.introspect(secret)
+    }
+
+    fn guard(&self, sql: &str, allowed: &AllowedObjects) -> GuardResult {
+        self.0.guard(sql, allowed)
+    }
+
+    fn execute<'a>(
+        &'a self,
+        secret: &'a ConnectionSecret,
+        sql: &'a SafeSql,
+        limits: QueryLimits,
+        place: RunPlace,
+    ) -> BoxFuture<'a, Result<QueryResult, TargetDbError>> {
+        self.0.execute(secret, sql, limits, place)
+    }
+}
+
+/// The words of the check for a `LIMIT` on SQL Server (`dbsc-guard`).
+const NO_LIMIT: &str = "Not allowed in a query: LIMIT (SQL Server has TOP and OFFSET FETCH).";
+
+/// The repair call made after the check refused with `reason`.
+async fn repair_after(sql_server: bool, reason: &str) -> String {
+    let app = TestApp::with_parts(true, false, |parts| {
+        if sql_server {
+            parts.databases = vec![Arc::new(AsSqlServer(parts.databases[0].clone()))];
+        }
+    });
+    let client = app.signed_in("a@example.com").await;
+    let id = client.new_workspace().await;
+    let mut to = connection();
+    if sql_server {
+        to["kind"] = json!("sqlserver");
+    }
+    client.put(&format!("/api/workspaces/{id}/connection"), &to).await.ok();
+    client.send("POST", &format!("/api/workspaces/{id}/introspect"), None, Vec::new()).await.ok();
+    client.put("/api/ai/options", &json!({ "maxRepairs": 1 })).await.ok();
+    app.db.state.lock().unwrap().verdicts.push_back(Rejection::fixable(reason));
+    app.model.push(sql_reply("SELECT o_id FROM ord_hdr LIMIT 10"));
+    app.model.push(sql_reply("SELECT 1"));
+
+    post(&client, &ask_url(id), json!({ "question": "q" })).await;
+
+    app.model.request(1).user
+}
+
+#[tokio::test]
+async fn a_refused_limit_on_sql_server_is_repaired_with_the_top_form() {
+    const LINE: &str = "SQL Server has no LIMIT. Write SELECT TOP (10) ... , not LIMIT 10.\n";
+
+    let repair = repair_after(true, NO_LIMIT).await;
+    assert!(repair.contains(&format!("\nError: {NO_LIMIT}\n{LINE}")), "{repair}");
+
+    for (sql_server, reason) in [(true, NOT_ALLOWED), (false, NO_LIMIT)] {
+        let repair = repair_after(sql_server, reason).await;
+        assert!(!repair.contains("SQL Server has no LIMIT"), "{repair}");
+    }
 }

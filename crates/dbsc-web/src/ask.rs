@@ -44,6 +44,9 @@ const SAVED: &str = "saved";
 const AS_SAVED: &str = "The query is exactly as saved. Nothing in it was updated for today.";
 const NO_LONGER: &str = "A saved query for this question no longer works.";
 const TITLE: usize = 80;
+/// How the check starts its refusal of a `LIMIT`, and what a repair for SQL Server is then told.
+const LIMIT_REFUSED: &str = "Not allowed in a query: LIMIT";
+const WRITE_TOP: &str = "SQL Server has no LIMIT. Write SELECT TOP (10) ... , not LIMIT 10.\n";
 /// Database runs at once in the whole app (ADR 0004, M2).
 const DATABASE_RUNS: usize = 4;
 
@@ -961,8 +964,11 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
         if !known.is_empty() {
             known = format!("Only these tables and columns exist:\n{known}\n");
         }
-        attempt.user =
-            format!("{}\nYour query did not run.\nSQL: {sql}\nError: {fix}\n{known}Reply with a corrected query.", request.user);
+        let top = if kind == dbsc_core::DbKind::SqlServer && fix.starts_with(LIMIT_REFUSED) { WRITE_TOP } else { "" };
+        attempt.user = format!(
+            "{}\nYour query did not run.\nSQL: {sql}\nError: {fix}\n{top}{known}Reply with a corrected query.",
+            request.user
+        );
     }
     if saved_broken {
         response.assumptions.push(NO_LONGER.into());
