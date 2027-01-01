@@ -88,6 +88,32 @@ pub fn select<'a>(
     budget: usize,
     send: SendTables,
 ) -> Choice<'a> {
+    choose(doc, views, questions, asked_before, budget, send, None)
+}
+
+/// As `select`, for the tables a person picked (`table_name`, not excluded): they are the picked ones, whatever their
+/// words, also in a schema that would fit whole. With them go the joins between them, their parents and code tables.
+/// No other table is added and nothing is asked back.
+pub fn select_picked<'a>(
+    doc: &'a KnowledgeModel,
+    views: &[&'a ViewInfo],
+    questions: &[&str],
+    names: &[String],
+    budget: usize,
+    send: SendTables,
+) -> Choice<'a> {
+    choose(doc, views, questions, false, budget, send, Some(names))
+}
+
+fn choose<'a>(
+    doc: &'a KnowledgeModel,
+    views: &[&'a ViewInfo],
+    questions: &[&str],
+    asked_before: bool,
+    budget: usize,
+    send: SendTables,
+    names: Option<&[String]>,
+) -> Choice<'a> {
     let mut tables: Vec<&TableInfo> = doc.tables.iter().filter(|t| !t.excluded).collect();
     tables.sort_by(|a, b| ordinal(&table_name(a), &table_name(b)));
 
@@ -101,7 +127,7 @@ pub fn select<'a>(
     let mut before = view_blocks(true);
     let whole = assemble(&[before.clone(), table_blocks(doc, &tables)].concat(), &doc.description, &all_terms(doc));
     let limit = if send == SendTables::Whole { budget.max(WHOLE) } else { budget };
-    if length(&whole) <= limit || tables.is_empty() {
+    if names.is_none() && (length(&whole) <= limit || tables.is_empty()) {
         return Choice::Send(Sent { tables, views, knowledge: whole });
     }
 
@@ -110,10 +136,13 @@ pub fn select<'a>(
     // best first, then by name
     let by_score = |wanted: &mut Vec<usize>| wanted.sort_by_key(|i| (Reverse(scores[*i]), *i));
 
-    let mut picked: Vec<usize> = (0..tables.len()).filter(|i| scores[*i] > 0).collect();
+    let mut picked: Vec<usize> = match names {
+        Some(names) => (0..tables.len()).filter(|i| names.contains(&table_name(tables[*i]))).collect(),
+        None => (0..tables.len()).filter(|i| scores[*i] > 0).collect(),
+    };
     by_score(&mut picked);
     picked.truncate(MAX_PICKED);
-    if picked.is_empty() {
+    if picked.is_empty() && names.is_none() {
         let mut most: Vec<usize> = (0..tables.len()).collect();
         most.sort_by_key(|i| Reverse(links.iter().filter(|(a, b)| a == i || b == i).count()));
         most.truncate(MAX_PICKED);
@@ -158,7 +187,7 @@ pub fn select<'a>(
                 blocks.push(block);
             }
         };
-        let more = send != SendTables::Strict;
+        let more = send != SendTables::Strict && names.is_none();
         // what a written rule needs beside them
         let ruled = if more { named_by_rules(doc, &tables, &sent, &asked, &scores) } else { Vec::new() };
         ruled.into_iter().for_each(|i| add(i, budget, &mut sent));

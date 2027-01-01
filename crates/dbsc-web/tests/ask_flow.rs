@@ -3,7 +3,9 @@
 mod common;
 
 use common::*;
-use dbsc_core::{ColumnInfo, KnowledgeModel, LlmUsage, ReadTable, Rejection, ReplyProfile, TableInfo, ViewColumn, ViewInfo};
+use dbsc_core::{
+    ColumnInfo, JoinInfo, KnowledgeModel, LlmUsage, ReadTable, Rejection, ReplyProfile, TableInfo, ViewColumn, ViewInfo,
+};
 use serde_json::{Value, json};
 
 async fn post(client: &Client, url: &str, body: Value) -> Value {
@@ -1311,4 +1313,138 @@ async fn advice_on_the_ai_settings_sends_another_account_to_the_installer() {
             assert_eq!(reply.json()["error"]["message"], expected);
         }
     }
+}
+
+/// The tables the answer says were sent.
+fn sent_tables(answer: &Value) -> Vec<String> {
+    answer["details"]["tables"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect()
+}
+
+#[tokio::test]
+async fn the_tables_picked_after_asking_back_are_the_ones_sent() {
+    let app = TestApp::new();
+    app.db.state.lock().unwrap().schema = Some(large_schema());
+    let (client, id) = app.connected("a@example.com").await;
+    let asked = post(&client, &ask_url(id), json!({ "question": "qqq" })).await;
+    assert_eq!(asked["status"], "clarify");
+    app.model.push(sql_reply("SELECT 1"));
+
+    let body = json!({ "conversationId": asked["conversationId"], "question": "qqq",
+        "tables": ["public.parcel_e", "public.parcel_a"] });
+    let answer = post(&client, &ask_url(id), body).await;
+
+    assert_eq!(sent_tables(&answer), ["public.parcel_a", "public.parcel_e"]);
+    let system = app.model.request(0).system.join("\n");
+    assert_eq!(system.matches("\ntable public.").count(), 2, "{system}");
+    assert!(system.contains("table public.parcel_a") && system.contains("table public.parcel_e"), "{system}");
+    // The same question again, not a reply to the app's own: it is not told twice.
+    assert_eq!(app.model.request(0).user, "Question: qqq");
+}
+
+/// Small enough to send whole: two orders-like tables that join, and one apart.
+fn small_schema() -> KnowledgeModel {
+    let table = |name: &str| TableInfo {
+        schema: "public".into(),
+        name: name.into(),
+        columns: vec![ColumnInfo { name: "cust_id".into(), type_name: "integer".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    KnowledgeModel {
+        dialect: "postgres".into(),
+        tables: vec![table("cust"), table("ord"), table("stock")],
+        joins: vec![JoinInfo {
+            from: "public.ord.cust_id".into(),
+            to: "public.cust.cust_id".into(),
+            kind: "many-to-one".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn a_picked_table_of_a_small_schema_brings_only_its_parent() {
+    let app = TestApp::new();
+    app.db.state.lock().unwrap().schema = Some(small_schema());
+    let (client, id) = app.connected("a@example.com").await;
+    app.model.push(sql_reply("SELECT 1"));
+    app.model.push(sql_reply("SELECT 2"));
+    app.model.push(sql_reply("SELECT 3"));
+
+    let picked = post(&client, &ask_url(id), json!({ "question": "how many", "tables": ["public.ord"] })).await;
+    assert_eq!(sent_tables(&picked), ["public.ord", "public.cust"]);
+    assert!(!app.model.request(0).system.join("\n").contains("public.stock"));
+
+    // Without `tables`, also said as null, the whole small schema goes, to the same words.
+    post(&client, &ask_url(id), json!({ "question": "how many" })).await;
+    post(&client, &ask_url(id), json!({ "question": "how many", "tables": null })).await;
+    assert!(app.model.request(1).system.join("\n").contains("table public.stock"));
+    assert_eq!(app.model.request(1).system, app.model.request(2).system);
+    assert_eq!(app.model.request(1).user, app.model.request(2).user);
+}
+
+#[tokio::test]
+async fn tables_that_cannot_be_sent_are_refused_before_any_model_call() {
+    let app = TestApp::new();
+    let mut schema = large_schema();
+    schema.tables[1].excluded = true;
+    app.db.state.lock().unwrap().schema = Some(schema);
+    let (client, id) = app.connected("a@example.com").await;
+    let url = format!("/api/workspaces/{id}/knowledge");
+    let mut knowledge = client.get(&url).await.ok();
+    knowledge["doc"]["tables"][1]["excluded"] = json!(true);
+    assert!(client.put(&url, &knowledge).await.status.is_success());
+    // No engine either: the refusal does not wait for one.
+    app.model.state.lock().unwrap().running = false;
+    let count = "Choose 1 to 4 tables.";
+    let changed = "These tables changed. Reload the page.";
+    let five = ["a", "c", "d", "e", "a"].map(|n| format!("public.parcel_{n}"));
+
+    for (tables, message) in [
+        (json!([]), count),
+        (json!(five), count),
+        (json!(["public.nothing"]), changed),
+        (json!(["public.parcel_a", "parcel_c"]), changed),
+        (json!(["public.parcel_b"]), changed),
+    ] {
+        let reply = client.post(&ask_url(id), &json!({ "question": "qqq", "tables": tables })).await;
+
+        assert_eq!((reply.status.as_u16(), reply.code().as_str()), (400, "INVALID"), "{tables}");
+        assert_eq!(reply.json()["error"]["message"], message, "{tables}");
+    }
+    assert_eq!(app.model.calls(), 0);
+}
+
+#[tokio::test]
+async fn choosing_tables_under_a_draft_does_not_send_the_draft_back() {
+    let app = TestApp::new();
+    let (client, id) = app.connected("a@example.com").await;
+    app.model.push(sql_reply("SELECT 41"));
+    app.model.push(sql_reply("SELECT 42"));
+    app.model.push(sql_reply("SELECT 43"));
+    let first = post(&client, &ask_url(id), json!({ "question": "orders" })).await;
+    let cid = first["conversationId"].clone();
+    post(&client, &ask_url(id), json!({ "conversationId": cid, "question": "only for Pune" })).await;
+
+    let body = json!({ "conversationId": cid, "question": "only for Pune", "tables": ["public.ord_hdr"] });
+    post(&client, &ask_url(id), body).await;
+
+    assert_eq!(app.model.request(2).user, "Earlier question: orders\nEarlier SQL: SELECT 41\nQuestion: only for Pune");
+}
+
+#[tokio::test]
+async fn picked_tables_ask_the_model_also_for_a_saved_question() {
+    let app = TestApp::new();
+    app.db.state.lock().unwrap().allow_sql = true;
+    let (client, id) = app.connected("a@example.com").await;
+    app.model.push(sql_reply("SELECT 1"));
+    let first = post(&client, &ask_url(id), json!({ "question": "how many orders" })).await;
+    let url = format!("/api/workspaces/{id}/examples");
+    assert_eq!(client.post(&url, &json!({ "messageId": first["messageId"] })).await.status, 201);
+    app.model.push(sql_reply("SELECT 2"));
+
+    let body = json!({ "question": "how many orders", "tables": ["public.ord_hdr"] });
+    let again = post(&client, &ask_url(id), body).await;
+
+    assert_eq!((again["sql"].as_str(), app.model.calls()), (Some("SELECT 2"), 2));
 }

@@ -59,6 +59,8 @@ pub(crate) struct AskInput {
     notice: Option<String>,
     cloud_model: Option<String>,
     cloud_values: Option<bool>,
+    /// The tables the person picked, as "schema.table": 1 to `schema_prompt::MAX_PICKED` of them.
+    tables: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -296,14 +298,14 @@ fn typical_seconds(app: &App, model: &str) -> Result<u64, Fail> {
 /// that no view's SQL goes to the model.
 /// For a cloud model, only a turn that the same provider answered: nothing asked or written here, and no saved or
 /// hand-made SQL, leaves later (ADR 0002, rule 13).
-fn last_query(app: &App, cid: i64, to: Option<CloudProvider>) -> Result<Option<(String, String)>, Fail> {
+fn last_query(app: &App, cid: i64, to: Option<CloudProvider>, but: Option<&str>) -> Result<Option<(String, String)>, Fail> {
     let found: Option<(Option<String>, String, Option<String>)> = app
         .store
         .connect()?
         .query_row(
             "SELECT question, COALESCE(json_extract(details_json, '$.modelSql'), sql), model FROM messages
-             WHERE conversation_id=?1 AND sql<>'' ORDER BY id DESC LIMIT 1",
-            [cid],
+             WHERE conversation_id=?1 AND sql<>'' AND (?2 IS NULL OR question IS NOT ?2) ORDER BY id DESC LIMIT 1",
+            (cid, but),
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
@@ -717,6 +719,18 @@ pub(crate) fn run_state(app: &App, wid: i64) -> Result<Vec<Value>, Fail> {
         .ok_or_else(Fail::not_found)
 }
 
+/// Picked tables must be tables of the stored knowledge that are in use; else nothing is sent.
+fn check_picked(doc: &KnowledgeModel, names: &[String]) -> Result<(), Fail> {
+    if !(1..=schema_prompt::MAX_PICKED).contains(&names.len()) {
+        return Err(Fail::invalid("Choose 1 to 4 tables."));
+    }
+    let in_use = |name: &String| doc.tables.iter().any(|t| !t.excluded && schema_prompt::table_name(t) == *name);
+    if !names.iter().all(in_use) {
+        return Err(Fail::invalid("These tables changed. Reload the page."));
+    }
+    Ok(())
+}
+
 /// A question as it is kept: trimmed. The one rule for its length, asked or typed in with its SQL.
 pub(crate) fn typed_question(question: &str) -> Result<&str, Fail> {
     let question = question.trim();
@@ -754,6 +768,10 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     let (_, mut doc) = sources::load(&app, wid)?;
     // The model is told of nothing the guard would not know.
     sources::narrow(&mut doc, &catalog);
+    let picked = input.tables.as_deref();
+    if let Some(names) = picked {
+        check_picked(&doc, names)?;
+    }
     let settings = WorkspaceSettings::load(&app.store.connect()?, wid)?;
     let to_cloud = source(&app, &settings)?;
     let values = settings.share_data_values && (to_cloud.is_none() || settings.share_data_values_cloud);
@@ -772,9 +790,11 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     };
     let questions: Vec<&str> = turns.iter().map(|turn| turn.question.as_str()).chain([question]).collect();
     let asked_before = turns.iter().any(|turn| turn.status == "clarify");
-    // A saved question needs no engine. A reply to the app's own question is a choice, and is not looked up.
+    // A saved question needs no engine. A reply to the app's own question is a choice, and is not looked up; nor is a
+    // question with picked tables, which asks the model.
     let mut saved_broken = false;
-    if turns.last().is_none_or(|turn| turn.status != "clarify")
+    if picked.is_none()
+        && turns.last().is_none_or(|turn| turn.status != "clarify")
         && let Some(found) = examples::find(&app, wid, question)?
     {
         match saved_answer(&target, &claim, input.conversation_id, question, found).await? {
@@ -799,7 +819,11 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     let model = answerer(&app, to_cloud).await.map_err(|error| engine_fail(&app, error, owner));
     let send = model.as_ref().map(|m| m.send_tables).unwrap_or_default();
     let offered = if app.offer_views || model.as_ref().is_ok_and(|m| m.send_views) { usable.as_slice() } else { &[] };
-    let chosen = match schema_prompt::select(&doc, offered, &questions, asked_before, schema_prompt::BUDGET, send) {
+    let choice = match picked {
+        Some(names) => schema_prompt::select_picked(&doc, offered, &questions, names, schema_prompt::BUDGET, send),
+        None => schema_prompt::select(&doc, offered, &questions, asked_before, schema_prompt::BUDGET, send),
+    };
+    let chosen = match choice {
         schema_prompt::Choice::Send(chosen) => chosen,
         schema_prompt::Choice::Ask(options) => {
             let mut response = AskResponse { status: "clarify", question: ABOUT.into(), options, ..Default::default() };
@@ -827,14 +851,17 @@ pub(crate) async fn ask(State(app): State<Shared>, Owned { user, wid, session }:
     let live = claim.live.clone();
     live.typical_seconds.store(typical_seconds(&app, &model.name)?, Relaxed);
 
+    // Asked again with picked tables, the same question is not its own earlier one: its answer used other tables.
+    let again = picked.map(|_| question);
     let earlier = match input.conversation_id {
-        Some(cid) => last_query(&app, cid, provider)?,
+        Some(cid) => last_query(&app, cid, provider, again)?,
         None => None,
     };
     // The question the app asked back about goes to a provider only when it was asked for that provider.
     let asked_back = turns
         .last()
         .filter(|turn| turn.status == "clarify" && may_go(Some(&turn.model), provider))
+        .filter(|turn| again != Some(turn.question.as_str()))
         .map(|turn| turn.question.as_str());
     let kind = target.database.kind();
     let dialect = match kind {
