@@ -61,4 +61,6 @@ On the Mac (2027-01-01), throw-away PostgreSQL 16 (256 MB, data and temporary fi
 
 Earlier: row counts and content checksums of the five tables and the view equal those of `../shop/postgres.sql`; `dbsc_ro` reads, and writes and table creation are refused.
 
-Not proven: anything on the server; a real certificate; a rate limit in front of the app; the whole compose stack.
+On the server (2027-01-01): the stack runs with a real certificate, the rate limit in front of the app answers 429 under a burst, and `prepare.py` gave the owner's workspace 9 saved questions; a second run changed nothing.
+
+Not proven: that the app sees each visitor's own address when several clients connect; outbound refusal from inside the app container on the server (proven only locally); model memory and speed on the server's processor type.

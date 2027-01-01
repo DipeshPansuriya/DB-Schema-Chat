@@ -1,6 +1,6 @@
 # ADR 0005: A hosted demo on the Hostinger server
 
-Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Not deployed yet; progress is in PLAN.md 13.
+Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Phase A is live at the demo address (2027-01-01). Phase B now uses a small model by the owner's choice, without waiting for a bigger server; it is in build, not deployed. Progress is in PLAN.md 13.
 
 **Answer first:** run the demo as its own small stack (app, sample PostgreSQL, later its own Ollama from the image the server already has). Do not use the Ollama container already on the server, used by another app. A live model does **not** fit the deployment rules' memory rule on the chosen server: the smallest model needs about 2 GB (measured peak 1555 MiB) on top of the app and database, which is more than the rule leaves. So release in two phases: **A**, saved questions with no model (fits); **B**, the model, after the server is bigger.
 
@@ -198,7 +198,7 @@ The conditions that must all be true before the address is public are:
 - the server's Docker Engine is 28 or later and its Compose 2.26 or later, for the closed networks and the split mounts;
 - the proxy passes the real client address (the condition in section 3).
 
-Still not built or proven: an image of the current code, the stack on the server, and a check in a browser.
+Status, 2027-01-01: the image is published, the stack runs on the server, and it was checked over https and in a browser (8 checks passed, 3 failed; fixes are in build). Still not proven on the server: that the app sees each visitor's own address when several clients connect (one client was used), and that outbound traffic is refused from inside the app container (proven only locally).
 
 **Out of scope for a demo:** open sign-up, mail, password recovery by mail, two-factor sign-in, backups, high availability, real customer data, cloud models (parked, ADR 0002 section 12).
 
