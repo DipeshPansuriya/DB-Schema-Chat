@@ -181,3 +181,10 @@ fn the_tick_of_do_not_use_says_in_sight_that_it_does_not_protect_the_data() {
     assert!(row.contains("info(leftOutNote())"));
     assert_eq!(APP_JS.matches("= useRow(").count(), 2);
 }
+
+#[test]
+fn undo_sends_back_the_whole_document_of_before_with_the_current_version() {
+    let saving = part("const send = wanted => {", "const many = doc.tables.length");
+    assert!(saving.contains("{ version: current, doc: next }") && saving.contains("await send(() => before);"));
+    assert!(saving.contains("const next = structuredClone(doc);"));
+}
