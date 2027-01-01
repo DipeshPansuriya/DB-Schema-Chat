@@ -650,3 +650,20 @@ async fn a_schema_file_name_is_cleaned_wherever_it_is_kept() {
     assert_eq!(client.get(&format!("/api/workspaces/{wid}")).await.ok()["schemaFile"], "shop.sql");
     assert_eq!(knowledge(&client, wid).await["doc"]["tables"][0]["file"], "shop.sql");
 }
+
+#[tokio::test]
+async fn mode_add_keeps_the_stored_rule_about_the_case_of_names() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    put_file(&client, wid, "sqlserver", b"CREATE TABLE a (id int);").await.ok();
+    // As left by a connection that was read and then removed.
+    let db = app.store.connect().unwrap();
+    db.execute("UPDATE catalog SET doc_json=json_set(doc_json, '$.caseSensitive', json('true'))", []).unwrap();
+
+    add_file(&client, wid, "sqlserver", "CREATE TABLE b (id int);").await.ok();
+
+    let rule = "SELECT COUNT(*) FROM catalog WHERE json_type(doc_json, '$.caseSensitive')='true' \
+                AND json_array_length(doc_json, '$.tables')=2";
+    assert_eq!(count(&app, rule), 1);
+}

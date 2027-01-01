@@ -110,6 +110,13 @@ fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8
             (found, report, (0, 0))
         }
     };
+    let mut catalog = serde_json::to_value(&found)?;
+    // The database's rule about the case of names is kept beside the tables, and more tables do not change it.
+    if let Some(json) = &before
+        && let Some(rule) = serde_json::from_str::<serde_json::Value>(json)?.get("caseSensitive")
+    {
+        catalog["caseSensitive"] = rule.clone();
+    }
     let writing = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let there: bool = writing.query_row("SELECT EXISTS(SELECT 1 FROM workspaces WHERE id=?1)", [wid], |r| r.get(0))?;
     if !there {
@@ -124,7 +131,7 @@ fn store(app: &App, wid: i64, kind: DbKind, add: bool, name: &str, content: &[u8
         "INSERT INTO catalog(workspace_id, doc_json, read_at, source, file_name) VALUES(?1, ?2, ?3, 'file', ?4)
          ON CONFLICT(workspace_id) DO UPDATE SET doc_json=excluded.doc_json, read_at=excluded.read_at,
            source=excluded.source, file_name=excluded.file_name",
-        (wid, serde_json::to_string(&found)?, &read_at, (!name.is_empty()).then_some(&name)),
+        (wid, serde_json::to_string(&catalog)?, &read_at, (!name.is_empty()).then_some(&name)),
     )?;
     let (version, existing) = sources::load_from(&writing, wid)?;
     let (merged, summary) = merge(existing, found);
