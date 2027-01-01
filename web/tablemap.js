@@ -10,8 +10,9 @@ const tableMapOrder = (a, b) => a.name.localeCompare(b.name) || a.schema.localeC
 
 // A copy of what is saved, so that an edit on the screen that is not saved does not reach the map.
 function tableMapData(doc) {
-  const tables = doc.tables.map(({ schema, name, meaning, excluded }) => ({ schema, name, meaning, excluded }));
-  const joins = doc.joins.map(({ from, to, origin, confirmed, excluded }) => ({ from, to, origin, confirmed, excluded }));
+  const tables = doc.tables.map(({ schema, name, meaning, excluded, columns }) => ({ schema, name, meaning, excluded,
+    columns: columns?.map(c => ({ name: c.name, type: c.type, pk: c.pk })) }));
+  const joins = doc.joins.map(({ from, to, origin, confirmed, excluded, kind }) => ({ from, to, origin, confirmed, excluded, kind }));
   // Worked out here once; the map then reads only the joins of the table it shows.
   const { all, of } = mapResolve(joins, tables);
   const schemas = new Set([...tables, ...all.flatMap(j => [j.from, j.to])].map(t => t.schema));

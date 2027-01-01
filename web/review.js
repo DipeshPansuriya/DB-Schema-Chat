@@ -535,17 +535,36 @@ async function review(view, id) {
     const box = el('dialog', { className: 'yt-all', ariaLabel: 'All links' });
     const start = () => data.tables.find(t => t.schema === doc.tables[picked].schema && t.name === doc.tables[picked].name) ?? null;
     let data = tableMapData(doc);
-    const map = diagram(data, start);
-    const rows = el('div', {});
+    const rows = el('div', { className: 'yt-all-links' });
+    let only = null; // what was pressed on the picture: { table } or { joins }
+    const map = diagram(data, start, (what, itself) => {
+      // On a phone the links come first and all of them stay until something is pressed.
+      if (itself && phone.matches) return;
+      only = what && (what.joins ? { joins: what.joins } : { table: data.tables.indexOf(what.table) });
+      fill();
+      rows.scrollTop = 0;
+      if (what && phone.matches) rows.scrollIntoView({ block: 'nearest' });
+    });
     const title = el('h2', {});
     const close = () => box.close();
     const cross = button('', 'ghost popup-x', 'close', close);
     cross.ariaLabel = 'Close';
     const fill = () => {
       title.textContent = `All links (${groups.length})`;
-      rows.replaceChildren(problem ? formError(problem) : '', groups.length
-        ? linkRows(groups.map(group => ({ group, side: 'up', far: group.to })), 'all')
-        : el('p', { className: 'muted' }, 'No links found.'));
+      const all = groups.map(group => ({ group, side: 'up', far: group.to }));
+      const table = only && doc.tables[only.table];
+      const picked = table ? linksOf(groups, table) : only?.joins ? all.filter(l => l.group.joins.some(at => only.joins.includes(at))) : all;
+      // A link that is gone leaves all of them.
+      const some = !!table || (!!only && picked.length > 0);
+      const every = some && button('Show all links', 'small', null, () => {
+        only = null;
+        fill();
+      });
+      rows.replaceChildren(problem ? formError(problem) : '',
+        some ? el('div', { className: 'yt-row' }, el('h3', {}, table ? `Links of ${nameOf(table)} (${picked.length})` : 'This link'),
+          el('span', { className: 'grow' }), every) : '',
+        picked.length || some ? linkRows(some ? picked : all, 'all') : el('p', { className: 'muted' }, 'No links found.'),
+        table && !picked.length ? el('p', { className: 'muted' }, 'No links to other tables.') : '');
     };
     redrawAll = () => {
       fill();

@@ -1,16 +1,18 @@
-// The diagram of all tables, the second view of the table map card (tablemap.js calls diagram(data, start); map.js draws).
-// `data` is what tableMapData() keeps, `start` gives the table picked on the screen. Returns { node, show(table), redraw(data) }.
+// The map of all tables (review.js shows it in "See all links"): each table a box with its columns, each link a line from
+// column to column. `data` is what tableMapData() keeps, `start` gives the table picked on the screen. `onPick` is told what
+// was pressed: { table }, { joins } (their places in the document) or null, and with
+// `true` that the map itself picked where to start. Returns { node, redraw(data) }.
 
 // ---- diagram ----
 // The functions from here to diagram() only work things out, so that they can be run without a page.
 const diagramLimit = 100; // tables drawn at most
-const diagramListed = 50; // joins written under one table in the list
-const diagramBox = { w: 160, h: 28, across: 72, down: 20, edge: 24 };
+const diagramAll = 12; // up to this many tables, a box lists every column; more, only its keys and link columns
+const diagramBox = { w: 280, head: 34, row: 28, across: 150, down: 24, edge: 24, most: 14 };
+const diagramStack = 12; // boxes under one another; a longer column goes on in the next one
 const diagramKinds = ['map-solid', 'map-guess', 'map-wrong'];
 const diagramClosest = 2; // screen pixels for one of the picture, at the most
 const diagramStep = 1.25; // one press of a zoom button or key
 const diagramReadable = 0.75; // below this share of full size the names cannot be read
-const diagramSide = 800; // room for the list beside the picture
 
 // The tables the filters leave. `near` also shows the tables one join away from them. Only the joins of the tables
 // that are left are read, and none when there are too many of them to draw.
@@ -36,13 +38,18 @@ function diagramLinks(data, tables) {
   const at = new Map(tables.map((t, i) => [t, i]));
   const links = new Map();
   tables.forEach((table, a) => {
-    for (const { join, from, to } of data.of.get(table) ?? []) {
+    for (const entry of data.of.get(table) ?? []) {
+      const { join, from, to } = entry;
       // Each join is met here once more at its other table; it is taken at the one that holds the key.
       if (from.table !== table || !at.has(to.table)) continue;
       const b = at.get(to.table);
       const key = a * tables.length + b;
       if (!links.has(key)) links.set(key, { a, b, pairs: [] });
-      links.get(key).pairs.push({ text: `${from.column} → ${to.column}`, ...mapJoin(join) });
+      // "One" at both ends when the link says so, or its column is the whole key of its table.
+      const keys = table.columns?.filter(c => c.pk) ?? [];
+      const one = join.kind === 'one-to-one' || (keys.length === 1 && keys[0].name === from.column);
+      links.get(key).pairs.push({ from: from.column, to: to.column, text: `${from.column} → ${to.column}`, one, at: entry.at,
+        ...mapJoin(join) });
     }
   });
   return [...links.values()].sort((x, y) => x.a - y.a || x.b - y.b).map(link => {
@@ -96,14 +103,36 @@ function diagramColumns(count, links) {
   return column;
 }
 
+// The columns written in a table's box: all of them, or only its keys and the columns a link starts or ends at.
+function diagramRows(data, table, all) {
+  const ends = new Set();
+  for (const { from, to } of data.of.get(table) ?? []) {
+    if (from.table === table) ends.add(from.column);
+    if (to.table === table) ends.add(to.column);
+  }
+  const columns = table.columns ?? [];
+  const wanted = c => c.pk || ends.has(c.name);
+  const shown = all && columns.length <= diagramBox.most ? columns : columns.filter(wanted);
+  const rows = shown.map(c => ({ name: c.name, type: c.type ?? '', kind: c.pk ? 'key' : ends.has(c.name) ? 'link' : '' }));
+  if (all && shown.length < columns.length) rows.push({ name: `+${columns.length - shown.length} more columns`, type: '', kind: 'rest' });
+  return rows;
+}
+
 // The places of the boxes and lines for `tables` (sorted by name): columns by the direction of the keys, each column in
-// the order of the tables referred to, and the tables without any join in a grid below. The same input gives the same
-// picture, and no box lies over another.
+// the order of the tables referred to, and the tables without any join in a grid below. Each pair of columns has its own
+// line, from row to row. The same input gives the same picture, and no box lies over another.
 function diagramLayout(data, tables) {
-  const { w, h, across, down, edge } = diagramBox;
+  const { w, head, row, across, down, edge } = diagramBox;
   const links = diagramLinks(data, tables);
   const column = diagramColumns(tables.length, links);
   const alone = tables.map(t => !data.of.get(t)?.length);
+  // A table that only is referred to stands just left of the first that refers to it, so that the lines stay short.
+  const drawn = links.filter(l => l.a !== l.b && l.line !== 'map-wrong');
+  const refers = new Set(drawn.map(l => l.a));
+  tables.forEach((_, i) => {
+    const users = drawn.filter(l => l.b === i).map(l => column[l.a]);
+    if (!refers.has(i) && users.length) column[i] = Math.max(0, Math.min(...users) - 1);
+  });
   const columns = [];
   tables.forEach((_, i) => {
     if (!alone[i]) (columns[column[i]] ??= []).push(i);
@@ -111,100 +140,94 @@ function diagramLayout(data, tables) {
   const targets = tables.map(() => []);
   for (const { a, b } of links) if (column[b] < column[a]) targets[a].push(b);
 
-  const boxes = tables.map((table, i) => ({ table, name: tableMapName(data, table), x: 0, y: 0, w, h, at: i }));
+  const every = tables.length <= diagramAll;
+  const boxes = tables.map((table, i) => {
+    const rows = diagramRows(data, table, every);
+    return { table, name: tableMapName(data, table), x: 0, y: 0, w, h: head + rows.length * row, rows, at: i };
+  });
   let bottom = edge;
-  let placedColumns = 0;
+  const stacks = [];
   // A column can be empty when a table in it was filtered to the grid below; it takes no room.
-  for (const list of columns) {
-    if (!list) continue;
-    const place = new Map(list.map(i => {
+  for (const whole of columns) {
+    if (!whole) continue;
+    const place = new Map(whole.map(i => {
       const ys = targets[i].map(j => boxes[j].y);
-      return [i, ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : 0];
+      return [i, ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : Number.MAX_SAFE_INTEGER];
     }));
-    list.sort((x, y) => place.get(x) - place.get(y) || x - y);
-    list.forEach((i, row) => {
-      boxes[i].x = edge + placedColumns * (w + across);
-      boxes[i].y = edge + row * (h + down);
-    });
-    bottom = Math.max(bottom, edge + list.length * (h + down) - down);
-    placedColumns++;
+    whole.sort((x, y) => place.get(x) - place.get(y) || x - y);
+    for (let from = 0; from < whole.length; from += diagramStack) {
+      const list = whole.slice(from, from + diagramStack);
+      let y = edge;
+      for (const i of list) {
+        boxes[i].x = edge + stacks.length * (w + across);
+        boxes[i].y = y;
+        y += boxes[i].h + down;
+      }
+      stacks.push({ list, end: y - down });
+      bottom = Math.max(bottom, y - down);
+    }
   }
+  // The shorter columns stand in the middle of the tallest.
+  for (const { list, end } of stacks) for (const i of list) boxes[i].y += Math.round((bottom - end) / 2);
 
-  let width = placedColumns ? 2 * edge + placedColumns * (w + across) - across : 0;
+  const placed = stacks.length;
+  let width = placed ? 2 * edge + placed * (w + across) - across : 0;
   const heads = [];
   const grid = tables.flatMap((_, i) => (alone[i] ? [i] : []));
   if (grid.length) {
-    const top = placedColumns ? bottom + 2 * down : edge;
-    const inRow = Math.max(placedColumns ? 1 : 0, Math.floor((width - 2 * edge + down) / (w + down)),
-      Math.min(5, grid.length));
-    heads.push({ x: edge, y: top, text: 'No joins' });
-    grid.forEach((i, n) => {
-      boxes[i].x = edge + (n % inRow) * (w + down);
-      boxes[i].y = top + 12 + Math.floor(n / inRow) * (h + down);
-    });
-    bottom = boxes[grid.at(-1)].y + h;
+    let y = (placed ? bottom + 2 * down : edge) + 12;
+    const inRow = Math.max(placed ? 1 : 0, Math.floor((width - 2 * edge + down) / (w + down)), Math.min(4, grid.length));
+    heads.push({ x: edge, y: y - 12, text: 'No joins' });
+    for (let from = 0; from < grid.length; from += inRow) {
+      const line = grid.slice(from, from + inRow);
+      line.forEach((i, n) => {
+        boxes[i].x = edge + n * (w + down);
+        boxes[i].y = y;
+      });
+      bottom = y + Math.max(...line.map(i => boxes[i].h));
+      y = bottom + down;
+    }
     width = Math.max(width, 2 * edge + inRow * (w + down) - down);
   }
 
+  const rowAt = (box, name) => {
+    const at = box.rows.findIndex(r => r.name === name);
+    return box.y + (at < 0 ? head / 2 : head + at * row + row / 2);
+  };
   const lines = links.map(link => {
     const from = boxes[link.a];
     const to = boxes[link.b];
-    const [start, end] = [from.y + h / 2, to.y + h / 2];
-    let points;
-    if (link.a === link.b) {
+    const pairs = link.pairs.map(pair => {
+      const [start, end] = [rowAt(from, pair.from), rowAt(to, pair.to)];
       const right = from.x + w;
-      points = [[right, from.y + 6], [right + 14, from.y + 6], [right + 14, from.y + h - 6], [right, from.y + h - 6]];
-    } else if (from.x > to.x) {
-      points = [[from.x, start], [from.x - across / 2, start], [to.x + w + across / 2, end], [to.x + w, end]];
-    } else if (from.x < to.x) {
-      points = [[from.x + w, start], [from.x + w + across / 2, start], [to.x - across / 2, end], [to.x, end]];
-    } else {
-      // The same column, in a circle of keys: round by the right side.
-      const side = from.x + w + across / 3;
-      points = [[from.x + w, start], [side, start], [side, end], [to.x + w, end]];
-    }
-    return { a: link.a, b: link.b, line: link.line, pairs: link.pairs, points };
+      let points;
+      if (link.a !== link.b && from.x > to.x) {
+        points = [[from.x, start], [from.x - across / 2, start], [to.x + w + across / 2, end], [to.x + w, end]];
+      } else if (from.x < to.x) {
+        points = [[right, start], [right + across / 2, start], [to.x - across / 2, end], [to.x, end]];
+      } else {
+        // The same column (a circle of keys) or the same table: round by the right side.
+        const side = right + across / 3;
+        points = [[right, start], [side, start], [side, end], [to.x + w, end]];
+      }
+      return { ...pair, points };
+    });
+    return { a: link.a, b: link.b, line: link.line, pairs, points: pairs[0].points };
   });
 
   return { width, height: bottom + edge, boxes, lines, heads };
 }
 
-// What stands out when the table at `chosen` is chosen: it, its lines and their other ends, and the columns written
-// over each of those.
+// What stands out when the table at `chosen` is chosen: it, its lines and their other ends.
 function diagramMarks(picture, chosen) {
   const boxes = new Set([chosen]);
   const lines = new Set();
-  const words = new Map();
   picture.lines.forEach((line, i) => {
     if (line.a !== chosen && line.b !== chosen) return;
-    const far = line.a === chosen ? line.b : line.a;
     lines.add(i);
-    boxes.add(far);
-    if (!words.has(far)) words.set(far, []);
-    words.get(far).push(...line.pairs.map(p => (p.word === 'foreign key' ? p.text : `${p.text}, ${p.word}`)));
+    boxes.add(line.a).add(line.b);
   });
-  const labels = [...words].map(([at, all]) => {
-    const box = picture.boxes[at];
-    return { x: box.x + box.w / 2, y: box.y - 5, room: box.w, text: all.length > 1 ? `${all[0]} +${all.length - 1}` : all[0] };
-  });
-  return { boxes, lines, labels };
-}
-
-// The same facts as the picture: each shown table with its joins, also those to tables that are not drawn.
-function diagramList(data, tables) {
-  const shown = new Set(tables);
-  return tables.map(table => {
-    const all = data.of.get(table) ?? [];
-    const joins = all.slice(0, diagramListed).map(({ join, from, to }) => {
-      const out = from.table === table;
-      const far = out ? to : from;
-      const how = `${from.column} → ${to.column}, ${mapJoin(join).word}`;
-      if (from.table === to.table) return `refers to itself: ${how}`;
-      const note = !far.table ? ' (not stored)' : !shown.has(far.table) ? ' (not shown)' : '';
-      return `${out ? 'refers to' : 'referred to by'} ${tableMapName(data, far)}${note}: ${how}`;
-    });
-    return { table, name: tableMapName(data, table), excluded: !!table.excluded, joins, more: all.length - joins.length };
-  });
+  return { boxes, lines };
 }
 
 const diagramSay = (tables, joins) => `${tables} ${tables === 1 ? 'table' : 'tables'} and ${joins} `
@@ -274,12 +297,12 @@ function diagramStart(area, frame, box) {
 }
 // ---- end of diagram ----
 
-function diagram(data, start) {
+function diagram(data, start, onPick) {
   let shown = null; // what diagramShown() gave
   let picture = null;
   let chosen = null; // a table
+  let chosenLine = null; // its place in picture.lines; not both
   let svg = null;
-  let items = new Map(); // table -> its button in the list
   let view = null; // the part of the picture in sight; null means the whole of it, fitted
   let fresh = true; // drawn and not yet seen: where it starts is still to be chosen
   let wide = false;
@@ -288,30 +311,35 @@ function diagram(data, start) {
   const [schemaRow, schema] = select('Schema', [['', 'All schemas']], '');
   const [searchRow, search] = field('Search tables', { type: 'search', autocomplete: 'off', placeholder: 'Table name' });
   const [nearRow, near] = check('Also show the tables they join to', false);
-  const status = el('p', { role: 'status', className: 'muted' });
-  const about = el('p', { className: 'muted', id: 'diagram-about' },
-    'Solid line: foreign key or confirmed. Dashed: guess. Dotted: marked wrong. '
-    + 'The arrow points at the table referred to.');
-  const hint = el('p', { className: 'muted', id: 'diagram-hint' },
-    'Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms.');
+  const status = el('p', { role: 'status', className: 'muted diagram-status' });
+  const help = info(['Solid line: foreign key or confirmed. Dashed: guess. A link marked wrong is not drawn. '
+    + 'A crow\'s foot marks the many end, two bars the one end. Press a table or a line to read its links.',
+  'Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms.']);
+  help.lastChild.id = 'diagram-about';
   const frame = el('div', { className: 'diagram-frame' });
   // The buttons work from the view as it stands.
-  const tool = (label, key) => button(label, 'small', null, () => turn((now, area, size) => diagramKey(now, key, area, size)));
+  const tool = (sign, label, press) => {
+    const node = button(sign, 'small diagram-tool', null, press);
+    node.ariaLabel = label;
+    node.title = label;
+    return node;
+  };
+  const zoom = key => () => turn((now, area, size) => diagramKey(now, key, area, size));
+  const fit = tool('Fit', 'Fit', () => {
+    view = null;
+    fresh = false;
+    look();
+  });
   const tools = el('div', { className: 'diagram-tools', role: 'group', ariaLabel: 'Zoom' },
-    tool('Zoom in', '+'), tool('Zoom out', '-'), button('Fit', 'small', null, () => {
-      view = null;
-      fresh = false;
-      look();
-    }));
-  const canvas = el('div', { className: 'diagram-canvas' }, tools, frame, hint, about);
+    tool('+', 'Zoom in', zoom('+')), tool('−', 'Zoom out', zoom('-')), fit);
+  const canvas = el('div', { className: 'diagram-canvas' }, frame);
   const opener = button('Show diagram', 'small', null, () => {
     open = !open;
     place();
   });
-  const list = el('ul', { className: 'diagram-list', ariaLabel: 'Tables shown' });
-  const body = el('div', { className: 'diagram-body' }, opener, canvas, list);
+  const body = el('div', { className: 'diagram-body' }, opener, canvas);
   const node = el('div', { className: 'diagram' },
-    el('div', { className: 'diagram-filters' }, schemaRow, searchRow, nearRow), status, body);
+    el('div', { className: 'diagram-filters' }, schemaRow, searchRow, nearRow, status, tools, help), body);
 
   const chosenAt = () => picture.boxes.findIndex(b => b.table === chosen);
   // The size of the picture's element, null while it is not on the screen.
@@ -319,74 +347,82 @@ function diagram(data, start) {
     const rect = svg?.getBoundingClientRect();
     return rect?.width && rect.height ? rect : null;
   };
+  const now = area => (view ? { ...view, h: view.w * area.height / area.width } : diagramFit(picture, area));
 
   // Puts the view into the viewBox.
   function look() {
-    const now = size();
-    if (!now) return;
+    const area = size();
+    if (!area) return;
     if (fresh) {
       fresh = false;
       // Too big to read fitted: it starts on the picked table, with the tables it joins to standing out.
       const table = chosen ?? start?.();
       const box = picture.boxes.find(b => b.table === table) ?? picture.boxes[0];
-      view = diagramStart(picture, now, box);
+      view = diagramStart(picture, area, box);
       if (view) {
+        // No room is wasted left of the picture or above it.
+        view = { ...view, x: Math.max(view.x, 0), y: Math.max(view.y, 0) };
         chosen = box.table;
+        chosenLine = null;
         mark();
+        onPick?.({ table: chosen }, true);
       }
     }
-    const { x, y, w, h } = view ? { ...view, h: view.w * now.height / now.width } : diagramFit(picture, now);
+    const { x, y, w, h } = now(area);
     svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
   }
 
   function turn(change) {
-    const now = size();
-    if (!now) return;
-    const from = view ? { ...view, h: view.w * now.height / now.width } : diagramFit(picture, now);
-    view = change(from, picture, now) ?? view;
+    const area = size();
+    if (!area) return;
+    view = change(now(area), picture, area) ?? view;
     look();
   }
 
-  const toChosen = () => {
-    const box = picture && chosen && picture.boxes[chosenAt()];
-    if (box) turn((now, area, frameSize) => diagramCentre(now, box, area, frameSize));
-  };
-
-  // Wide, the picture stands beside the list; narrow, it is opened with a button, and the page scrolls round it.
+  // Wide, the picture is shown at once; narrow, it is opened with a button, and the page scrolls round it.
   function place() {
     opener.hidden = wide;
     opener.textContent = open ? 'Hide diagram' : 'Show diagram';
     opener.setAttribute('aria-expanded', String(open));
     canvas.hidden = !wide && !open;
+    tools.hidden = canvas.hidden;
     look();
   }
 
-  // The chosen table's lines and neighbours stand out and the rest fade.
+  // The chosen table's or line's ends stand out and the rest fade.
   function mark() {
-    for (const [table, press] of items) press.setAttribute('aria-pressed', String(table === chosen));
     if (!svg) return;
     const at = chosenAt();
-    const marks = at < 0 ? null : diagramMarks(picture, at);
+    const line = picture.lines[chosenLine];
+    const marks = line ? { lines: new Set([chosenLine]), boxes: new Set([line.a, line.b]) }
+      : at < 0 ? null : diagramMarks(picture, at);
     svg.classList.toggle('diagram-picked', !!marks);
     svg.querySelectorAll('.map-line').forEach((n, i) => n.classList.toggle('diagram-on', !!marks?.lines.has(i)));
     svg.querySelectorAll('.map-box').forEach((n, i) => {
       n.classList.toggle('diagram-on', !!marks?.boxes.has(i));
       n.classList.toggle('map-middle', i === at);
+      n.setAttribute('aria-pressed', String(i === at));
     });
-    svg.querySelector('.diagram-words').replaceChildren(...(marks?.labels ?? [])
-      .map(l => resultsLabel(l.x, l.y, 'middle', l.text, l.room)));
   }
 
   function choose(table) {
     chosen = table === chosen ? null : table;
+    chosenLine = null;
     mark();
-    if (!chosen) {
+    if (chosen) {
+      const ends = tableMapNear(data, chosen);
+      status.textContent = tableMapSay(tableMapName(data, chosen), ends.parents.length, ends.children.length);
+    } else {
       status.textContent = 'No table chosen.';
-      return;
     }
-    const near = tableMapNear(data, chosen);
-    status.textContent = tableMapSay(tableMapName(data, chosen), near.parents.length, near.children.length);
-    toChosen();
+    onPick?.(chosen ? { table: chosen } : null);
+  }
+
+  function chooseLine(i) {
+    chosen = null;
+    chosenLine = i;
+    mark();
+    onPick?.({ joins: picture.lines[i].pairs.map(p => p.at) });
   }
 
   // Drag with the mouse or a finger, zoom with two fingers, the wheel with Ctrl or Command, and the keys.
@@ -406,13 +442,13 @@ function diagram(data, start) {
     target.addEventListener('pointermove', event => {
       const old = points.get(event.pointerId);
       if (!old) return;
-      const now = at(event);
+      const here = at(event);
       // A press that shakes a little is still a press.
-      if (!dragged && points.size === 1 && Math.hypot(now.x - old.x, now.y - old.y) < 5) return;
+      if (!dragged && points.size === 1 && Math.hypot(here.x - old.x, here.y - old.y) < 5) return;
       dragged = true;
       target.setPointerCapture(event.pointerId);
       const before = [...points.values()];
-      points.set(event.pointerId, now);
+      points.set(event.pointerId, here);
       turn((from, area, frameSize) => diagramGesture(from, before, [...points.values()], area, frameSize));
     });
     target.addEventListener('pointerup', lift);
@@ -433,33 +469,86 @@ function diagram(data, start) {
     }, { passive: false });
     target.addEventListener('keydown', event => {
       if (event.ctrlKey || event.metaKey || event.altKey) return; // the browser's own keys
-      if (event.key === 'Escape' && chosen) {
+      if (event.key === 'Escape' && (chosen || chosenLine !== null)) {
         event.preventDefault();
+        chosenLine = null;
         choose(chosen);
         return;
       }
-      const now = size();
-      if (!now || !diagramKey(diagramFit(picture, now), event.key, picture, now)) return;
+      const area = size();
+      if (!area || !diagramKey(diagramFit(picture, area), event.key, picture, area)) return;
       event.preventDefault();
-      turn((from, area, frameSize) => diagramKey(from, event.key, area, frameSize));
+      turn((from, whole, frameSize) => diagramKey(from, event.key, whole, frameSize));
     });
+  }
+
+  function lineNode(line, i) {
+    const group = resultsSvg('g', { class: `map-line ${line.line}` });
+    for (const pair of line.pairs) {
+      if (pair.line === 'map-wrong') continue;
+      const [a, p, q, b] = pair.points;
+      const d = `M${a}C${p} ${q} ${b}`;
+      group.append(
+        resultsSvg('path', { d }),
+        resultsSvg('path', { class: 'map-head', d: linkMark({ x: a[0], y: a[1], dir: Math.sign(p[0] - a[0]), many: !pair.one }) }),
+        resultsSvg('path', { class: 'map-head', d: linkMark({ x: b[0], y: b[1], dir: Math.sign(q[0] - b[0]), many: false }) }),
+        resultsLabel(a[0] + 22 * Math.sign(p[0] - a[0]), a[1] - 9, 'middle', pair.one ? '1' : 'many', 60),
+        resultsLabel(b[0] + 22 * Math.sign(q[0] - b[0]), b[1] - 9, 'middle', '1', 60),
+        resultsSvg('path', { class: 'diagram-hit', d }));
+    }
+    group.addEventListener('click', () => chooseLine(i));
+    return group;
+  }
+
+  function boxNode(b, i) {
+    const { head, row } = diagramBox;
+    const group = mapBox(b.x, b.y, b.w, b.h, [], '');
+    group.setAttribute('role', 'button');
+    group.setAttribute('tabindex', 0);
+    group.setAttribute('aria-label', `${b.name}: show its links`);
+    const title = resultsLabel(b.x + 12, b.y + 22, 'start', b.name, (b.w - 24) * .86);
+    title.setAttribute('class', 'diagram-name');
+    group.append(resultsSvg('path', { class: 'diagram-head', d: `M${b.x} ${b.y + head}v${6 - head}q0 -6 6 -6h${b.w - 12}q6 0 6 6v${head - 6}z` }), title);
+    b.rows.forEach((column, n) => {
+      const top = b.y + head + n * row;
+      group.append(resultsSvg('path', { class: 'diagram-rule', d: `M${b.x} ${top}h${b.w}` }));
+      if (yourTablesIcons[column.kind]) {
+        group.append(resultsSvg('path', { class: 'diagram-sign', d: yourTablesIcons[column.kind],
+          transform: `translate(${b.x + 8} ${top + 7}) scale(.6)` }));
+      }
+      const name = resultsLabel(b.x + 28, top + 19, 'start', column.name, (column.type ? b.w - 150 : b.w - 36) * .86);
+      const type = resultsLabel(b.x + b.w - 10, top + 19, 'end', column.type, 112);
+      type.setAttribute('class', 'diagram-type');
+      group.append(name, column.type && type);
+    });
+    group.addEventListener('click', () => choose(b.table));
+    group.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      choose(b.table);
+    });
+    // Reached by the keyboard out of sight, it is brought into the middle.
+    group.addEventListener('focus', () => {
+      const area = size();
+      if (!area || !group.matches(':focus-visible')) return;
+      const at = now(area);
+      if (b.x < at.x || b.y < at.y || b.x + b.w > at.x + at.w || b.y + b.h > at.y + at.h) {
+        turn((from, whole, frameSize) => diagramCentre(from, b, whole, frameSize));
+      }
+    });
+    return group;
   }
 
   function draw() {
     svg = resultsSvg('svg', { viewBox: `0 0 ${picture.width} ${picture.height}`, role: 'application', tabindex: 0,
-      'aria-label': 'Diagram of all tables', 'aria-describedby': 'diagram-hint diagram-about' },
-    ...picture.lines.map(l => mapLine(l.points, l.line)),
-    ...picture.boxes.map(b => {
-      const box = mapBox(b.x, b.y, b.w, b.h, [b.name], '');
-      box.addEventListener('click', () => choose(b.table));
-      return box;
-    }),
+      'aria-label': 'Diagram of all tables', 'aria-describedby': 'diagram-about' },
+    ...picture.lines.map(lineNode),
+    ...picture.boxes.map(boxNode),
     ...picture.heads.map(head => {
       const words = resultsLabel(head.x, head.y, 'start', head.text, picture.width);
       words.setAttribute('class', 'map-title');
       return words;
-    }),
-    resultsSvg('g', { class: 'diagram-words' }));
+    }));
     moves(svg);
     frame.replaceChildren(svg);
   }
@@ -468,25 +557,16 @@ function diagram(data, start) {
   function show() {
     shown = diagramShown(data, { schema: schema.value, search: search.value, near: near.checked });
     body.hidden = shown.over || !shown.total;
-    items = new Map();
-    svg = picture = view = null;
+    svg = picture = view = chosenLine = null;
     fresh = true;
     if (body.hidden) {
       frame.replaceChildren();
-      list.replaceChildren();
       status.textContent = shown.over ? diagramOver(shown.total) : 'No table matches.';
       return;
     }
     if (!shown.tables.includes(chosen)) chosen = null;
     picture = diagramLayout(data, shown.tables);
     draw();
-    list.replaceChildren(...diagramList(data, shown.tables).map(entry => {
-      const press = button(entry.name, 'small', null, () => choose(entry.table));
-      items.set(entry.table, press);
-      return el('li', {}, press, entry.excluded && ' Excluded',
-        entry.joins.length ? el('ul', {}, ...entry.joins.map(text => el('li', {}, text)),
-          entry.more > 0 && el('li', {}, `and ${entry.more} more joins`)) : el('small', {}, 'No joins'));
-    }));
     status.textContent = diagramSay(shown.tables.length, picture.lines.reduce((sum, l) => sum + l.pairs.length, 0));
     mark();
     look();
@@ -505,9 +585,7 @@ function diagram(data, start) {
   // Also called when the view is first shown, and when a phone is turned. A frame later: this changes the height.
   new ResizeObserver(() => requestAnimationFrame(() => {
     if (!node.clientWidth) return;
-    // Beside the list of tables the picture has its column and is shown at once; the list goes beside it only with room.
     wide = node.clientWidth >= tableMapWide || matchMedia('(min-width: 80rem)').matches;
-    node.classList.toggle('diagram-wide', node.clientWidth >= diagramSide);
     place();
   })).observe(node);
   // The frame has a size once it is shown.
@@ -517,10 +595,6 @@ function diagram(data, start) {
 
   return {
     node,
-    show(table) {
-      if (!picture?.boxes.some(b => b.table === table) || table === chosen) return;
-      choose(table);
-    },
     redraw(next) {
       // The chosen table is found again in the new copy by its names.
       const old = chosen;

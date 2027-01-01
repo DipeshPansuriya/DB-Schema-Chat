@@ -163,47 +163,43 @@ fn more_than_a_hundred_tables_ask_for_a_filter() {
 }
 
 #[test]
-fn the_list_says_every_join_of_each_shown_table() {
-    let mut wrong = join("s.m.a_id", "s.a.id");
-    wrong["excluded"] = json!(true);
-    let two = doc(&["a", "m"], vec![wrong, join("s.m.m_id", "s.m.id"), join("s.m.cur", "other.cur_mst.cd")]);
+fn each_column_pair_has_its_own_line_from_row_to_row() {
+    let column = |name: &str, pk: bool| json!({ "name": name, "type": "integer", "pk": pk });
+    let mut shop = doc(&["cust", "ord"], vec![join("s.ord.c_id", "s.cust.c_id")]);
+    shop["tables"][0]["columns"] = json!([column("c_id", true), column("city", false)]);
+    shop["tables"][1]["columns"] = json!([column("o_id", true), column("c_id", false), column("note", false)]);
     let got = run(
-        &two,
-        "const list = f => diagramList(data, diagramShown(data, { ...all, ...f }).tables)
-          .map(e => [e.name, e.joins, e.more]);
-        return [list({}), list({ search: 's.m' })[0][1][0]];",
+        &shop,
+        "const p = drawn({});
+        const [cust, ord] = p.boxes, [pair] = p.lines[0].pairs;
+        const row = (box, n) => box.y + diagramBox.head + n * diagramBox.row + diagramBox.row / 2;
+        return [cust.rows.map(r => [r.name, r.kind]), ord.rows.map(r => [r.name, r.kind]), pair.one, pair.at,
+          pair.points[0][1] === row(ord, 1), pair.points[3][1] === row(cust, 0), diagramSay(2, 60), diagramSay(1, 1)];",
     );
-    // Two schemas are in sight, so every name says its own.
     assert_eq!(
         got,
         json!([
-            [
-                ["s.a", ["referred to by s.m: a_id → id, marked wrong"], 0],
-                [
-                    "s.m",
-                    [
-                        "refers to s.a: a_id → id, marked wrong",
-                        "refers to itself: m_id → id, foreign key",
-                        "refers to other.cur_mst (not stored): cur → cd, foreign key"
-                    ],
-                    0
-                ]
-            ],
-            "refers to s.a (not shown): a_id → id, marked wrong",
+            [["c_id", "key"], ["city", ""]],
+            [["o_id", "key"], ["c_id", "link"], ["note", ""]],
+            false,
+            0,
+            true,
+            true,
+            "2 tables and 60 joins shown.",
+            "1 table and 1 join shown."
         ])
     );
-    // Past fifty joins the rest are counted.
-    let many = doc(&["m", "p"], (0..60).map(|i| join(&format!("s.m.c{i}"), &format!("s.p.k{i}"))).collect());
-    let got = run(
-        &many,
-        "const e = diagramList(data, diagramShown(data, all).tables)[0];
-        return [e.joins.length, e.more, diagramSay(2, 60), diagramSay(1, 1)];",
-    );
-    assert_eq!(got, json!([50, 10, "2 tables and 60 joins shown.", "1 table and 1 join shown."]));
+    // Past twelve tables a box names only its keys and the columns a link starts or ends at.
+    let mut big = shop.clone();
+    for i in 0..11 {
+        big["tables"].as_array_mut().expect("tables").push(table("s", &format!("z{i}")));
+    }
+    let got = run(&big, "return drawn({}).boxes.slice(0, 2).map(b => b.rows.map(r => r.name));");
+    assert_eq!(got, json!([["c_id"], ["o_id", "c_id"]]));
 }
 
 #[test]
-fn a_chosen_table_brings_out_its_lines_and_writes_their_columns() {
+fn a_chosen_table_brings_out_its_lines() {
     let mut guess = join("s.m.b_id", "s.b.id");
     guess["origin"] = json!("diagram");
     guess["confirmed"] = json!(false);
@@ -215,9 +211,9 @@ fn a_chosen_table_brings_out_its_lines_and_writes_their_columns() {
         &some,
         "const p = drawn({});
         const marks = diagramMarks(p, p.boxes.findIndex(b => b.name === 'm'));
-        return [[...marks.boxes].map(i => p.boxes[i].name).sort(), marks.lines.size, marks.labels.map(l => l.text).sort()];",
+        return [[...marks.boxes].map(i => p.boxes[i].name).sort(), marks.lines.size];",
     );
-    assert_eq!(got, json!([["a", "b", "m", "z"], 3, ["a_id → id", "b_id → id, guess", "m_id → id +1"]]));
+    assert_eq!(got, json!([["a", "b", "m", "z"], 3]));
 }
 
 #[test]
@@ -236,11 +232,10 @@ fn a_filtered_big_document_is_worked_out_from_the_joins_of_the_shown_tables_only
         const shown = diagramShown(big, { ...all, search: 'near_' });
         const watched = { ...big, of: counted, tables: null };
         const p = diagramLayout(watched, shown.tables);
-        diagramList(watched, shown.tables);
         const over = diagramShown({ ...big, of: counted }, { ...all, near: true, search: 't' });
         return [joins.length, shown.total, p.lines.length, over.over, read];",
     );
-    // 100 tables with 40 joins each: read once for the lines, once for the list, and a look at whether they have any.
+    // 100 tables with 40 joins each: read once for the lines, once for the columns, and a look at whether they have any.
     assert_eq!(got[0], 40000);
     assert_eq!((&got[1], &got[3]), (&json!(100), &json!(true)));
     assert!(got[4].as_u64().unwrap() <= 2 * 100 * 40, "{got}");
@@ -258,11 +253,11 @@ fn the_card_has_both_views_and_the_words_of_the_design() {
         "'No joins'",
         "'No table matches.'",
         "role: 'application'",
-        "'Solid line: foreign key or confirmed. Dashed: guess. Dotted: marked wrong. '",
+        "'Solid line: foreign key or confirmed. Dashed: guess. A link marked wrong is not drawn. '",
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
-    for rule in [".diagram-frame svg", ".diagram-picked", ".diagram-list"] {
+    for rule in [".diagram-frame svg", ".diagram-picked", ".yt-all-links"] {
         assert!(APP_CSS.contains(rule), "{rule}");
     }
 }
@@ -349,8 +344,10 @@ fn a_picture_too_small_to_read_starts_on_the_chosen_table() {
 
 #[test]
 fn mouse_touch_and_keys_reach_every_table_and_the_page_still_scrolls() {
-    // The list beside the picture holds a button for each shown table: the way by keyboard and screen reader.
-    assert_eq!(run(&bigshop(), "return diagramList(data, diagramShown(data, all).tables).map(e => e.name).length;"), 69);
+    // Each table's box is a button of its own: the way by keyboard and screen reader to its links.
+    for text in ["group.setAttribute('tabindex', 0)", "`${b.name}: show its links`", "choose(b.table)"] {
+        assert!(APP_JS.contains(text), "{text}");
+    }
     for text in [
         "'Zoom in'",
         "'Zoom out'",

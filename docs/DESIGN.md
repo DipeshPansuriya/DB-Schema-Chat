@@ -251,7 +251,7 @@ How a link is shown is worked out from the stored joins (`web/tablemap.js:224-25
 - **Words:** for example "Many orders → one customer". The words for one row come from a description that says "one row per ...", else the table's name.
 - **Buttons** (`web/review.js:287-316`): "Yes it is right" on a guess; "Not sure" on a confirmed link, which makes it a guess again; "This is wrong", after which the link reads "Marked wrong: not used" and has "Use it again"; "Remove" on a link that is not from the database. Each saves at once, with "Undo".
 - **Picture** (`web/tablemap.js:289-349`): the picked table's key and link columns; on a wide panel the tables it looks up stand left and those that point to it right, else above and below. A crow's foot marks the "many" end, one bar the other; a guess is dashed. At most four linked tables are drawn on a side; a press on a box picks that table. The same facts are in the lines under it.
-- **See all links:** a large dialog with the diagram of all tables (filters by schema and name, zoom, drag and keys) and every link with its buttons; on a phone the links come first (`web/review.js:532-567`, `web/diagram.js:277-305`).
+- **See all links:** a dialog of nearly the whole window with the map of all tables (filters by schema and name, zoom, drag and keys) and the links in words with their buttons beside it; on a phone the links come first (`web/review.js`, `web/diagram.js`).
 - A wrong join is no longer suggested to the model; SQL that uses it is not refused.
 
 ## Used in this answer
@@ -381,7 +381,8 @@ Built (PLAN.md 17, redrawn after the first review of the new look); the browser 
 
 - "Schema", "Search tables", "Also show the tables they join to".
 - Buttons "Zoom in", "Zoom out", "Fit"; in a narrow box "Show diagram" and "Hide diagram".
-- Hint: "Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms."
+- Each table is a box with its columns (more than 12 tables: its keys and link columns). A line goes from column to column, with a crow's foot and "many" at the many end and two bars and "1" at the one end. A guess is dashed; a link marked wrong is not drawn.
+- The links are written in words beside the map. A press on a table or a line shows its links only; "Show all links" brings all back. Each table box is reached with Tab and opened with Enter.
+- Behind "!": "Solid line: foreign key or confirmed. Dashed: guess. A link marked wrong is not drawn. A crow's foot marks the many end, two bars the one end. Press a table or a line to read its links." and "Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms."
 - Over the limit: "{n} tables. Choose a schema or search to show 100 or fewer."
-- Under the picture: "Solid line: foreign key or confirmed. Dashed: guess. Dotted: marked wrong. The arrow points at the table referred to."
-- A list holds each shown table with its joins; a press picks the table. No match: "No table matches."
+- No match: "No table matches."
