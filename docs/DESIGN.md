@@ -166,3 +166,50 @@ The cloud screens were checked in Chromium on the fake cloud, at desktop and 360
 ## Not built
 
 Asking back by rule before the model is called (PLAN.md 11.3, step 3), a Review section **Suggestions**, and a screen for virtual views. Views are saved through the API only (`API.md`), and no model is offered them today.
+
+# Easier screens (planned, PLAN.md 15; not built)
+
+## Delete a workspace
+
+- Each card on Workspaces has a small "Delete" under it. Settings ends with a card "Delete this workspace": "Removes this workspace from the app. Your database is not touched." and the button "Delete workspace".
+- Both open the box of "Delete a workspace" above, with the same texts. In public mode, for a connected workspace, one more line: "This is a demo. Without the sample password you cannot connect the sample again."
+- Afterwards the Workspaces screen opens with "The workspace {name} was deleted.", and no workspace stays chosen.
+
+## What the app knows
+
+The screen "Schema knowledge" is named "Your tables", heading "What the app knows". Under it: "Correct anything that is wrong, then save."
+
+- Beside each meaning, one quiet line says where it came from: "You typed this", "From the file {name}", "From an uploaded file" (no name kept), "Comment in the database", "Comment in the schema file", or "No description yet".
+- Joins say "Foreign key", "From the file {name}" or "Guess from a diagram". Each has "This join is wrong"; ticked, it reads "Not used in questions".
+- A button "Show tables without a description ({n})".
+- Glossary: each word has "Remove".
+- Connected workspace: "New tables in the database?" with "Read the database again". The result lists what is new.
+- Leaving with unsaved changes asks: "You have changes that are not saved. Leave without saving?"
+
+## Used in this answer
+
+Under an answer with SQL, one line with a button for each table: "Used: ord_hdr, ord_ln". A table opens in place:
+
+```
+ord_hdr  Order header, one row per order          From the file shop.csv   [Edit]
+Columns named in this SQL
+  o_dt     Date the order was placed              You typed this           [Edit]
+  st_cd    No description yet                                              [Edit]
+Joins
+  ord_ln.o_id to ord_hdr.o_id   Foreign key       [This join is wrong]
+```
+
+- "Edit" turns the text into a box with "Save" and "Cancel". After saving: "Saved. The next question uses it." and the button "Ask again", which asks the same question in a new chat.
+- On a saved answer, in place of "Ask again": "A saved answer does not change. To get a new one, delete it under Saved and ask again."
+- Changed meanwhile: "This was changed somewhere else. Close the table, open it and try again."
+- A name that is no longer known reads "Not in the stored tables any more."
+
+## Add tables
+
+Only for a workspace without a connection, on Connection and from "Your tables" ("Add tables from a file"):
+
+- Two choices above the drop area: "Add these tables to the ones here" (chosen) and "Replace all tables with this file".
+- The button reads "Add tables" or "Replace all tables".
+- Replacing asks first: "Replace all tables? Tables that are not in this file are removed, with their descriptions."
+- Result: "2 tables added, 0 updated, 6 kept."
+- Another database type: "The stored tables are for PostgreSQL. Choose a file for the same database."
