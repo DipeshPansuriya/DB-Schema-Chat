@@ -693,7 +693,7 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
         "'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'",
         "'In our test with a PostgreSQL sample and no connection, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.'",
         "'SQL Server questions are not measured.'",
-        "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data)",
+        "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}${mode}`, data)",
     ]);
     // Public mode: the server takes a schema file from the owner alone, and the page offers it to nobody else.
     has(&[
@@ -946,4 +946,25 @@ fn v7_a_join_can_be_marked_wrong_and_ticked_back() {
     let answer = part("function usedInAnswer(", "async function ask(");
     assert!(answer.contains("check('This join is wrong', j.excluded)"));
     assert!(answer.contains("box.checked = !box.checked;"));
+}
+
+#[test]
+fn v8_tables_are_added_from_another_file_or_all_replaced() {
+    has(&[
+        // Two choices once a schema is stored; adding is chosen at the start.
+        "'Add tables from another file'",
+        "'Replace with another file'",
+        "type: 'radio', name: 'schema-mode'",
+        "'Tables that are not in the new file are removed, with their descriptions.'",
+        "confirm('Replace all tables? Tables that are not in this file are removed, with their descriptions.')",
+        "adding ? '&mode=add' : ''",
+        "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}${mode}`, data)",
+        "'Add tables'",
+        "'Replace all tables'",
+        "`${report.added} tables added, ${report.updated} updated, ${report.kept} kept.`",
+    ]);
+    // From Your tables, and for nobody who may not give a file.
+    let review = part("async function review(", "// ---- AI on this computer ----");
+    assert!(review.contains("fromFile(workspace) && takesSchemaFile()"));
+    assert!(review.contains("'Add tables from a file'"));
 }

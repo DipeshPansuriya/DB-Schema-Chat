@@ -475,9 +475,17 @@ function nextSteps(id, first) {
   ].filter(Boolean));
 }
 
-// The form for a schema file; `done` redraws what depends on the stored schema.
+// The form for a schema file; `done` redraws what depends on the stored schema and answers the workspace as it is now.
 function schemaFile(id, workspace, ai, done) {
-  const again = !!workspace.schemaSource;
+  let stored = !!workspace.schemaSource;
+  const way = (label, hint, checked) => {
+    const input = el('input', { type: 'radio', name: 'schema-mode', checked });
+    return [el('label', { className: 'check' }, input, el('span', {}, label, el('small', {}, hint))), input];
+  };
+  const [addRow, add] = way('Add tables from another file', 'Tables in the file are added or updated. All other tables stay.', true);
+  const [replaceRow, replace] = way('Replace with another file', 'Tables that are not in the new file are removed, with their descriptions.', false);
+  const modes = el('fieldset', { className: 'modes' }, el('legend', {}, 'What should this file do?'), addRow, replaceRow,
+    el('p', { className: 'muted' }, 'What you wrote is kept for tables and columns with the same name.'));
   const [kindRow, dialect] = select('Database the SQL is for',
     [['', 'Choose one'], ['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], workspace.dialect ?? '');
   dialect.required = true;
@@ -492,29 +500,43 @@ function schemaFile(id, workspace, ai, done) {
   };
   dialect.addEventListener('change', say);
   say();
+  const upload = form('Use this schema', async () => {
+    const first = !stored;
+    const adding = stored && add.checked;
+    if (stored && !adding && !confirm('Replace all tables? Tables that are not in this file are removed, with their descriptions.')) return '';
+    const mode = adding ? '&mode=add' : '';
+    const data = new FormData();
+    data.append('file', file.files[0]);
+    let report;
+    try {
+      report = await api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}${mode}`, data);
+    } catch (error) {
+      const advice = fileAdvice[error.code];
+      if (!advice) throw error;
+      return el('div', {}, formError(error), el('p', {}, advice));
+    }
+    stored = !!(await done()).schemaSource;
+    arrange();
+    return callout('good', `${report.tables} tables, ${report.columns} columns and ${report.joins} joins read.`,
+      ...[adding ? el('p', {}, `${report.added} tables added, ${report.updated} updated, ${report.kept} kept.`)
+        : (report.added > 0 || report.removed > 0) && el('p', {}, `${report.added} tables added, ${report.removed} removed.`),
+        listed('Tables left out', report.leftOut), listed('Statements not understood', report.skipped),
+        listed('Keys or comments for something the file does not give', report.unknown),
+        report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
+        nextSteps(id, first)].filter(Boolean));
+  }, modes, kindRow, drop);
+  // With no stored schema there is nothing to add to or to replace.
+  const action = upload.querySelector('button.primary');
+  const arrange = () => {
+    modes.hidden = !stored;
+    action.textContent = !stored ? 'Use this schema' : add.checked ? 'Add tables' : 'Replace all tables';
+  };
+  modes.addEventListener('change', arrange);
+  arrange();
   return card(null,
     el('p', {}, 'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'),
     measured,
-    again && el('p', { className: 'muted' }, 'A new file replaces the stored tables. What you wrote is kept for tables and columns with the same name.'),
-    form('Use this schema', async () => {
-      const data = new FormData();
-      data.append('file', file.files[0]);
-      let report;
-      try {
-        report = await api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data);
-      } catch (error) {
-        const advice = fileAdvice[error.code];
-        if (!advice) throw error;
-        return el('div', {}, formError(error), el('p', {}, advice));
-      }
-      await done();
-      return callout('good', `${report.tables} tables, ${report.columns} columns and ${report.joins} joins read.`,
-        ...[(report.added > 0 || report.removed > 0) && el('p', {}, `${report.added} tables added, ${report.removed} removed.`),
-          listed('Tables left out', report.leftOut), listed('Statements not understood', report.skipped),
-          listed('Keys or comments for something the file does not give', report.unknown),
-          report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
-          nextSteps(id, !again)].filter(Boolean));
-    }, kindRow, drop));
+    upload);
 }
 
 async function connect(view, id) {
@@ -533,6 +555,7 @@ async function connect(view, id) {
   const refresh = async () => {
     workspace = await api('GET', `/workspaces/${id}`);
     draw();
+    return workspace;
   };
   draw();
   const unread = saved && !saved.schemaRead && badge('Schema not read', 'warn');
@@ -709,6 +732,7 @@ async function review(view, id) {
   view.append(el('p', { className: 'muted' }, '"Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.'));
   view.append(notRead(saved) || '');
   if (saved && workspace.hasConnection) view.append(readDatabaseAgain(id));
+  if (fromFile(workspace) && takesSchemaFile()) view.append(el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Add tables from a file')));
   if (!doc.tables.length) {
     view.append(el('p', { className: 'empty' }, 'No tables yet. ',
       !saved && el('a', { href: `#/w/${id}/connect` }, takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.')));
