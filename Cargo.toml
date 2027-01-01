@@ -32,7 +32,7 @@ chrono = { version = "0.4.46", default-features = false, features = ["clock", "s
 regex = "1.13"
 base64 = "0.22.1"
 aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
-rusqlite = { version = "0.41.1", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs-native-roots", "postgres"] }
 tiberius = { version = "0.13.0", default-features = false, features = ["tds80", "rustls", "chrono"] }
 reqwest = { version = "0.13.2", default-features = false, features = ["stream", "json", "rustls"] }
