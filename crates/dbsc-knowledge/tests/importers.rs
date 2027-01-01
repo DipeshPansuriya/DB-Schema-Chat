@@ -176,3 +176,12 @@ fn images_and_pdf_are_stored_but_not_read() {
         assert!(report.note.contains("not read"), "{name}");
     }
 }
+
+#[test]
+fn a_docx_may_declare_many_namespaces() {
+    let declarations: String = (0..200).map(|i| format!(" xmlns:n{i}=\"u\"")).collect();
+    let mut doc = doc();
+    let file = docx(&format!("<w:p{declarations}><w:r><w:t>Net value.</w:t></w:r></w:p>"));
+    run(&mut doc, "d.docx", &file).unwrap();
+    assert_eq!(doc.description, "Net value.");
+}
