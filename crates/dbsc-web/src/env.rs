@@ -88,6 +88,21 @@ impl Settings {
         }
     }
 
+    /// `EngineHost`, else `127.0.0.1`: a host name or an IP address alone. Not settable from the app (ADR 0005, 4).
+    pub fn engine_host(&self) -> Result<String, String> {
+        let bad = || "EngineHost must be one host name or IP address, without scheme, port or path.".to_string();
+        let text = self.get("EngineHost").unwrap_or_default().trim().to_ascii_lowercase();
+        if text.is_empty() || text == "localhost" {
+            return Ok(Ipv4Addr::LOCALHOST.to_string());
+        }
+        if let Ok(address) = text.parse::<IpAddr>() {
+            return if address.is_unspecified() { Err(bad()) } else { Ok(address.to_string()) };
+        }
+        // A last part that begins with a digit would be read as an address written short.
+        let named = text.rsplit('.').next().is_some_and(|last| last.starts_with(|c: char| c.is_ascii_alphabetic()));
+        if is_host_name(&text) && named { Ok(text) } else { Err(bad()) }
+    }
+
     /// `EnginePort`, else 11434. A setting and not an AI option, so that no request can move the engine (ADR 0004, N1).
     pub fn engine_port(&self) -> Result<u16, String> {
         match self.get("EnginePort").as_deref().map(str::trim) {

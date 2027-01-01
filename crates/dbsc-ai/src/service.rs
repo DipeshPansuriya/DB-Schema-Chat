@@ -21,6 +21,8 @@ const SMALLEST_MACHINE_GB: f64 = 8.0;
 const ALL_MODELS_MACHINE_GB: f64 = 12.0;
 const ROOMY_MACHINE_GB: f64 = 16.0;
 const SPARE_DISK: u64 = 1_000_000_000;
+/// What is said in place of a download or a stop when the engine is remote.
+pub const OTHERS_ADD_MODELS: &str = "The person who runs the server adds models.";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct EngineView {
@@ -28,6 +30,9 @@ pub struct EngineView {
     pub state: String,
     pub version: Option<String>,
     pub message: String,
+    /// Left out for the engine on this computer.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub remote: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -133,6 +138,7 @@ impl AiService {
                 state: if status.running { "running" } else { "engine_not_running" }.into(),
                 version: status.version,
                 message: if status.running { "" } else { "The AI engine is not running." }.into(),
+                remote: self.remote(),
             },
             machine: MachineView {
                 memory_gb: info.memory_gb.round_ties_even() as u32,
@@ -145,20 +151,32 @@ impl AiService {
         })
     }
 
+    pub fn remote(&self) -> bool {
+        self.engine.remote()
+    }
+
     fn view(&self, model: &'static ModelEntry, installed: &[InstalledModel], info: &MachineInfo) -> ModelView {
         let found = installed.iter().find(|i| i.tag == model.ollama.tag);
         let job = lock(&self.jobs).get(model.id.as_str()).cloned();
         let need = model.ollama.bytes + SPARE_DISK;
         let progress = job.as_ref().map(|j| *lock(&j.progress)).unwrap_or_default();
         let failed = job.as_ref().and_then(|j| lock(&j.failed).clone());
-        let (state, message) = if job.is_some() && failed.is_none() {
+        // A remote engine: the memory and disk read here are not the engine's, so they decide nothing, and only the
+        // lightest model of the list is offered.
+        let lightest = catalog::models().iter().min_by_key(|m| m.memory_mb);
+        let (state, message) = if self.remote() {
+            match (lightest.filter(|light| light.id != model.id), found) {
+                (Some(light), _) => ("not_offered", format!("This server offers only the {} model.", light.name)),
+                (None, Some(found)) => ready(found, model),
+                (None, None) => ("not_installed", OTHERS_ADD_MODELS.into()),
+            }
+        } else if job.is_some() && failed.is_none() {
             (if progress.verifying { "verifying" } else { "downloading" }, String::new())
         } else if info.memory_gb < f64::from(model.min_machine_gb) - MEMORY_TOLERANCE {
             let has = info.memory_gb.round_ties_even();
             ("too_little_memory", format!("Needs {} GB of memory; this computer has {has} GB.", model.min_machine_gb))
         } else if let Some(found) = found {
-            let tested = found.digest == model.ollama.digest;
-            ("ready", if tested { String::new() } else { "Not the version that was tested.".into() })
+            ready(found, model)
         } else if let Some(reason) = failed {
             ("failed", reason)
         } else if info.free_disk_bytes < need {
@@ -221,6 +239,9 @@ impl AiService {
 
     /// `Ok(None)` when a download runs (now or already) or nothing is needed; `Ok(Some(reason))` when it cannot.
     pub async fn download(&self, model_id: &str) -> Result<Option<String>, LlmError> {
+        if self.remote() {
+            return Ok(Some(OTHERS_ADD_MODELS.into()));
+        }
         let status = self.status().await?;
         let (Some(view), Some(model)) = (status.models.iter().find(|m| m.id == model_id), catalog::find(model_id)) else {
             return Ok(Some("Unknown model.".into()));
@@ -253,6 +274,12 @@ impl AiService {
             let _ = cancel.send(());
         }
     }
+}
+
+/// An installed model can be chosen, also when it is not the version that was tried.
+fn ready(found: &InstalledModel, model: &ModelEntry) -> (&'static str, String) {
+    let tested = found.digest == model.ollama.digest;
+    ("ready", if tested { String::new() } else { "Not the version that was tested.".into() })
 }
 
 fn gigabytes(bytes: u64) -> f64 {

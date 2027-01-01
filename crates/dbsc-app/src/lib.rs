@@ -15,7 +15,7 @@ use tracing_subscriber::filter::Targets;
 /// The app for these settings. The data folder is `DataDir`, else `data` under `root`. `Err` is a reason not to start.
 pub fn router(settings: &Settings, root: &Path) -> Result<Router, String> {
     let limits = GuardLimits::from_lookup(|name| settings.get(name))?;
-    let engine_port = settings.engine_port()?;
+    let (engine_host, engine_port) = (settings.engine_host()?, settings.engine_port()?);
     let network = settings.network()?;
     let data = data_folder(settings, root);
     let store = open_store(&data)?;
@@ -30,7 +30,7 @@ pub fn router(settings: &Settings, root: &Path) -> Result<Router, String> {
         master_key: settings.get("APP_MASTER_KEY"),
         limits,
         databases: vec![Arc::new(PostgresDatabase::new(limits)), Arc::new(SqlServerDatabase::new(limits))],
-        engine: Arc::new(OllamaEngine::new(engine_port, Arc::new(move || ai.options().unwrap_or_default()))),
+        engine: Arc::new(OllamaEngine::at(&engine_host, engine_port, Arc::new(move || ai.options().unwrap_or_default()))),
         machine: Arc::new(SystemMachine),
         cloud: Arc::new(CloudClient::new()),
         cloud_models: cloud_catalog::models().to_vec(),
@@ -113,6 +113,44 @@ mod tests {
         assert_eq!(with("EnginePort=12000"), Ok(12000));
         for bad in ["EnginePort=0", "EnginePort=70000", "EnginePort=no"] {
             assert!(with(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_engine_host_is_this_computer_unless_set() {
+        let folder = tempfile::tempdir().unwrap();
+        let with = |text: &str| {
+            std::fs::write(folder.path().join(".env"), text).unwrap();
+            Settings::load(Some(folder.path())).engine_host()
+        };
+        for (text, host) in [
+            ("", "127.0.0.1"),
+            ("EngineHost=127.0.0.1", "127.0.0.1"),
+            ("EngineHost=localhost", "127.0.0.1"),
+            ("EngineHost=engine", "engine"),
+            ("EngineHost=Ollama-1.internal", "ollama-1.internal"),
+            ("EngineHost=10.0.0.5", "10.0.0.5"),
+            ("EngineHost=::1", "::1"),
+        ] {
+            assert_eq!(with(text), Ok(host.to_string()), "{text}");
+        }
+        for bad in [
+            "http://engine",
+            "engine:11434",
+            "engine/api",
+            "user@engine",
+            "[::1]",
+            "0.0.0.0",
+            "::",
+            "a,b",
+            "en gine",
+            "*",
+            "engine.",
+            "127.1",
+            "2130706433",
+            "0x7f000001",
+        ] {
+            assert!(with(&format!("EngineHost={bad}")).is_err(), "{bad}");
         }
     }
 

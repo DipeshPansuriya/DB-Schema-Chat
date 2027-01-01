@@ -1,5 +1,5 @@
-//! The only outbound HTTP client of the app (PLAN.md 9.9). It refuses any host that is not this computer, follows no
-//! redirect and uses no proxy. These checks are code, never settings.
+//! The only outbound HTTP client of the app (PLAN.md 9.9). It refuses any host that is not this computer or the one
+//! engine host set at start, follows no redirect and uses no proxy. These checks are code, never settings.
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
@@ -9,8 +9,12 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{Client, ClientBuilder, RequestBuilder, Url, redirect, retry};
 pub(crate) use reqwest::{Method, Response};
 
-/// For the engine: an IP address of this computer, nothing else. Names are refused, so DNS has no say.
-pub(crate) struct EngineHttp(Option<Client>);
+/// For the engine, over plain http: an IP address of this computer, or exactly the one host set at start (`EngineHost`,
+/// ADR 0005, 4). No other name is accepted.
+pub(crate) struct EngineHttp {
+    client: Option<Client>,
+    host: Option<String>,
+}
 
 #[derive(Debug)]
 pub(crate) struct Refused;
@@ -18,18 +22,25 @@ pub(crate) struct Refused;
 impl EngineHttp {
     pub(crate) fn new() -> Self {
         // No client-wide time limit: each call has its own. A client that cannot be built reaches nothing.
-        Self(Client::builder().redirect(redirect::Policy::none()).no_proxy().referer(false).build().ok())
+        let client = Client::builder().redirect(redirect::Policy::none()).no_proxy().referer(false).build().ok();
+        Self { client, host: None }
+    }
+
+    /// Also `host`, a name or an address as `EngineHost` gives it: lower case, no brackets.
+    pub(crate) fn for_host(host: &str) -> Self {
+        Self { host: Some(host.to_string()), ..Self::new() }
     }
 
     pub(crate) fn request(&self, method: Method, url: &str) -> Result<RequestBuilder, Refused> {
         let url = Url::parse(url).map_err(|_| Refused)?;
         // `host_str` writes an IPv6 address in brackets.
-        let loopback = url
-            .host_str()
-            .and_then(|host| host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().ok())
-            .is_some_and(|address| address.is_loopback());
-        match &self.0 {
-            Some(client) if loopback && url.username().is_empty() && url.password().is_none() => Ok(client.request(method, url)),
+        let host = url.host_str().map(|host| host.trim_start_matches('[').trim_end_matches(']'));
+        let allowed = host.is_some_and(|host| {
+            host.parse::<IpAddr>().is_ok_and(|address| address.is_loopback()) || self.host.as_deref() == Some(host)
+        });
+        let plain = url.scheme() == "http" && url.username().is_empty() && url.password().is_none();
+        match &self.client {
+            Some(client) if allowed && plain => Ok(client.request(method, url)),
             _ => Err(Refused),
         }
     }
@@ -121,6 +132,28 @@ mod tests {
         ] {
             assert!(http.request(Method::GET, url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn only_the_one_named_host_is_added_to_loopback() {
+        let http = EngineHttp::for_host("engine");
+        for url in ["http://engine:11434/api/tags", "http://ENGINE:1/x", "http://127.0.0.1:1/x"] {
+            assert!(http.request(Method::GET, url).is_ok(), "{url}");
+        }
+        for url in [
+            "http://engine.example.com/",
+            "http://engine2:11434/",
+            "http://example.com/",
+            "http://192.168.1.10:11434/",
+            "https://engine:11434/",
+            "http://user@engine:11434/",
+            "http://engine@example.com/",
+        ] {
+            assert!(http.request(Method::GET, url).is_err(), "{url}");
+        }
+        let by_address = EngineHttp::for_host("fd00::5");
+        assert!(by_address.request(Method::GET, "http://[fd00::5]:11434/x").is_ok());
+        assert!(by_address.request(Method::GET, "http://[fd00::6]:11434/x").is_err());
     }
 
     #[test]

@@ -12,7 +12,7 @@ pub use cloud::CloudClient;
 pub use machine::SystemMachine;
 pub use ollama::OllamaEngine;
 pub use reply::{ShortReply, parse_json_reply, parse_reply, parse_sql_block};
-pub use service::{AiService, AiStatus, EngineView, MachineView, ModelView};
+pub use service::{AiService, AiStatus, EngineView, MachineView, ModelView, OTHERS_ADD_MODELS};
 pub use settings::AiSettings;
 
 /// The list inside the app (PLAN.md D12). Never read from the network or an upload.

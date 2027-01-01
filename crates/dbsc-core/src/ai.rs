@@ -193,6 +193,11 @@ pub trait LocalEngine: Send + Sync {
 
     fn status(&self) -> BoxFuture<'_, Result<EngineStatus, LlmError>>;
 
+    /// The engine runs on another host, and someone else adds its models and keeps it running (ADR 0005, 4).
+    fn remote(&self) -> bool {
+        false
+    }
+
     fn installed(&self) -> BoxFuture<'_, Result<Vec<InstalledModel>, LlmError>>;
 
     /// Dropping the future stops the download; what arrived is kept.

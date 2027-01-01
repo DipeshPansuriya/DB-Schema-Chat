@@ -1,7 +1,8 @@
-//! The installed Ollama, on 127.0.0.1 only. Every runtime option goes with each request, so nothing depends on the
+//! The installed Ollama, on 127.0.0.1 unless another host was set at start. Every runtime option goes with each request, so nothing depends on the
 //! server's own defaults. Only tags from the built-in list are ever sent. Reply bodies are never repeated to the user.
 
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -172,26 +173,41 @@ fn ensure_fits(request: &LlmRequest) -> Result<(), LlmError> {
     Ok(())
 }
 
-/// The host is fixed here; the port is read once at start, never from a request.
+const LOCAL: &str = "127.0.0.1";
+
+/// Host and port are read once at start, never from a request. An IPv6 address goes in brackets.
+fn origin(host: &str, port: u16) -> String {
+    if host.contains(':') { format!("http://[{host}]:{port}") } else { format!("http://{host}:{port}") }
+}
+
+#[cfg(test)]
 fn address(port: u16, path: &str) -> String {
-    format!("http://127.0.0.1:{port}{path}")
+    origin(LOCAL, port) + path
 }
 
 pub struct OllamaEngine {
-    port: u16,
+    origin: String,
+    remote: bool,
     options: Arc<dyn Fn() -> AiOptions + Send + Sync>,
     http: EngineHttp,
 }
 
 impl OllamaEngine {
-    /// `options` is asked on every call, so a saved change applies at once. The address is always loopback.
+    /// The engine on this computer. `options` is asked on every call, so a saved change applies at once.
     pub fn new(port: u16, options: Arc<dyn Fn() -> AiOptions + Send + Sync>) -> Self {
-        Self { port, options, http: EngineHttp::new() }
+        Self::at(LOCAL, port, options)
+    }
+
+    /// The engine at `host`, a host name or an IP address; one that is not a loopback address is remote.
+    pub fn at(host: &str, port: u16, options: Arc<dyn Fn() -> AiOptions + Send + Sync>) -> Self {
+        let remote = !host.parse::<IpAddr>().is_ok_and(|address| address.is_loopback());
+        let http = if remote { EngineHttp::for_host(host) } else { EngineHttp::new() };
+        Self { origin: origin(host, port), remote, options, http }
     }
 
     /// A refused connection means the engine is not running.
     async fn send(&self, method: Method, path: &str, json: Option<&impl Serialize>) -> Result<Response, LlmError> {
-        let url = address(self.port, path);
+        let url = format!("{}{path}", self.origin);
         let mut request = self.http.request(method, &url).map_err(|_| LlmError::EngineNotRunning)?;
         if let Some(json) = json {
             request = request.json(json);
@@ -383,6 +399,10 @@ impl LocalEngine for OllamaEngine {
         "ollama"
     }
 
+    fn remote(&self) -> bool {
+        self.remote
+    }
+
     fn status(&self) -> BoxFuture<'_, Result<EngineStatus, LlmError>> {
         Box::pin(async {
             let found = async {
@@ -422,6 +442,21 @@ impl LocalEngine for OllamaEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_host_is_asked_at_its_own_name_and_is_remote() {
+        let options = || Arc::new(AiOptions::default) as Arc<dyn Fn() -> AiOptions + Send + Sync>;
+        for (host, origin, remote) in [
+            ("127.0.0.1", "http://127.0.0.1:11434", false),
+            ("::1", "http://[::1]:11434", false),
+            ("engine", "http://engine:11434", true),
+            ("10.0.0.5", "http://10.0.0.5:11434", true),
+        ] {
+            let engine = OllamaEngine::at(host, 11434, options());
+            assert_eq!((engine.origin.as_str(), LocalEngine::remote(&engine)), (origin, remote), "{host}");
+        }
+        assert!(!LocalEngine::remote(&OllamaEngine::new(11434, options())));
+    }
 
     #[test]
     fn the_address_is_this_computer_and_ollamas_port_unless_set() {
