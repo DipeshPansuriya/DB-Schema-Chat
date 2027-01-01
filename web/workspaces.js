@@ -28,7 +28,7 @@ async function login(view) {
       if (open && register.checked) await api('POST', '/auth/register', body);
       localStorage.setItem('dbsc-key', (await api('POST', '/auth/login', body)).key);
       location.hash = '#/workspaces';
-    }, emailRow, passwordRow, open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), shortDemoNotice('Demo for sample data only. Type nothing private. '), themeSwitch())));
+    }, emailRow, passwordRow, open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), shortDemoNotice('Demo for sample data only. Type nothing private: the owner of this server can see what you enter. '), themeSwitch())));
 }
 
 // `canDelete: false`: the demo made this workspace ready for the account, and the server refuses both removals.

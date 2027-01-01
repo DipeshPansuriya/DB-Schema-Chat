@@ -129,7 +129,7 @@ fn a_public_page_says_it_is_a_demo_and_what_is_kept() {
     }
     // On the sign-in screen and above every screen where something is typed: the short line, with the whole notice
     // behind "More".
-    assert!(APP_JS.contains("open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), shortDemoNotice('Demo for sample data only. Type nothing private. '), themeSwitch()"));
+    assert!(APP_JS.contains("open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), shortDemoNotice('Demo for sample data only. Type nothing private: the owner of this server can see what you enter. '), themeSwitch()"));
     assert!(APP_JS.contains("view.append(shortDemoNotice() || '')"));
 }
 
