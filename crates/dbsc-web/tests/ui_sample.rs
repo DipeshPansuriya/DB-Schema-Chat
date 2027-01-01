@@ -120,3 +120,15 @@ fn a_recent_question_says_when_in_words() {
     );
     has(&["[w.name, timeWords(c.lastAt, new Date())].filter(Boolean).join(', ')"]);
 }
+
+#[test]
+fn a_workspace_row_of_home_is_one_line_with_the_full_words_in_its_title() {
+    has(&[
+        "el('h3', { title: w.name }, w.name)",
+        "last.title = last.textContent;",
+    ]);
+    let css = include_str!("../../../web/guide.css");
+    assert!(css.contains(".space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }"));
+    // The columns of the sample, although the delete button takes a part of the row.
+    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.75rem;"));
+}

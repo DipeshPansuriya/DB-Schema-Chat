@@ -38,9 +38,11 @@
 .space { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-height: var(--tap); padding: var(--s2) var(--s4); color: var(--text); text-decoration: none; }
 .space > * { max-width: 100%; overflow-wrap: anywhere; }
 .space h3 { margin: 0; }
+/* One line each, cut with dots; the title holds the whole text. */
+.space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .space .last { flex: 1 1 100%; }
 .space .go { color: var(--accent); font-weight: 600; }
-.spaces li > button { flex: none; width: var(--tap); padding: 0; margin-right: var(--s2); }
+.spaces li > button { flex: none; width: var(--tap); padding: 0; margin-right: var(--s1); }
 .home .spaces li > p.muted { flex: 1 1 100%; max-width: none; margin: 0; padding: 0 var(--s4) var(--s2); font-size: var(--fs-s); }
 .home .chips { margin-bottom: 0; }
 .home > p a { display: inline-flex; align-items: center; min-height: var(--tap); }
@@ -54,7 +56,8 @@
 .panel .saved a { flex: none; display: inline-flex; align-items: center; min-height: 2.5rem; font-size: var(--fs-s); }
 @media (min-width: 64rem) {
   .cols2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 11rem; }
+  /* The delete button stands after the link: its room comes off the last column, so that the others are the sample's. */
+  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.75rem; padding-right: 0; }
   .space > * { justify-self: start; }
 }
 @media (max-width: 40rem) {

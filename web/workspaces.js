@@ -48,7 +48,7 @@ function spaceRow(w, last) {
   remove.title = remove.ariaLabel;
   return el('li', {},
     el('a', { className: 'space', href: `#/w/${w.id}/${usable ? 'ask' : 'connect'}` },
-      el('h3', {}, w.name),
+      el('h3', { title: w.name }, w.name),
       el('span', { className: 'muted small' }, count),
       last,
       state,
@@ -135,6 +135,7 @@ async function workspaces(view) {
     for (const [id, last] of lasts) {
       const chat = recent.find(c => c.workspace.id === id);
       last.textContent = chat ? `Last question: ${chat.title}` : 'No questions yet';
+      last.title = last.textContent;
     }
     fillRecent(recent.slice(0, 5).map(c => {
       const w = c.workspace;
