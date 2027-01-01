@@ -59,6 +59,9 @@ pub const APP_JS: &str = concat!(
     include_str!("../../../web/guide.js"),
     include_str!("../../../web/explain.js"),
     include_str!("../../../web/feedback.js"),
+    include_str!("../../../web/map.js"),
+    include_str!("../../../web/tablemap.js"),
+    include_str!("../../../web/answermap.js"),
     include_str!("../../../web/main.js"),
 );
 pub const APP_CSS: &str = concat!(
@@ -66,6 +69,8 @@ pub const APP_CSS: &str = concat!(
     include_str!("../../../web/results.css"),
     include_str!("../../../web/chat.css"),
     include_str!("../../../web/guide.css"),
+    include_str!("../../../web/map.css"),
+    include_str!("../../../web/answermap.css"),
 );
 pub const THEME_JS: &str = include_str!("../../../web/theme.js");
 pub const FAVICON_SVG: &str = include_str!("../../../web/favicon.svg");

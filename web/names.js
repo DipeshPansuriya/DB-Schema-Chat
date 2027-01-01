@@ -282,6 +282,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
         try {
           known.doc = await saveJoin(id, j, box.checked);
           mark.hidden = !box.checked;
+          drawMap(tables, sql());
           done.replaceChildren(el('p', {}, 'Saved. The next question uses it.'), after());
         } catch (error) {
           box.checked = !box.checked;
@@ -294,6 +295,13 @@ function usedInAnswer(id, sql, workspace, known, after) {
     };
     return joins.length ? [el('h3', {}, 'Joins'), el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins.map(row))] : [];
   };
+  // The answer map (answermap.js), under the "Used:" buttons; hidden while there is none.
+  const mapBox = el('div', {});
+  const drawMap = (tables, text) => {
+    const map = answerMap(tables, text, known.doc);
+    mapBox.replaceChildren(...(map ? [map] : []));
+    mapBox.hidden = !map;
+  };
   let drawn; // what the list shows now
   const draw = () => {
     const text = sql();
@@ -305,10 +313,11 @@ function usedInAnswer(id, sql, workspace, known, after) {
     }
     const { tables, gone } = namedInSql(text, known.doc);
     // Typing seldom changes the names, and an open panel stays as it is when they do not change.
-    const key = JSON.stringify([tables.map(t => [t.item.schema, t.item.name, t.all, t.columns.map(c => c.name)]), gone]);
+    const key = JSON.stringify([tables.map(t => [t.item.schema, t.item.name, t.all, t.columns.map(c => c.name)]), gone, answerMapKey(text, known.doc)]);
     if (key === drawn) return;
     drawn = key;
     const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
+    drawMap(tables, text);
     const joinBox = el('div', { hidden: true }, ...joinsOf(tables));
     const toggles = tables.map((t, i) => {
       const toggle = button(t.item.name, 'chip', null, async () => {
@@ -332,7 +341,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
     });
     node.replaceChildren(...[
       toggles.length > 0 && el('div', { className: 'chips' }, el('span', { className: 'muted' }, 'Used:'), ...toggles),
-      ...panels, joinBox, done,
+      mapBox, ...panels, joinBox, done,
       ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', notStored)),
     ].filter(Boolean));
     node.hidden = !tables.length && !gone.length;

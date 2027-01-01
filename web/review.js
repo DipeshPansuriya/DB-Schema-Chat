@@ -102,10 +102,14 @@ async function review(view, id) {
     shows.push(show);
     return node;
   };
+  // The table map (tablemap.js); without one this screen is as before.
+  const map = tableMap(doc, workspace, table => openTable(table));
+  if (map) shows.push(() => map.redraw());
   const tables = doc.tables.map(t => el('details', { className: 'card table-card' },
     el('summary', {}, el('span', { className: 'grow' }, el('code', {}, `${t.schema}.${t.name}`),
       summaryText(t)),
       excludedMark(t), badge(`${t.columns.length} columns`)),
+    map && button('Show on map', 'ghost small', null, () => map.show(t)),
     el('div', { className: 'grid' }, bind('Meaning', t, 'meaning'), bind('Usage', t, 'usage')),
     exclude(t, 'Do not use in questions'),
     el('h3', {}, 'Columns'), ...t.columns.map(column)));
@@ -121,6 +125,19 @@ async function review(view, id) {
     filter();
   });
   bareOnly.setAttribute('aria-pressed', 'false');
+  // From the map: the table's card in the list, shown again if the search or the filter hid it.
+  const openTable = ({ schema, name }) => {
+    const at = doc.tables.findIndex(t => t.schema === schema && t.name === name);
+    if (at < 0) return;
+    if (tables[at].hidden) {
+      find.value = '';
+      onlyBare = false;
+      bareOnly.setAttribute('aria-pressed', 'false');
+      filter();
+    }
+    tables[at].open = true;
+    tables[at].querySelector('summary').focus();
+  };
   const countBare = () => {
     const bare = doc.tables.filter(t => !t.meaning).length;
     bareOnly.textContent = `Show tables without a description (${bare})`;
@@ -220,6 +237,7 @@ async function review(view, id) {
   for (const type of ['input', 'change']) node.addEventListener(type, event => { if (event.target !== find) dirty = true; });
   countBare();
   unsaved = () => dirty;
+  if (map) view.append(map.node);
   view.append(node);
 }
 

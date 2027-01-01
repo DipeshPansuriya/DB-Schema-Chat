@@ -1093,9 +1093,12 @@ const SCRIPTS: &[&str] = &[
     "guide.js",
     "explain.js",
     "feedback.js",
+    "map.js",
+    "tablemap.js",
+    "answermap.js",
     "main.js",
 ];
-const STYLES: &[&str] = &["app.css", "results.css", "chat.css", "guide.css"];
+const STYLES: &[&str] = &["app.css", "results.css", "chat.css", "guide.css", "map.css", "answermap.css"];
 
 #[test]
 fn every_screen_file_is_served_once_and_in_order() {

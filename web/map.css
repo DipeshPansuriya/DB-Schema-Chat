@@ -1,0 +1,9 @@
+/* Boxes and lines of the pictures of how tables relate (map.js, tablemap.js). */
+.map-box rect { fill: var(--surface); stroke: var(--line-strong); }
+.map-box text { fill: var(--text); font-size: var(--fs-s); }
+.map-box.map-middle rect { fill: var(--accent-soft); stroke: var(--accent); }
+.map-box.map-gone rect { stroke-dasharray: 4 3; }
+.map-line path { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.map-line.map-guess path:not(.map-head) { stroke-dasharray: 6 4; }
+.map-line.map-wrong path { stroke: var(--warn); }
+.map-line.map-wrong path:not(.map-head) { stroke-dasharray: 2 4; }
