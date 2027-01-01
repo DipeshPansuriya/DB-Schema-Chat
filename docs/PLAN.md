@@ -2905,3 +2905,141 @@ Answers: **1(a), 2(a), 3(b).** The tasks assumed the first answer of each; the t
 1. **Columns used in an answer.** (a) Read from the SQL on the screen, labelled "named in this SQL": screens only. (b) Exact, reported by the safety check: a change in the guard, with its own review.
 2. **Where a text came from.** (a) Store the file name too (V6). (b) Show the kind only ("From an uploaded file"): screens only, V6 drops.
 3. **Deleting a prepared workspace in the demo.** (a) Allowed with the warning, as the server allows today. (b) Refused for prepared workspaces: needs a mark on them and a server rule.
+
+## 16. More help for the user (planned, not built)
+
+Screen texts are in [DESIGN.md](DESIGN.md), "More help for the user (planned)". Tests come first in every build task. Nothing in this section is built. The code was read at `5664787`.
+
+Rules that stay: local models are the default; no new package without the owner's yes; the limits of public mode hold; the safety check (`crates/dbsc-guard`) is not changed.
+
+### 16.1 What the project owner asked, 2027-01-01
+
+All four groups. **A. Better answers:** starter questions, picking tables when the app asks back, one automatic retry, fewer `LIMIT` mistakes on SQL Server. **B. Results you can use:** download, chart, copy. **C. First-time guide:** checklist, sample workspace, a plain line on what the SQL does. **D. Look and comfort:** dark mode, thumbs up or down, rename and pin chats.
+
+### 16.2 What exists today
+
+Two of the asks are already built: dark mode and the automatic retry.
+
+| Ask | State | Where in the code |
+|---|---|---|
+| A1. Starter questions | **Partly.** An empty chat shows up to 3 saved questions that work, else 3 made from the first 3 table names. "What are the newest entries" is offered for any table, also one without a date | `web/app.js:1976-1988`, `:2001` |
+| A2. Asking back | **Partly.** Asked when a large schema matches no word of the question. Up to 4 buttons with table descriptions, not names. No way to pick other tables | `dbsc-knowledge/src/schema_prompt.rs:113-125`; `dbsc-web/src/ask.rs:804-816`; `web/app.js:1844-1849` |
+| A3. Automatic retry | **Exists, off by default.** 0 to 3 "Repair attempts" under Settings, Advanced. Used after a refusal the check marks as fixable, or a database error worth retrying. Only the error and column names go back, never rows. The screen says "Trying another way..." | `ask.rs:844-939`; `dbsc-core/src/ai.rs:33`, `:54`; `web/app.js:1240`, `:1390` |
+| A4. `LIMIT` on SQL Server | **Partly.** The prompt already says there is no `LIMIT` and to use `TOP (n)`. The refusal is fixable and names `TOP`, so with 1 repair it goes back to the model. The measurements ran with 0 repairs | `dbsc-core/src/database.rs:33-35`; `dbsc-guard/src/lower.rs:21`, `:227`; [measured](analysis/local-models-no-connection.md) |
+| B1. Download rows | **Missing.** Copy exists for SQL only | `web/app.js:194-206`, `:1825` |
+| B2. Chart | **Missing.** Results are a table. A run keeps up to 500 rows by default (1 to 5000), and says when it cut them | `web/app.js:1329-1346`; `dbsc-web/src/workspaces.rs:33`, `:39` |
+| B3. Copy the table | **Missing** | as B1 |
+| C1. Checklist | **Partly.** Setup steps (AI, Connection, Files, Check, Ask) show until the first chat | `web/app.js:361-376`, `:2004` |
+| C2. Sample workspace | **On the hosted demo only.** Visitors get "Shop demo" from a script that needs Python and a running database. On one computer there is no button. `samples/shop` and `samples/schema-only` hold the files | `samples/hosted/prepare.py`; `.dockerignore` |
+| C3. What the SQL does | **Partly.** A free answer says "Read from: ..." and "Used in this answer" lists tables and columns. Neither says what is counted, filtered or sorted | `ask.rs:515-533`; `web/app.js:1670`, `:1876` |
+| D1. Dark mode | **Exists.** Follows the system, with an Auto, Light and Dark switch in the side bar and on sign-in | `web/theme.js`; `web/app.js:288-302`, `:351`, `:398`; `web/app.css:1-27`; `tests/ui_assets.rs` |
+| D2. Thumbs, good example | **Partly.** "This is correct" saves a first question that ran; the same question is then answered without the AI. Saved questions are **not** used as examples in the prompt. No thumbs | `web/app.js:1370-1384`; `dbsc-web/src/examples.rs:120`, `:179` |
+| D3. Rename and pin chats | **Missing.** The list shows the newest 20, titled with the first 80 characters of the question. Read only | `dbsc-web/src/history.rs:18-25`; `ask.rs:46`, `:997`; `web/app.js:1951` |
+
+### 16.3 Design decisions
+
+1. **Starter questions** are made on the screen from the stored knowledge, by rule, with no model call: saved ones first (up to 3), then simple shapes up to 6 in total (count rows; count per value of a column with stored values; the newest 10 by a date column). A shape is offered only when the table has the column it needs.
+2. **Picking tables.** Under "What is this about?" the person can open a searchable list and tick 1 to 4 tables. The screen sends the first question again with `tables`. The server uses those as the picked tables and adds joins and parents as today. Names must be tables of the stored knowledge that are not excluded; else the request is refused and nothing is sent. Without `tables` the prompt is byte for byte as today. The same list is offered under a draft as "Choose tables and ask again".
+3. **Retry: measure before changing the default.** Run the model test with 0 and 1 repair, for PostgreSQL and SQL Server. Change the default from 0 to 1 only if right answers go up and wrong rows do not rise by more. Options already saved keep their value. On the demo the owner sets the value on the screen. A retry is a second model call with its own 120 s limit, so the worst wait about doubles; the 30 questions an hour count it as one question.
+4. **`LIMIT`:** first a clearer repair line for SQL Server ("Write SELECT TOP (10) ... , not LIMIT 10"), measured with the retry. A change of the prompt wording is kept only if the same run shows a gain. The app does not rewrite the model's SQL, and the check is not changed.
+5. **Download and copy** are made on the screen from the rows it already holds, so the row limit of the run applies and nothing new is asked of the server. The button says when the rows were cut. CSV: UTF-8 with a mark for Excel, comma, every field quoted. Copy: tab separated. In both, a cell or column name that starts like a formula (`=`, `+`, `-`, `@`, also after spaces) is written as text, except a plain number. Old chats have no rows, so no buttons until the SQL is run again.
+6. **Excel** is not in this round. It needs a second writer. It could be written by hand with the `zip` package the project already uses, or with a new package such as `rust_xlsxwriter`, which needs the owner's yes. CSV opens in Excel; Excel may change long numbers and leading zeros.
+7. **Chart:** plain SVG, no package. Offered for 2 to 50 rows with one label column and at least one number column. Bars; a line when the label is a date. One number column at a time. The table stays and is the default.
+8. **Checklist:** on the Workspaces screen, from what the app already knows. It stores nothing and hides itself when all items are done.
+9. **Sample workspace on one computer:** one click creates "Sample shop (no database)" from the shop schema file, description and dictionary built into the program. It has no rows: new questions give drafts that are not run, and need a model. A sample with rows would need a database server or a new database type; both are out of scope. In public mode the button is absent and the route refuses; visitors have "Shop demo".
+10. **What the SQL does** is built on the screen from the SQL by rule, not asked of the model: the models are weak and a second call doubles the wait. It speaks only about what it reads surely (counted, summed, grouped by, filtered on which columns, sorted, first n). For a shape it cannot read it says nothing. It never says the answer is right.
+11. **Dark mode:** nothing to build. Every new part uses the colour tokens and is checked in light and dark.
+12. **Thumbs** store a rating with the chat turn, seen by that person only. Saving stays "This is correct"; there is no second save button. Ratings and saved questions are not put into prompts in this round.
+13. **Rename and pin:** a pinned chat comes first in the list. At most 10 pins for each workspace, so that recent chats still show.
+
+### 16.4 Split the screen code first
+
+**Decision: yes, split `web/app.js` and `web/app.css` before the screen tasks.** Today every screen task edits those two files, so only one screen builder can work.
+
+How: the binary keeps serving one `/app.js` and one `/app.css`. `dbsc-web/src/lib.rs:38-41` changes from one `include_str!` to `concat!` of several. No build step, no new route, no change to `index.html`, the security headers or the tests, which read `APP_JS` and `APP_CSS`. The first commit cuts the file at top-level boundaries **in today's order**, so the served bytes are identical.
+
+| File in `web/` | Lines of `app.js` today | Holds |
+|---|---|---|
+| `core.js` | 1-207 | start, helpers, `api`, forms, SQL colouring, copy |
+| `cloud.js` | 208-285 | where a question goes |
+| `shell.js` | 286-377 | theme switch, side bar, setup steps |
+| `workspaces.js` | 378-447 | sign-in, Workspaces |
+| `schema.js` | 448-696 | schema file, Connection, Files |
+| `review.js` | 697-921 | Your tables |
+| `models.js` | 922-1160 | AI setup, cloud card |
+| `settings.js` | 1161-1317 | Settings |
+| `answer.js` | 1318-1419 | result table, details, "This is correct", waiting |
+| `names.js` | 1420-1762 | names in SQL, "Used in this answer" |
+| `chat.js` | 1763-2007 | Chat |
+| `saved.js` | 2008-2075 | Saved, History lists |
+| `admin.js` | 2076-2271 | Admin |
+| `main.js` | 2272-2324 | routes and window events |
+
+The second commit adds new files, each with an empty function already called from the old code, and their `concat!` entries: `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, and `results.css`, `chat.css`, `guide.css`. After it, the screen lanes do not edit `chat.js`, `answer.js`, `workspaces.js` or `lib.rs`.
+
+Risk: low. The parts are one script, not modules: a name must be unique across files, and a `const` used while the script loads must stay after its definition, so the order in `concat!` matters. Each file must end with a new line and parse alone. Cost: size S. Without the split the screen tasks run one after another.
+
+### 16.5 Tasks
+
+"Changes data" means the stored data or the API changes: note it in `docs/API.md` and `docs/DATABASE.md`, with a security look. Size: S, M, L (relative; none is L). New screen tests go in one new test file for each lane (`tests/ui_<lane>.rs`), not in `ui_assets.rs`.
+
+| Order | Task | Kind | Files | Done when | Who | Size | Security look | Measurement |
+|---|---|---|---|---|---|---|---|---|
+| E0 | Split the screen files and add the empty hooks (16.4); update the file list in DESIGN.md | screen | `web/*`, `dbsc-web/src/lib.rs` | after the first commit `APP_JS` and `APP_CSS` are byte for byte as before; all tests pass after both; each file passes `node --check` | screen builder | S | no | no |
+| E1 | Starter questions | screen | `starters.js`, `chat.css` | up to 6, saved first and marked; no shape without its column; hidden tables and columns give none; a press fills the box and does not send | screen builder | S | no | yes: run the made questions on both samples and drop a shape that mostly fails |
+| E2 | `tables` on a question | changes data (API) | `ask.rs`, `schema_prompt.rs`, `tests/ask_flow.rs` | chosen tables are the ones sent; unknown, excluded, none or more than 4 give 400 and no model call; without `tables` the prompt is unchanged | server builder | M | yes | no |
+| E3 | Table list under asking back and under a draft | screen | `clarify.js`, `chat.css` | search, tick up to 4, ask; keyboard only works; 360 px does not scroll sideways | screen builder | M | no | no |
+| E4 | Measure the retry; set the default | measurement | `docs/analysis/`, `dbsc-core/src/ai.rs` | a table of right, wrong rows, blocked and time for 0 and 1 repair, both models, both databases; default changed only by the rule of 16.3, point 3 | measurement, then server builder | S | no | yes |
+| E5 | SQL Server repair line for `LIMIT` | server | `ask.rs`, `tests/ask_flow.rs` | the second call holds the line; PostgreSQL unchanged; `dbsc-guard` unchanged; measured in the E4 run | server builder | S | no | yes (in E4) |
+| E6 | Download CSV and copy the table | screen | `results.js`, `results.css` | the file opens with the same cells; non-English text and line breaks survive; a formula-like cell stays text; negative numbers stay numbers; the cut is said | screen builder | M | yes | no |
+| E7 | Bar and line chart | screen | `results.js`, `results.css` | offered only by the rule of 16.3, point 7; `null` and negative values are right; values are readable as text; light and dark; 360 px | screen builder | M | no | no |
+| E8 | First steps checklist | screen | `guide.js`, `guide.css` | ticks follow the real state; all done hides it; public mode points to "Shop demo" | screen builder | S | no | no |
+| E9 | Sample workspace: server | changes data | `workspaces.rs`, `schema_file.rs`, `lib.rs`, `.dockerignore`, `Dockerfile`, `tests/sample.rs` | one call makes the workspace with schema and descriptions; public mode refuses; a second call makes a second, clearly named one; the image still builds | server builder | M | yes | no |
+| E10 | Sample workspace: button | screen | `guide.js` | one click opens its Chat; absent in public mode; says that it has no rows | screen builder | S | no | no |
+| E11 | "What the SQL does" | screen | `explain.js`, `guide.css` | checked on the reference SQL of the sample questions in both dialects: every sentence is true; subquery, `UNION`, `WITH` and other unread shapes give nothing | screen builder | M | no | no |
+| E12 | Rating of an answer: server | changes data | `store.rs` (column `rating`), `history.rs`, `lib.rs`, `tests/chats.rs` | up, down and none are stored and come back with the chat; another account gets 404; an older data folder opens | server builder | S | yes | no |
+| E13 | Thumbs on an answer | screen | `feedback.js`, `chat.css` | shows on a draft, keeps its state after reload, works by keyboard, and says the state in words to a screen reader | screen builder | S | no | no |
+| E14 | Rename and pin: server | changes data | `store.rs` (column `pinned`), `history.rs`, `lib.rs`, `tests/chats.rs` | `PUT .../conversations/{cid}` with `title` (1 to 80) or `pinned`; pinned first; an 11th pin is refused; another account gets 404; an older data folder opens | server builder | S | yes | no |
+| E15 | Rename and pin: screen | screen | `chats.js`, `chat.css` | rename in place, pin and unpin; the list and the open chat stay in step | screen builder | S | no | no |
+| E16 | Browser check of E1 to E15 | check | - | light, dark, 360 px, keyboard only, public mode; the download and copy tried in a real browser | QA | S | no | no |
+| later | Excel file | screen or server | - | only if the owner asks for it (16.7, question 2) | - | M | yes | no |
+
+### 16.6 Order and lanes
+
+Lanes of one wave share no file.
+
+| Wave | Server lane S1 (question) | Server lane S2 (chats, sample) | Screen lane U1 (results) | Screen lane U2 (chat) | Screen lane U3 (guide) |
+|---|---|---|---|---|---|
+| 0 | E2, E5 | - | E0, alone for all screen files | - | - |
+| 1 | E4 measurement, alone on the machine | E12, E14 | E6 | E1, E3 (after E2) | E11, E8 |
+| 2 | E4 default | E9 | E7 | E13 (after E12), E15 (after E14) | E10 (after E9) |
+| 3 | E16 | | | | |
+
+- S1 can run beside E0: it edits no file of E0. S2 starts after E0, because both edit `lib.rs`.
+- `docs/API.md` and `docs/DATABASE.md` are written by lane S2; S1 hands its lines over.
+- `chat.css` belongs to U2. U3 puts its styles, also for E11, in `guide.css`.
+- All lanes share one folder and one build: run one heavy build at a time, and commit by naming files.
+- The measurement (E4) wants a quiet machine, so no build beside it.
+
+### 16.7 What a public demo shows
+
+| Part | Visitor | Owner of the demo |
+|---|---|---|
+| Starter questions, table list, "What the SQL does" | yes; a new question counts against 30 an hour | yes |
+| Retry | as the owner set it; 120 s for each model call | sets it under Settings, Advanced |
+| Download, copy, chart | yes: only rows already on the screen | yes |
+| Checklist | yes, points to "Shop demo" | yes |
+| Sample workspace button | no | no |
+| Thumbs, rename, pin | own chats only | own chats only |
+| Dark mode | yes, as today | yes |
+
+### 16.8 Open questions for the project owner
+
+The build can start on the first answer of each.
+
+1. **Retry.** (a) Measure first, then make 1 the default if it helps (recommended: no guess about a slower demo). (b) Set 1 now. (c) Leave 0.
+2. **Excel.** (a) CSV only now (recommended: opens in Excel, nothing new). (b) Add Excel with the `zip` package already used. (c) Add `rust_xlsxwriter`, a new package.
+3. **Saved questions as examples for the model.** (a) Not in this round (recommended: it changes every prompt and needs its own measurement). (b) Measure it next.
+4. **Sample on one computer.** (a) Without rows (recommended: nothing to install). (b) No sample button; only instructions for a sample database.
+5. **`LIMIT`.** (a) Repair line and wording only, then decide from the numbers (recommended). (b) Also turn a last `LIMIT n` into `TOP (n)` before the check: more SQL Server answers could run with no second call, but the app would change the model's SQL.
+6. **New packages.** None are needed for (a) of each question above.

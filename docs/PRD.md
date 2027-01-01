@@ -43,6 +43,23 @@ Non-goals: a cloud model that is on by default or was not measured, a shared AI 
 | FR-20 | Nothing leaves this computer unless the first account turns on a cloud model and the workspace's owner allows it | as installed: PLAN.md 9.9, answers with the internet off. Cloud: ADR 0002, sections 5 and 11 | P0 |
 | FR-21 | Start a workspace from a SQL schema file, with no database connection (added 2027-01-01) | SQL is checked against the file and shown as a draft that is not run; nothing is executed; no saving of questions until connected (ADR 0006) | P1 |
 
+### 4.1 Planned, not built (PLAN.md 16, added 2027-01-01)
+
+Local models stay the default, no new package is added, public mode keeps its limits and the safety check does not change. Dark mode with a switch (asked again) is already built.
+
+| ID | Requirement | Acceptance | Priority |
+|---|---|---|---|
+| FR-22 | Starter questions for each workspace | made by rule from saved questions and the stored schema; no model call; a press does not send | P1 |
+| FR-23 | Choose the tables a question is about | 1 to 4 tables that are not excluded; used for that question | P1 |
+| FR-24 | One automatic retry when the SQL is refused or fails | the setting exists; 1 becomes the default only if a measurement shows more right answers without more wrong ones | P1 |
+| FR-25 | Help the small model with row limits on SQL Server | a clearer repair line; the safety check is unchanged; measured | P2 |
+| FR-26 | Download the rows as CSV and copy the table | the rows on screen only; a cell that starts like a formula stays text | P1 |
+| FR-27 | Bar or line chart of a number result | up to 50 rows; the table stays | P2 |
+| FR-28 | First steps for a new user, and a sample workspace | checklist from the real state; sample without rows, not in public mode | P2 |
+| FR-29 | A plain line that says what the SQL does | built from the SQL by rule; absent when unsure | P2 |
+| FR-30 | Rate an answer | good or not good, kept with the chat, own chats only; saving stays "This is correct" | P2 |
+| FR-31 | Rename and pin chats | pinned first, at most 10 | P2 |
+
 ## 5. Non-functional
 - Security: PLAN.md D4 to D6.
 - Performance: query timeout 30 s default; AI answers may take 20-120 s on an office PC (not measured on such a PC); memory at least 8 GB for the Light model and 12 GB for Standard (PLAN.md 11.8).

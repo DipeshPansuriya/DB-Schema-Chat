@@ -235,3 +235,89 @@ Only for a workspace filled from a schema file (in public mode the first account
 - After the first read of a schema: "Start asking" and "Next: add files that explain the data (optional)".
 - In a narrow window the side bar is one row with a "Menu" button.
 - Public mode: the sign-in page shows the whole demo notice. After sign-in one line shows, "Demo for sample data only. Type nothing private. Check dates in answers." with "More", which opens the whole notice.
+
+# More help for the user (planned, not built)
+
+The plan is PLAN.md section 16. The rules at the top of this file hold: one CSS look with its colour tokens, text through `textContent`, no inline script or style, light and dark, focus visible. Below 48rem nothing scrolls sideways except inside a result table. Theme following the system and the Auto, Light and Dark switch are already built and stay as they are.
+
+## Where each part sits
+
+```
+Chat                           [conversation v] [Rename] [Pin] [+ New chat]
+
+  Empty chat:
+    What do you want to know about Shop?
+    Checked questions   ( ... ) ( ... ) ( ... )
+    Try these           ( How many rows are in orders? ) ( Count orders per status )
+
+  Answer:
+    [Draft]  Read from: public.orders.
+    What the SQL does: counts rows of orders for each status, sorted by the count.
+    > Show SQL
+    [Table] [Chart]
+    [ rows ]
+    6 rows in 4 ms        [Download CSV] [Copy table]
+    [This is correct]     Was this useful?  (Good) (Not good)
+    > Used in this answer     [Choose tables and ask again]
+```
+
+## Starter questions
+
+- Heading "Checked questions" for saved ones, "Try these" for made ones; at most 6 buttons together. A press fills the box and puts the cursor there; it does not send.
+- No usable table: no buttons and no heading.
+
+## Picking tables
+
+- Under the buttons of "What is this about?": "Or choose the tables" (a list that opens).
+- Inside: a field "Find a table", a list with a box for each table (name, then its description), "Chosen: 2 of 4", and "Ask with these tables".
+- Four ticked: the other boxes are off, with "Choose up to 4 tables."
+- Nothing ticked: the button is off. No match: "No table matches." A refused name: "These tables changed. Reload the page."
+- 360 px: name and description stack; the list scrolls inside its box, at most half the screen high.
+- Keyboard: Tab to the summary, Enter opens; Tab to the field, then the boxes, Space ticks, Enter on the button asks; after asking, the focus goes to the question box.
+
+## Download and copy
+
+- "Download CSV" and "Copy table" beside the row count. After copy: "Copied", or "Copy failed".
+- Cut result: "Download CSV (first 500 rows)".
+- The file is named `answer-2027-01-01.csv` (the day of the download).
+- No rows on screen (an old chat, a draft not run): no buttons.
+
+## Chart
+
+- Two buttons "Table" and "Chart", Table pressed first. The chart is absent when the rows do not fit the rule; nothing is said.
+- Bars lie flat below 48rem, so that labels stay readable; long labels are cut with the full text as title.
+- More than one number column: a list "Show" chooses one.
+- Under a cut result: "The chart shows the first 500 rows only." (a cut result over 50 rows has no chart).
+- All values `null`: "No numbers to draw."
+- The picture has a title in words ("Orders by status"); the table holds the same values for a screen reader.
+
+## First steps
+
+A card "First steps" above the workspaces, with a tick for each done item:
+
+1. "Make a workspace" (or "Try the sample shop", or in a demo "Open Shop demo").
+2. "Connect a database or add a schema file".
+3. "Ask a question".
+4. "Check an answer and press This is correct".
+
+It is a list that opens and closes, and is gone when all are done. Under the sample button: "Tables and descriptions only, no rows. The SQL is written but not run." If making it fails: the server's message under the button.
+
+## What the SQL does
+
+- One line starting "What the SQL does:", in muted text, above "Show SQL". Example: "adds up amount from payments, only rows filtered on paid_on, first 10."
+- Nothing when the SQL cannot be read surely, and nothing on a blocked or failed answer.
+- After an edit of the SQL the line follows the edited text, or hides.
+
+## Thumbs
+
+- "Was this useful?" with two buttons "Good" and "Not good", shown with an icon and the word; the pressed one has `aria-pressed`. A second press takes it back.
+- After "Good", where "This is correct" is shown: "To get this answer again without the AI, press This is correct."
+- After "Not good": "Edit the SQL, or ask in other words."
+- A failed save: "Not saved. Try again."
+
+## Rename and pin
+
+- "Rename" and "Pin" (or "Unpin") act on the open chat; both are off when no chat is open.
+- "Rename" turns the chat list into a field with "Save" and "Cancel". Enter saves, Escape cancels, focus returns to "Rename". Empty: "Type a name." Longer than 80 characters cannot be typed.
+- Pinned chats are listed first under "Pinned". An 11th pin: "You can pin 10 chats. Unpin one first."
+- 360 px: the head of the chat wraps; the list takes the full width, the buttons stand under it.
