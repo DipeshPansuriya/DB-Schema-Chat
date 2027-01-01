@@ -90,12 +90,13 @@ pub fn import(
 const MAX_FILE_NAME: usize = 200;
 
 /// A character a one-line name must not hold: a control character, a line or paragraph separator, a character that
-/// changes the direction of text, or one of no width. The names of files and of chats follow this one rule.
+/// changes the direction of text, or one of no width. The joiners U+200C and U+200D are kept: Indic scripts, Persian
+/// and joined emoji need them. The names of files and of chats follow this one rule.
 pub fn hidden_in_name(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
-            '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
+            '\u{061c}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
         )
 }
 

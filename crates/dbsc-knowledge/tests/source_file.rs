@@ -81,6 +81,8 @@ fn a_stored_name_has_no_folder_and_no_invisible_characters() {
         ("sh\to\u{0}p\u{7f}\u{85}.sql\r\n", "shop.sql"),
         ("a\u{202e}b\u{2066}c\u{200f}d\u{200e}e\u{061c}f\u{202a}g\u{2069}.sql", "abcdefg.sql"),
         ("विवरण 表.md", "विवरण 表.md"),
+        ("ક્\u{200d}ષ क्\u{200c}ष.md", "ક્\u{200d}ષ क्\u{200c}ष.md"),
+        ("a\u{2028}b\u{2029}c\u{200b}d\u{2060}e\u{feff}.sql", "abcde.sql"),
         ("folder/", ""),
         ("\u{202e}\t", ""),
     ] {

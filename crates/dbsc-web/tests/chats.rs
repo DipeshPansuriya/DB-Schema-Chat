@@ -246,11 +246,11 @@ async fn a_name_holds_no_hidden_or_turning_characters_and_shows_something() {
     let refused = "A name cannot hold line breaks or other control characters.";
     let hidden = [
         '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}', '\u{200e}',
-        '\u{200f}', '\u{061c}', '\u{2028}', '\u{2029}', '\u{200b}', '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}',
+        '\u{200f}', '\u{061c}', '\u{2028}', '\u{2029}', '\u{200b}', '\u{2060}', '\u{feff}',
     ];
     let cases = hidden.iter().map(|c| (format!("Or{c}ders"), refused));
     // Nothing to see: a soft hyphen, fillers and a blank Braille cell.
-    let unseen = ["\u{ad}", "\u{3164}", "\u{2800} \u{2800}", "\u{115f}\u{fe0f}"];
+    let unseen = ["\u{200c}\u{200d}", "\u{200d} \u{200c}", "\u{ad}", "\u{3164}", "\u{2800} \u{2800}", "\u{115f}\u{fe0f}"];
     for (given, message) in cases.chain(unseen.map(|given| (given.to_string(), "Type a name."))) {
         let reply = client.put(&chat_path(wid, cid), &json!({ "title": given })).await;
         assert_eq!((reply.status.as_u16(), reply.code()), (400, "INVALID".to_string()), "{given:?}");
@@ -258,8 +258,11 @@ async fn a_name_holds_no_hidden_or_turning_characters_and_shows_something() {
     }
     assert_eq!(list(&client, wid).await, [(cid, "Orders".to_string(), false)]);
     // Letters of other scripts and a picture are names like any other.
-    for given in ["ઓર્ડર", "طلبات", "📦"] {
+    // The joiners are part of real writing: Gujarati, Hindi, Persian and a picture joined from several.
+    for given in ["ઓર્ડર", "طلبات", "📦", "ક્\u{200d}ષ", "क्\u{200c}ष", "می\u{200c}شود", "👩\u{200d}💻"]
+    {
         client.put(&chat_path(wid, cid), &json!({ "title": given })).await.ok();
+        assert_eq!(list(&client, wid).await, [(cid, given.to_string(), false)]);
     }
 }
 
