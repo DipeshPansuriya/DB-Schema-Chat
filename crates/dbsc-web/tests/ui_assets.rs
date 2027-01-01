@@ -798,3 +798,27 @@ fn v1_a_workspace_is_deleted_from_its_card_and_from_settings() {
         "location.hash = '#/workspaces';",
     ]);
 }
+
+#[test]
+fn v2_the_knowledge_screen_says_where_each_text_came_from() {
+    has(&[
+        // The kind of the source, from the stored origin.
+        "'You typed this'",
+        "'From an uploaded file'",
+        "'Comment in the database'",
+        "'Comment in the schema file'",
+        "'No description yet'",
+        "'Foreign key'",
+        "'Guess from a diagram'",
+        // Only the tables without a description.
+        "`Show tables without a description (${bare})`",
+        // A glossary word has its own Remove.
+        "button('Remove', 'small', null",
+        // New tables of a connected database.
+        "'New tables in the database?'",
+        "'Read the database again'",
+        // Unsaved changes ask before the screen is left, also on reload.
+        "'You have changes that are not saved. Leave without saving?'",
+        "window.addEventListener('beforeunload'",
+    ]);
+}

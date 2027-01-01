@@ -313,6 +313,8 @@ async function sidebar(id, tab, page) {
   picker.value = id ?? '';
   picker.addEventListener('change', () => { location.hash = picker.value ? `#/w/${picker.value}/${tab ?? 'ask'}` : '#/workspaces'; });
   const signout = button('Sign out', 'ghost small', 'out', async () => {
+    if (!mayLeave()) return;
+    unsaved = null;
     // Also when the call fails (the app is stopped): this page keeps no key.
     await api('POST', '/auth/logout').catch(() => {});
     localStorage.removeItem('dbsc-key');
@@ -630,13 +632,53 @@ async function upload(view, id) {
   await refresh();
 }
 
+// The kind of source behind a description: of a table, a column or a glossary word.
+function sourceLabel(origin, meaning, workspace) {
+  if (!meaning) return 'No description yet';
+  if (origin === 'user') return 'You typed this';
+  if (!origin) return workspace.schemaSource === 'file' ? 'Comment in the schema file' : 'Comment in the database';
+  return 'From an uploaded file';
+}
+
+function joinLabel(origin) {
+  if (origin === 'fk') return 'Foreign key';
+  if (origin === 'diagram' || origin === 'inferred') return 'Guess from a diagram';
+  return origin === 'user' ? 'You typed this' : 'From an uploaded file';
+}
+
+// Changes on a screen that are not saved. The screen that has them sets the check; `route` takes it away.
+let unsaved = null;
+const mayLeave = () => !unsaved?.() || confirm('You have changes that are not saved. Leave without saving?');
+
+// New tables of a connected database, read from the knowledge screen. The result is said above the screen drawn anew.
+function readDatabaseAgain(id) {
+  const status = el('div', { role: 'status' });
+  const read = button('Read the database again', 'small', null, async () => {
+    if (!mayLeave()) return;
+    read.disabled = true;
+    status.replaceChildren(el('span', { className: 'spinner', ariaHidden: 'true' }), 'Working...');
+    try {
+      const summary = await api('POST', `/workspaces/${id}/introspect`);
+      news = [`${summary.tables} tables and ${summary.joins} joins read.`, changes(summary.differences)];
+      await route();
+    } catch (error) {
+      status.replaceChildren(formError(error));
+      read.disabled = false;
+    }
+  });
+  return card('New tables in the database?', el('div', { className: 'actions' }, read, status));
+}
+
 async function review(view, id) {
-  const [{ version, doc }, saved] = await Promise.all([api('GET', `/workspaces/${id}/knowledge`), connectionOf(id)]);
+  const [{ version, doc }, saved, workspace] = await Promise.all(
+    [api('GET', `/workspaces/${id}/knowledge`), connectionOf(id), api('GET', `/workspaces/${id}`)]);
   let current = version;
+  let dirty = false;
   await setupSteps(view, id, 'review');
   view.append(head('Schema knowledge', 'What the app knows about your tables. Correct anything that is wrong, then save.'));
   view.append(el('p', { className: 'muted' }, '"Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.'));
   view.append(notRead(saved) || '');
+  if (saved && workspace.hasConnection) view.append(readDatabaseAgain(id));
   if (!doc.tables.length) {
     view.append(el('p', { className: 'empty' }, 'No tables yet. ',
       !saved && el('a', { href: `#/w/${id}/connect` }, takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.')));
@@ -645,8 +687,17 @@ async function review(view, id) {
   const edits = [];
   const shows = []; // bring the screen up to what was saved
   const removed = new Set();
+  // The line under a description: where its text came from, as stored.
+  const source = text => {
+    const node = el('small', { className: 'source' });
+    const show = () => { node.textContent = text(); };
+    show();
+    shows.push(show);
+    return node;
+  };
   const bind = (label, target, key) => {
     const [row, input] = field(label, { value: target[key] });
+    row.append(source(() => sourceLabel(target.origin, target[key], workspace)));
     edits.push(() => {
       if (input.value !== target[key]) { target[key] = input.value; target.origin = 'user'; }
     });
@@ -671,7 +722,7 @@ async function review(view, id) {
     });
     return el('div', { className: 'column' },
       el('div', { className: 'name' }, el('code', {}, c.name), el('small', {}, c.type), c.pk && badge('key', 'accent'), excludedMark(c)),
-      meaning, exclude(c, 'Do not use'));
+      el('div', {}, meaning, source(() => sourceLabel(c.origin, c.meaning, workspace))), exclude(c, 'Do not use'));
   };
   const summaryText = t => {
     const node = el('small', {});
@@ -688,18 +739,32 @@ async function review(view, id) {
     exclude(t, 'Do not use in questions'),
     el('h3', {}, 'Columns'), ...t.columns.map(column)));
   const find = el('input', { type: 'search', placeholder: 'Search tables', ariaLabel: 'Search tables' });
-  find.addEventListener('input', () => doc.tables.forEach((t, i) => {
-    tables[i].hidden = !`${t.schema}.${t.name} ${t.meaning}`.toLowerCase().includes(find.value.toLowerCase());
-  }));
+  let onlyBare = false;
+  const filter = () => doc.tables.forEach((t, i) => {
+    tables[i].hidden = (onlyBare && !!t.meaning) || !`${t.schema}.${t.name} ${t.meaning}`.toLowerCase().includes(find.value.toLowerCase());
+  });
+  find.addEventListener('input', filter);
+  const bareOnly = button('', 'chip', null, () => {
+    onlyBare = !onlyBare;
+    bareOnly.setAttribute('aria-pressed', String(onlyBare));
+    filter();
+  });
+  bareOnly.setAttribute('aria-pressed', 'false');
+  const countBare = () => {
+    const bare = doc.tables.filter(t => !t.meaning).length;
+    bareOnly.textContent = `Show tables without a description (${bare})`;
+    filter();
+  };
+  shows.push(countBare);
   find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
   const noJoins = () => el('p', { className: 'muted' }, 'No joins found.');
   const joins = doc.joins.map(j => {
     const [confirmRow, input] = check('Confirmed', j.confirmed);
     const [removeRow, remove] = check('Remove', false);
-    const guess = j.origin !== 'fk' && badge('Unconfirmed guess', 'warn');
+    const from = badge(joinLabel(j.origin));
     const row = el('li', { ariaLabel: `${j.from} to ${j.to}` },
       el('span', { className: 'grow' }, el('code', {}, j.from), ' to ', el('code', {}, j.to)),
-      j.origin === 'fk' ? badge('Foreign key') : guess,
+      from,
       confirmRow, j.origin !== 'fk' && removeRow);
     edits.push(() => {
       j.confirmed = input.checked;
@@ -707,7 +772,7 @@ async function review(view, id) {
       else removed.delete(j);
     });
     const show = () => {
-      if (guess) guess.hidden = j.confirmed;
+      from.className = `badge ${j.origin !== 'fk' && !j.confirmed ? 'warn' : ''}`;
       if (!removed.has(j)) return;
       const list = row.parentNode;
       row.remove();
@@ -723,10 +788,26 @@ async function review(view, id) {
   const addTerm = term => {
     const [termRow, name] = field('Term', { value: term.term });
     const [meaningRow, meaning] = field('Meaning', { value: term.meaning });
-    const group = el('fieldset', { className: 'term' }, termRow, meaningRow);
+    let removed = false;
+    const drop = button('Remove', 'small', null, () => {
+      removed = true;
+      dirty = true;
+      group.remove();
+      add.focus();
+    });
+    drop.ariaLabel = `Remove the glossary word ${term.term || 'just added'}`;
+    const from = el('small', { className: 'source' });
+    const say = () => { from.textContent = term.term ? sourceLabel(term.origin, term.meaning, workspace) : ''; };
+    say();
+    const group = el('fieldset', { className: 'term' }, termRow, meaningRow, drop, from);
     terms.append(group);
-    shows.push(() => { if (!term.term) group.remove(); });
+    shows.push(() => { say(); if (!term.term) group.remove(); });
     edits.push(() => {
+      if (removed) {
+        const at = doc.glossary.indexOf(term);
+        if (at >= 0) doc.glossary.splice(at, 1);
+        return;
+      }
       if (name.value !== term.term || meaning.value !== term.meaning) term.origin = 'user';
       term.term = name.value.trim();
       term.meaning = meaning.value;
@@ -735,7 +816,8 @@ async function review(view, id) {
       else if (term.term && at < 0) doc.glossary.push(term);
     });
   };
-  doc.glossary.forEach(addTerm);
+  // A copy: an edit takes a removed word out of the list while the list is walked.
+  [...doc.glossary].forEach(addTerm);
   const add = button('Add a term', 'ghost', 'plus', () => addTerm({ term: '', meaning: '', origin: 'user' }));
 
   const node = form('Save changes', async () => {
@@ -744,13 +826,18 @@ async function review(view, id) {
     const kept = doc.joins.filter(j => !removed.has(j));
     current = (await api('PUT', `/workspaces/${id}/knowledge`, { version: current, doc: { ...doc, joins: kept } })).version;
     doc.joins = doc.joins.filter(j => kept.includes(j));
+    dirty = false;
     shows.forEach(show => show());
     return 'Saved.';
   }, card(null, descriptionRow),
-  el('div', { className: 'section-head' }, el('h2', {}, `Tables (${doc.tables.length})`), find), ...tables,
+  el('div', { className: 'section-head' }, el('h2', {}, `Tables (${doc.tables.length})`), find), el('div', { className: 'chips' }, bareOnly), ...tables,
   card('Joins', joins.length ? el('ul', { className: 'joins' }, ...joins) : noJoins()),
   card('Glossary', el('p', { className: 'muted' }, 'Words your team uses, and what they mean in this data.'), terms, add));
   node.classList.add('sticky-save');
+  // The search box changes nothing that is saved.
+  for (const type of ['input', 'change']) node.addEventListener(type, event => { if (event.target !== find) dirty = true; });
+  countBare();
+  unsaved = () => dirty;
   view.append(node);
 }
 
@@ -1594,7 +1681,7 @@ async function afterDelete(name) {
 
 function sayNews(view) {
   if (!news) return;
-  view.prepend(el('div', { role: 'status' }, callout('good', news)));
+  view.prepend(el('div', { role: 'status' }, callout('good', ...[news].flat().filter(Boolean))));
   news = null;
   main.focus();
 }
@@ -1732,6 +1819,8 @@ async function route() {
   // A fresh container per route: a slow screen that was left behind cannot draw into the new one.
   const view = el('div', { className: 'page' });
   main.replaceChildren(view);
+  unsaved = null;
+  shownHash = location.hash;
   const signedOut = page === 'login';
   side.hidden = signedOut;
   document.body.classList.toggle('signed-out', signedOut);
@@ -1758,7 +1847,22 @@ async function route() {
   }
 }
 
-window.addEventListener('hashchange', route);
+// The address of the screen that is drawn: where a person who chooses to stay is put back.
+let shownHash = location.hash;
+window.addEventListener('hashchange', () => {
+  if (unsaved) {
+    if (location.hash === shownHash) return;
+    // A sign-in that has ended leaves without asking.
+    if (location.hash !== '#/login' && !mayLeave()) {
+      location.hash = shownHash;
+      const picker = side.querySelector('select');
+      if (picker) picker.value = shownHash.split('/')[2] ?? '';
+      return;
+    }
+  }
+  route();
+});
+window.addEventListener('beforeunload', event => { if (unsaved?.()) event.preventDefault(); });
 // Signing out in another tab removes the key: this tab leaves its screen too.
 window.addEventListener('storage', event => { if (event.key === 'dbsc-key' && !event.newValue) location.hash = '#/login'; });
 document.querySelector('.skip').addEventListener('click', event => { event.preventDefault(); main.focus(); });
