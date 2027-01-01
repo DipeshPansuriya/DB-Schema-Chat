@@ -1762,8 +1762,11 @@ async function ask(view, id) {
   // Without a connection there is nothing to run SQL on.
   const noRun = !workspace.hasConnection;
   const sqlBlock = (answer, after, first, reread) => {
-    const view = el('pre', {}, highlight(answer.sql));
-    const editor = el('textarea', { rows: 6, value: answer.sql, ariaLabel: 'SQL', hidden: true, spellcheck: false });
+    // A draft that is not run shows the text the check printed, which is what the app would send to a database.
+    // Older answers have only the model's own text.
+    const shown = answer.checkedSql ?? answer.sql;
+    const view = el('pre', {}, highlight(shown));
+    const editor = el('textarea', { rows: 6, value: shown, ariaLabel: 'SQL', hidden: true, spellcheck: false });
     const toggle = button('Edit', 'ghost small', 'edit', () => {
       editor.hidden = !editor.hidden;
       view.hidden = !editor.hidden;

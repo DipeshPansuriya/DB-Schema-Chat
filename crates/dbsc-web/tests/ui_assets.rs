@@ -981,3 +981,14 @@ fn a_prepared_demo_workspace_offers_no_delete_and_says_why() {
     ]);
     assert!(part("function myWorkspaces(", "function deletedWorkspaces(").contains("w.canDelete === false"));
 }
+
+#[test]
+fn a_draft_not_run_shows_the_checked_sql() {
+    // Shown, edited and copied from one place: the checked text, or the model's own for an older answer.
+    let block = part("const sqlBlock = ", "const show = ");
+    assert!(block.contains("const shown = answer.checkedSql ?? answer.sql;"));
+    assert!(block.contains("el('pre', {}, highlight(shown))"));
+    assert!(block.contains("value: shown,"));
+    assert!(!block.contains("highlight(answer.sql)"));
+    assert!(block.contains("copyButton(() => editor.value)"));
+}
