@@ -187,7 +187,7 @@ fn the_engine_line_follows_the_engine() {
 #[test]
 fn the_schema_can_be_read_again_without_the_password() {
     // N1: a control on Connection, a link wherever the message shows, and no "Connected" alone before the read.
-    assert!(APP_JS.contains("form('Read the schema again'"));
+    assert!(APP_JS.contains("form('Read the tables again'"));
     assert!(APP_JS.contains("'Connected, tables not read yet'"));
     assert!(matches(r"message\??\.includes\('Read the schema again'\)", APP_JS));
 }
@@ -214,7 +214,7 @@ fn a_demo_or_remote_engine_screen_offers_nothing_a_visitor_cannot_do() {
     // The engine's own name and the explanation of it are for the person who runs it.
     assert!(matches(r"error\.code === 'ENGINE_NOT_RUNNING' && !hosted &&", APP_JS));
     // README.md is not something a visitor has.
-    assert!(matches(r"hosted \? null : el\('p', \{ className: 'muted' \}, 'Before you connect a real database", APP_JS));
+    assert!(matches(r"hosted \? null : 'Before you connect a real database", APP_JS));
 }
 
 #[test]
@@ -373,8 +373,9 @@ fn adm_the_admin_page_has_its_sections() {
 #[test]
 fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
     has(&[
-        "'I can connect the database'",
-        "'I have no connection: use a schema file'",
+        // Two large choices side by side, each with one plain line.
+        "'Connect a database'",
+        "'Add tables from a file'",
         "'Database the SQL is for'",
         "['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']",
         "'Use this schema'",
@@ -480,32 +481,61 @@ fn the_screens_of_a_workspace_name_it() {
 }
 
 #[test]
-fn a_wide_window_shows_two_columns_and_one_when_a_part_is_hidden() {
-    let wide = &APP_CSS[APP_CSS.find("/* Two columns on a wide screen").expect("the rule")..];
+fn a_wide_window_shows_cards_side_by_side_and_a_phone_one_column() {
+    let wide = &APP_CSS[APP_CSS.find("/* Boards of cards").expect("the rule")..];
     let wide = &wide[..wide.find("/* Files */").unwrap()];
-    assert!(wide.contains("@media (min-width: 64rem)"), "{wide}");
-    assert!(wide.contains(".cols { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }"), "{wide}");
-    assert!(wide.contains(".cols:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }"), "{wide}");
-    for screen in [
-        part("function schemaFile(", "async function connect("),
-        part("async function connect(", "async function upload("),
-        part("async function upload(", "await refresh();\n}"),
-        part("async function settings(", "saving.classList.add("),
-        part("async function aiSetup(", "await Promise.all([draw(), drawCloud()]);"),
-        part("async function people()", "async function serverSettings()"),
-        &APP_JS[APP_JS.find("async function admin(").unwrap()..][..900],
+    // One column, then two, then three.
+    assert!(wide.contains(".board, .tiles { display: grid; grid-template-columns: minmax(0, 1fr);"), "{wide}");
+    assert!(wide.contains(".board, .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }"), "{wide}");
+    assert!(
+        wide.contains(".cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30rem, 100%), 1fr));"),
+        "{wide}"
+    );
+    // No field is stretched across a wide card.
+    assert!(APP_CSS.contains(".rest .field { max-width: 32rem; }"));
+    for (screen, class) in [
+        (part("async function sourcesPage(", "async function connect("), "className: 'board'"),
+        (part("async function savedQuestions(", "function queryList("), "className: 'cards'"),
+        (part("function queryList(", "async function history("), "className: 'cards'"),
+        (part("async function settings(", "saving.classList.add("), "className: 'tiles'"),
+        (part("async function aiSetup(", "await Promise.all([draw(), drawCloud()]);"), "className: 'cols ai-board'"),
+        (part("async function admin(", "// ---- end of admin ----"), "className: 'board admin-board'"),
     ] {
-        assert!(screen.contains("className: 'cols'"), "{screen}");
+        assert!(screen.contains(class), "{class}: {screen}");
     }
 }
 
 #[test]
-fn saved_and_history_are_dense_rows_that_open() {
-    let rows = part("async function savedQuestions(", "async function history(");
-    assert_eq!(rows.matches("el('details', { className: 'entry'").count(), 2, "{rows}");
-    // A saved question that stopped working is open, so its warning is seen.
-    assert!(rows.contains("open: !!q.problem"), "{rows}");
-    assert!(APP_CSS.contains(".entry > summary {"));
+fn saved_and_history_are_cards_with_the_sql_on_demand() {
+    let saved = part("async function savedQuestions(", "function queryList(");
+    // Run opens Chat and asks; the empty "Works for" column is gone.
+    assert!(saved.contains("askInChat(id, q.question, true)"), "{saved}");
+    assert!(!APP_JS.contains("'Works for'"));
+    assert!(saved.contains("copyButton(() => q.sql)"), "{saved}");
+    assert!(saved.contains("sqlBox("), "{saved}");
+    assert!(part("function sqlBox(", "async function savedQuestions(").contains("'Show SQL'"));
+    assert!(APP_CSS.contains(".sql-pop {"));
+}
+
+#[test]
+fn a_saved_connection_reads_as_a_status_card_and_changes_in_a_popup() {
+    has(&[
+        "`Connected to ${saved.database} on ${saved.host}`",
+        "'tables not read yet'",
+        "'Change'",
+        "'Remove the connection'",
+        "saveLabel: 'Test and save'",
+        "type: 'password', required: true, autocomplete: 'new-password'",
+        "read.requestSubmit();",
+    ]);
+}
+
+#[test]
+fn settings_has_the_account_and_one_way_to_change_a_password() {
+    has(&["card('Account'", "'Change password'", "card('Open results in Superset'"]);
+    // Settings and Admin send the same request.
+    assert_eq!(APP_JS.matches("api('POST', '/auth/password'").count(), 1);
+    assert_eq!(APP_JS.matches("changePassword(current.value, next.value)").count(), 2);
 }
 
 /// One filled button a screen.
