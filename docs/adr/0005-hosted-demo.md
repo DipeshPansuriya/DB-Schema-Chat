@@ -198,8 +198,9 @@ Read the server's memory again at deploy time; the budget here comes from one re
 - The limit used for `engine` is **1900 MiB** with one CPU, not E = 2 GB. By the deploy tool's read-only check, the server's sum of limits then comes to 83 percent, within the rule of 85 percent. So "Phase B does not fit" no longer holds.
 - The engine alone was run locally on arm64 with that limit: 1,528 MiB after the model loaded, 1,790 MiB at the peak, 48 MiB after the idle unload. It ran as user 10002.
 - The earlier measurement (1555 MiB) repeated one schema and did not cover different questions. With the runner's default cache of earlier prompts, the engine ran out of memory on the fourth different question. The cache is now off.
-- Not done: app and engine together, the image from the new code, the deploy, and memory and speed on the server's processor type.
-- Open: one long question took 127 s on one thread locally, above the 120 s limit of public mode.
+- Changed after that run (`573c229`): the engine shares a network with the app only, not with the database; the app does not wait for it. [deploy/README.md](../../deploy/README.md) records a local trial of phase B on ARM, with the app image for x86 under emulation.
+- Not done: publishing the image from the new code, the deploy, and memory and speed on the server's processor type.
+- Open: one long question took 127 s on one thread locally, above the 120 s limit of public mode. The deploy notes give about 22 seconds for the longest question tried with the sample schema. To be settled on the server.
 
 ## 9. Decision 7: security review before the address is public
 
