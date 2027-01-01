@@ -5,6 +5,7 @@ async function route() {
   main.replaceChildren(view);
   unsaved = null;
   shownHash = location.hash;
+  // This only picks the screen: the server checks every call.
   const signedOut = page === 'login';
   side.hidden = signedOut;
   document.body.classList.toggle('signed-out', signedOut);
