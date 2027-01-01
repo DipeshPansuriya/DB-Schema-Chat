@@ -329,10 +329,10 @@ It is a list that opens and closes, and is gone when all are done. Under the sam
 
 ## Open in Superset
 
-Built (PLAN.md 16.9); not yet tried with a real Superset.
+Built (PLAN.md 16.9) and checked against Superset 6.1.0. The link form and the place of the database number are not in Superset's documents, so another version may differ.
 
 - Settings, card "Superset", saved with the same "Save": "Superset address" (hint: "https://, or http:// for localhost only."), "Database number in Superset", "Schema (optional)". Empty address and number: off. Not shown in public mode.
-- Help text in the card: "Your database must be added in your Superset first. Then fill in the number Superset shows for that database." (Where Superset shows it is to be confirmed with a real Superset before release.)
+- Help text in the card: "Your database must be added in your Superset first. In Superset, open Datasets and choose your database in the Database filter. The page address then shows value:1 (or another number). That is the number to type here." Under it: "If Superset says the database could not be found, the number is wrong." (Seen on Superset 6.1.0, which shows the number in no column or box.)
 - Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there. The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs."
 - A wrong value: the server's message by the form, nothing saved.
 - On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
