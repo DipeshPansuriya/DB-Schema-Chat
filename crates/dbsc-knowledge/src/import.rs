@@ -249,7 +249,11 @@ pub(crate) fn add_join(doc: &mut KnowledgeModel, join: JoinInfo, report: &mut Im
         return;
     };
     // A dictionary states the join outright, so it outranks a diagram's guess (PLAN.md D9).
-    if join.origin == "dictionary" && !known.confirmed && matches!(known.origin.as_str(), "diagram" | "inferred") {
+    if join.origin == "dictionary"
+        && !known.confirmed
+        && !known.excluded
+        && matches!(known.origin.as_str(), "diagram" | "inferred")
+    {
         *known = join;
         report.updated += 1;
     }

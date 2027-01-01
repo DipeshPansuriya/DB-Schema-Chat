@@ -59,6 +59,10 @@ pub struct JoinInfo {
     pub kind: String,
     pub origin: String,
     pub confirmed: bool,
+    /// A person marked the join wrong: it is not sent to the model and not used to pick tables. SQL that uses it is
+    /// not refused. Not written when false, so a document from before reads and writes as it was.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub excluded: bool,
     /// The uploaded file or schema file the text came from; empty when a person typed it or it is not known. Not
     /// written when empty, so a document from before reads and writes as it was. Never written into a prompt.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -73,6 +77,7 @@ impl Default for JoinInfo {
             kind: "many-to-one".into(),
             origin: String::new(),
             confirmed: false,
+            excluded: false,
             file: String::new(),
         }
     }

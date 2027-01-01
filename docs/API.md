@@ -216,6 +216,10 @@ In public mode `PUT /workspaces/{wid}/schema` is for the owner, on the owner's o
 - `PUT knowledge` ignores what is sent. A text that is unchanged keeps the stored name; an edited meaning (or a table's `usage`) loses it. A join keeps it while its `from` and `to` are stored, a glossary word while its `term` and `meaning` are unchanged.
 - A read of a database sets no name: a comment from it has none.
 
+## A join marked wrong
+
+A join in `doc.joins` may carry `excluded: true`; absent means false. `PUT knowledge` sets it, and sending `false` or leaving it out sets it back. Such a join is not written into a prompt and not used to pick tables. It stays after a read of the schema (also for a foreign key) and after an upload that names the same join. SQL that uses the join is not refused: the check before a run does not look at it.
+
 ## Cloud models
 
 [ADR 0002](adr/0002-model-sources-local-default-cloud-opt-in.md). Off until the first account turns it on; the model on this computer is the default.

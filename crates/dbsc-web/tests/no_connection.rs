@@ -501,3 +501,26 @@ async fn the_file_of_a_text_is_stored_dropped_on_an_edit_and_not_taken_from_a_cl
         assert!(unnamed.get("file").is_none(), "{unnamed}");
     }
 }
+
+#[tokio::test]
+async fn a_join_marked_wrong_is_saved_stays_after_a_new_file_and_can_be_set_back() {
+    let app = TestApp::new();
+    let (client, wid) = from_file(&app).await;
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    let mark = async |wrong: bool| {
+        let mut stored = knowledge(&client, wid).await;
+        stored["doc"]["joins"][0]["excluded"] = wrong.into();
+        client.put(&path, &json!({ "version": stored["version"], "doc": stored["doc"] })).await.ok();
+    };
+
+    mark(true).await;
+    put_file(&client, wid, "postgres", FILE.as_bytes()).await.ok();
+    assert_eq!(knowledge(&client, wid).await["doc"]["joins"][0]["excluded"], true);
+
+    app.model.push(sql_reply(SQL));
+    ask(&client, wid, "orders and lines").await;
+    assert!(!app.model.sent(0).contains("-> public.ord_hdr.o_id"), "{}", app.model.sent(0));
+
+    mark(false).await;
+    assert!(knowledge(&client, wid).await["doc"]["joins"][0].get("excluded").is_none());
+}

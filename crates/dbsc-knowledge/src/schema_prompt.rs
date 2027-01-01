@@ -3,7 +3,7 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
-use dbsc_core::{ColumnInfo, GlossaryTerm, KnowledgeModel, SendTables, TableInfo, ViewInfo};
+use dbsc_core::{ColumnInfo, GlossaryTerm, JoinInfo, KnowledgeModel, SendTables, TableInfo, ViewInfo};
 
 /// `<schema>`, `<description>` and `<glossary>` together (PLAN.md 11.3, step 2).
 pub const BUDGET: usize = 9_000;
@@ -162,9 +162,7 @@ pub fn select<'a>(
         // what a written rule needs beside them
         let ruled = if more { named_by_rules(doc, &tables, &sent, &asked, &scores) } else { Vec::new() };
         ruled.into_iter().for_each(|i| add(i, budget, &mut sent));
-        let mut parents: Vec<usize> = doc
-            .joins
-            .iter()
+        let mut parents: Vec<usize> = joins_in_use(doc)
             .filter(|j| j.kind == "many-to-one" && !hidden(doc, &j.from) && !hidden(doc, &j.to))
             .filter(|j| picked.iter().any(|i| table_name(tables[*i]) == table_of(&j.from)))
             .filter_map(|j| tables.iter().position(|t| table_name(t) == table_of(&j.to)))
@@ -258,12 +256,16 @@ fn column_words(column: &ColumnInfo) -> Vec<String> {
     words(&format!("{} {} {}", column.name, column.meaning, labels.join(" ")))
 }
 
+/// The joins of the document but those a person marked wrong, which count nowhere.
+fn joins_in_use(doc: &KnowledgeModel) -> impl Iterator<Item = &JoinInfo> {
+    doc.joins.iter().filter(|join| !join.excluded)
+}
+
 /// The joins a path may use, confirmed or guessed, as pairs of indexes into `tables`.
 fn links(doc: &KnowledgeModel, tables: &[&TableInfo]) -> Vec<(usize, usize)> {
     let names: Vec<String> = tables.iter().map(|t| table_name(t)).collect();
     let at = |column_id: &str| names.iter().position(|n| n == table_of(column_id));
-    doc.joins
-        .iter()
+    joins_in_use(doc)
         .filter(|j| !hidden(doc, &j.from) && !hidden(doc, &j.to))
         .filter_map(|j| Some((at(&j.from)?, at(&j.to)?)))
         .collect()
@@ -398,7 +400,7 @@ fn has_unjoined_code(doc: &KnowledgeModel, table: &TableInfo) -> bool {
     let name = table_name(table);
     table.columns.iter().filter(|c| !c.excluded && c.name.to_lowercase().ends_with("_cd")).any(|c| {
         let id = format!("{name}.{}", c.name);
-        !doc.joins.iter().any(|j| j.from == id && !hidden(doc, &j.to) || j.to == id && !hidden(doc, &j.from))
+        !joins_in_use(doc).any(|j| j.from == id && !hidden(doc, &j.to) || j.to == id && !hidden(doc, &j.from))
     })
 }
 
@@ -409,7 +411,7 @@ fn is_code_table(doc: &KnowledgeModel, table: &TableInfo) -> bool {
     let is_text = |c: &ColumnInfo| ["text", "char"].iter().any(|kind| c.type_name.to_lowercase().contains(kind));
     let joins_out = columns().any(|c| {
         let id = format!("{name}.{}", c.name);
-        doc.joins.iter().any(|j| j.from == id && !hidden(doc, &j.to))
+        joins_in_use(doc).any(|j| j.from == id && !hidden(doc, &j.to))
     });
     let keys = columns().filter(|c| c.pk).count();
     keys == 2 && columns().all(|c| !c.pk || is_text(c)) && columns().any(|c| !c.pk && is_text(c)) && !joins_out
@@ -496,7 +498,7 @@ pub fn columns_for_repair(doc: &KnowledgeModel, tables: &[&TableInfo], views: &[
 
     let named: HashSet<String> = listed.iter().map(|t| table_name(t)).collect();
     let joined_to = |name: &str| {
-        let ends = doc.joins.iter().filter(|j| !hidden(doc, &j.from) && !hidden(doc, &j.to));
+        let ends = joins_in_use(doc).filter(|j| !hidden(doc, &j.from) && !hidden(doc, &j.to));
         let to: HashSet<&str> = ends
             .filter_map(|j| match (table_of(&j.from), table_of(&j.to)) {
                 (from, to) if from == name && named.contains(to) => Some(to),
@@ -548,7 +550,7 @@ fn column_line(doc: &KnowledgeModel, table: &TableInfo) -> String {
         .map(|column| {
             let id = format!("{name}.{}", column.name);
             let mut to: Vec<&str> =
-                doc.joins.iter().filter(|j| j.from == id && !hidden(doc, &j.to)).map(|j| j.to.as_str()).collect();
+                joins_in_use(doc).filter(|j| j.from == id && !hidden(doc, &j.to)).map(|j| j.to.as_str()).collect();
             to.sort_by(|a, b| ordinal(a, b));
             to.iter().fold(clean_name(&column.name), |text, to| format!("{text} (-> {})", clean_end(to)))
         })
@@ -579,7 +581,7 @@ fn render(doc: &KnowledgeModel, table: &TableInfo, trim: Option<Trim>) -> String
         let id = format!("{name}.{}", column.name);
         let (type_name, key) = (clean_type(&column.type_name), if column.pk { " pk" } else { "" });
         text.push_str(&format!("  {} {type_name}{key}", clean_name(&column.name)));
-        let mut joins: Vec<_> = doc.joins.iter().filter(|j| j.from == id).collect();
+        let mut joins: Vec<_> = joins_in_use(doc).filter(|j| j.from == id).collect();
         joins.sort_by(|a, b| ordinal(&a.to, &b.to));
         for join in joins.iter().filter(|j| !hidden(doc, &j.to)) {
             let guessed = if join.confirmed { "" } else { ", guessed" };
@@ -588,7 +590,7 @@ fn render(doc: &KnowledgeModel, table: &TableInfo, trim: Option<Trim>) -> String
         let spare = trim.filter(|t| {
             !column.pk
                 && joins.is_empty()
-                && !doc.joins.iter().any(|j| j.to == id)
+                && !joins_in_use(doc).any(|j| j.to == id)
                 && !column_words(column).iter().any(|w| t.asked.contains(w))
         });
         if !column.meaning.is_empty() && spare.is_none() {

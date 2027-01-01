@@ -70,6 +70,8 @@ The admin part (PLAN.md 12) added `users.disabled` and the table `deleted_worksp
 
 `file` (on a table, column, join and glossary word) is the name of the uploaded file or schema file the text came from, at most 200 characters; left out when empty. It is shown on screen and never written into a prompt. Older documents have none: they load and save as they are, and show the kind of source only.
 
+`excluded` on a join (`true` when a person marked it wrong; left out when false) keeps it out of the prompt and the choice of tables. A schema read and an upload keep the mark. Older documents have none.
+
 `origin`: `user | dictionary | document | diagram | fk | inferred | ai-draft`. Priority for merging is in PLAN.md D9. `version` increases on every save; a save with an old version is refused (409).
 
 A schema read keeps the description, the glossary, the views, the joins that did not come from a foreign key (when both columns still exist) and what a person or an uploaded file wrote about tables and columns (`crates/dbsc-knowledge/src/merge.rs`). A meaning with an empty `origin` is a comment of the database or the schema file and follows the new comment.

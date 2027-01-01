@@ -44,6 +44,12 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
 
     let names: HashSet<String> =
         live.tables.iter().flat_map(|t| t.columns.iter().map(move |c| format!("{}.{}.{}", t.schema, t.name, c.name))).collect();
+    // A foreign key marked wrong stays so: the join read again takes the mark over.
+    let wrong: HashSet<(String, String)> =
+        existing.joins.iter().filter(|j| j.excluded).map(|j| (j.from.clone(), j.to.clone())).collect();
+    for join in &mut live.joins {
+        join.excluded |= wrong.contains(&(join.from.clone(), join.to.clone()));
+    }
     let mut joins: Vec<_> =
         existing.joins.into_iter().filter(|j| names.contains(&j.from) && names.contains(&j.to) && j.origin != "fk").collect();
     let known: HashSet<(String, String)> = joins.iter().map(|j| (j.from.clone(), j.to.clone())).collect();
