@@ -307,3 +307,18 @@ async fn the_list_says_when_each_chat_was_last_asked_in() {
         ])
     );
 }
+
+/// The list of chats reads the latest message of each one: by an index, which an older database gets when it is opened.
+#[test]
+fn an_older_database_gets_the_index_of_messages_when_it_is_opened() {
+    let dir = tempfile::tempdir().expect("folder");
+    let count = || {
+        let db = dbsc_core::Store::open(dir.path()).expect("open").connect().expect("connect");
+        let sql = "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='messages_chat'";
+        db.query_row(sql, [], |r| r.get::<_, i64>(0)).expect("count")
+    };
+    assert_eq!(count(), 1);
+    let store = dbsc_core::Store::open(dir.path()).expect("open");
+    store.connect().expect("connect").execute_batch("DROP INDEX messages_chat").expect("as made by an older version");
+    assert_eq!(count(), 1);
+}
