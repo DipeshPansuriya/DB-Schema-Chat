@@ -89,9 +89,21 @@ This computer: 8 GB memory, 4 cores. Good.
 | engine not running | one banner above the cards: "The AI engine is not running." [Try again] and one line how to start it (stage 1: "Start Ollama") |
 | failed | plain reason, Try again |
 
+**A demo (public mode) or an engine on another host.** The person looking cannot start an engine or add a model, so:
+- The step shows the state and Continue is always open; in the setup steps AI counts as done.
+- With no model to answer: "The AI model of this demo is not available right now." ("The AI model is not available right now." without public mode), "Saved questions still work. Try again later." and [Try again].
+- No machine line, no "For smaller computers." or size, and for a remote engine no Download or Stop; a model it does not offer says so.
+- Public mode also leaves out the explanation of Ollama, the link "Open AI setup" under a failed question and the pointer to README.md on Connection; Files says the uploads are kept on this server.
+
 ## Settings
 
 Three parts (a fourth, first, while the cloud is on: see below): **AI** (the same list as above), **Limits** (max rows, query timeout), **Advanced** (collapsed: share data values, longest answer, context size, AI time limit, repair attempts, processor threads, GPU layers, keep loaded, thinking, engine line). Number fields show their default. "Reset to defaults" fills the fields; Save keeps them.
+
+## Results
+
+- Six or more zeros at the end of a fraction are not shown (`294937.5000000000000000000000` reads `294937.5`; `100.00` stays). The exact value is the cell's title; the SQL is untouched.
+- A result that is one empty value says "no data"; an empty value among others says "null".
+- Below 48rem a long value wraps in its cell, and on the sign-in card the demo notice comes before the form.
 
 ## Waiting
 

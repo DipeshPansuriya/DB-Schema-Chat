@@ -16,7 +16,11 @@ async function readMode() {
 const here = text => (hosted ? text.replaceAll('this computer', 'this server').replaceAll('This computer', 'This server') : text);
 
 const DEMO_NOTICE = 'This is a demo for sample data only. Type nothing private. Your uploads, questions and SQL are kept on this server. The owner can reset your password and then see your workspaces. On a saved answer only the dates it names are counted from today, other dates in its SQL stay as saved, and a query that mixes dates, timestamps and written text can return wrong rows.';
-const demoNotice = () => hosted && el('p', { className: 'callout warn', role: 'note' }, DEMO_NOTICE);
+const demoNotice = () => hosted && el('p', { className: 'callout warn notice', role: 'note' }, DEMO_NOTICE);
+
+// The person looking cannot start an engine or add a model: a demo, or an engine on another host.
+const away = ai => hosted || ai.engine.remote === true;
+const awayTitle = () => (hosted ? 'The AI model of this demo is not available right now.' : 'The AI model is not available right now.');
 
 function el(tag, props, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -134,7 +138,7 @@ const notRead = saved => saved && !saved.schemaRead && callout('warn', 'The sche
 
 function formError(error) {
   return callout('bad', error.message,
-    error.code === 'ENGINE_NOT_RUNNING' && el('p', {}, here('Ollama is the program that runs the AI on this computer. Your saved questions still work.')),
+    error.code === 'ENGINE_NOT_RUNNING' && !hosted && error.message.includes('Ollama') && el('p', {}, here('Ollama is the program that runs the AI on this computer. Your saved questions still work.')),
     readAgain(error.message), error.rights && el('p', {}, 'Rights found:'),
     error.rights && el('ul', { className: 'rights' }, ...error.rights.map(r => el('li', {}, r))));
 }
@@ -294,7 +298,9 @@ const tabs = {
 };
 
 async function sidebar(id, tab, page) {
-  const [me, list] = await Promise.all([api('GET', '/auth/me'), api('GET', '/workspaces')]);
+  // One after the other: a sign-in that has ended is found by the first call alone.
+  const me = await api('GET', '/auth/me');
+  const list = await api('GET', '/workspaces');
   const picker = el('select', { ariaLabel: 'Workspace' },
     el('option', { value: '' }, 'All workspaces'), ...list.map(w => el('option', { value: String(w.id) }, w.name)));
   picker.value = id ?? '';
@@ -337,7 +343,7 @@ function steps(id, current, done) {
 async function setupSteps(view, id, current) {
   const [workspace, past, files, ai] = await Promise.all([api('GET', `/workspaces/${id}`),
     api('GET', `/workspaces/${id}/conversations`), api('GET', `/workspaces/${id}/sources`), api('GET', '/ai')]);
-  if (!past.length) view.append(steps(id, current, { ai: !!ai.selected || whereOf(ai, workspace.settings).here, connect: workspace.hasConnection, upload: files.length > 0 }));
+  if (!past.length) view.append(steps(id, current, { ai: away(ai) || !!ai.selected || whereOf(ai, workspace.settings).here, connect: workspace.hasConnection, upload: files.length > 0 }));
 }
 
 // ---- screens ----
@@ -406,10 +412,10 @@ async function connect(view, id) {
   const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
   kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
   await setupSteps(view, id, 'connect');
-  view.append(
+  view.append(...[
     head('Connection', 'Use a database account that can only read. An account that can change data is refused.',
       saved && badge('Saved', 'good'), unread),
-    el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.'),
+    hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.'),
     again,
     card(null, form('Test and save', async () => {
       await api('PUT', `/workspaces/${id}/connection`, {
@@ -418,7 +424,7 @@ async function connect(view, id) {
       });
       again.hidden = false;
       return read();
-    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow)));
+    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean));
 }
 
 async function upload(view, id) {
@@ -445,7 +451,9 @@ async function upload(view, id) {
   const [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
   const where = whereOf(ai, workspace.settings);
   const { to } = where.cloud;
-  const read = !where.here
+  const read = !where.here && away(ai)
+    ? `What you upload is kept ${hosted ? 'on this server' : 'by this app'}. For a new question the AI model, when it is available, reads what your uploads say about the tables, together with the question. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`
+    : !where.here
     ? here('What you upload is read by the AI on this computer, together with your questions. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.')
     : where.values
       ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`
@@ -619,7 +627,8 @@ function aiModels(onDraw) {
     return b;
   };
 
-  function state(m, running) {
+  function state(m, ai) {
+    const running = ai.engine.state === 'running';
     const download = () => api('POST', `/ai/models/${m.id}/download`);
     if (m.state === 'ready') return [badge('Ready', 'good')];
     if (m.state === 'downloading') {
@@ -628,7 +637,10 @@ function aiModels(onDraw) {
         canChange && control(`stop-${m.id}`, 'Stop', () => api('DELETE', `/ai/models/${m.id}/download`))];
     }
     if (m.state === 'verifying') return [el('small', {}, el('span', { className: 'spinner', ariaHidden: 'true' }), 'Checking the file...')];
+    // Someone else adds the models of a remote engine: there is nothing to press.
+    if (m.state === 'not_offered' || (m.state === 'not_installed' && ai.engine.remote && !hosted)) return [el('small', { className: 'why' }, m.message)];
     if (m.state === 'too_little_memory' || m.state === 'not_enough_disk') return [el('small', { className: 'why' }, here(m.message))];
+    if (ai.engine.remote) return [];
     if (!running) return [];
     if (m.state === 'failed') return [el('small', { className: 'why bad' }, here(m.message)), canChange && control(`get-${m.id}`, 'Try again', download)];
     return [canChange && control(`get-${m.id}`, `Download ${gigabytes(m.downloadBytes)}`, download)];
@@ -639,12 +651,12 @@ function aiModels(onDraw) {
       checked: ai.selected === m.id, disabled: !canChange || m.state !== 'ready' });
     radio.dataset.key = `model-${m.id}`;
     radio.addEventListener('change', () => act(() => api('PUT', '/ai/selected', { modelId: m.id })));
-    const tone = `${ai.selected === m.id ? ' chosen' : ''}${m.state === 'too_little_memory' ? ' blocked' : ''}`;
+    const tone = `${ai.selected === m.id ? ' chosen' : ''}${m.state === 'too_little_memory' || m.state === 'not_offered' ? ' blocked' : ''}`;
     return el('li', { className: `model${tone}` }, radio,
       el('div', { className: 'about' }, el('label', { htmlFor: radio.id }, el('strong', {}, m.name), ' ', el('span', { className: 'muted' }, m.model)),
-        el('small', {}, `${m.about} ${gigabytes(m.downloadBytes)}. `,
+        el('small', {}, away(ai) ? '' : `${m.about} ${gigabytes(m.downloadBytes)}. `,
           el('a', { href: m.licenceUrl, target: '_blank', rel: 'noreferrer' }, `Licence: ${m.licence}`))),
-      el('div', { className: 'state' }, ...state(m, ai.engine.state === 'running')));
+      el('div', { className: 'state' }, ...state(m, ai)));
   }
 
   async function draw() {
@@ -655,13 +667,16 @@ function aiModels(onDraw) {
       ai = await api('GET', '/ai');
     } catch (error) { node.replaceChildren(formError(error)); return; }
     const focused = node.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    const cloudAnswers = node.dataset.out ? node.dataset.out === 'yes' : cloudOf(ai).on;
+    const retry = () => el('p', {}, control('retry', 'Try again', () => Promise.resolve()));
     node.replaceChildren(...[
-      ai.engine.state !== 'running' && callout('bad', here(ai.engine.message), !(node.dataset.out ? node.dataset.out === 'yes' : cloudOf(ai).on) && el('p', {}, here('Start Ollama on this computer, then try again.')),
-        el('p', {}, control('retry', 'Try again', () => Promise.resolve()))),
+      away(ai)
+        ? (ai.engine.state !== 'running' || !ai.selected) && !cloudAnswers && callout('bad', awayTitle(), el('p', {}, 'Saved questions still work. Try again later.'), retry())
+        : ai.engine.state !== 'running' && callout('bad', here(ai.engine.message), !cloudAnswers && el('p', {}, here('Start Ollama on this computer, then try again.')), retry()),
       problem && formError(problem),
       !canChange && el('p', { className: 'muted owner-only' }, ownerOnly),
       el('ul', { className: 'models' }, ...ai.models.map(m => row(m, ai))),
-      el('p', { className: 'muted machine' }, here(`This computer: ${ai.machine.memoryGb} GB memory, ${ai.machine.cores} cores. ${ai.machine.message}`)),
+      !away(ai) && el('p', { className: 'muted machine' }, here(`This computer: ${ai.machine.memoryGb} GB memory, ${ai.machine.cores} cores. ${ai.machine.message}`)),
     ].filter(Boolean));
     if (focused) node.querySelector(`[data-key="${focused}"]`)?.focus();
     onDraw?.(ai);
@@ -795,13 +810,21 @@ async function aiSetup(view, id) {
   next.disabled = true;
   const { settings } = await api('GET', `/workspaces/${id}`);
   const lead = el('p', { className: 'muted' });
-  const gate = ai => { next.disabled = !(ai.selected || cloudOf(ai).on); };
+  const title = el('h1', {}, 'Set up the AI');
+  // Where the person cannot set the model up, the step only shows its state.
+  const gate = ai => {
+    title.textContent = away(ai) ? 'The AI model' : 'Set up the AI';
+    next.disabled = !(ai.selected || cloudOf(ai).on);
+    if (away(ai)) next.disabled = false;
+  };
   const [models, draw] = aiModels(gate);
   // The words are about the whole installation, and name sample values when this workspace sends them.
   const [cloud, drawCloud] = cloudCard(ai => {
     const where = whereOf(ai, settings);
     const { to, name: model } = where.cloud;
-    lead.textContent = !where.cloud.on
+    lead.textContent = !where.cloud.on && away(ai)
+      ? `The AI runs on ${hosted ? 'a server set up for this demo' : 'another computer, set by the person who runs this app'}. Your questions and details of your schema are sent to it. Result rows are not sent.`
+      : !where.cloud.on
       ? here('The AI runs on this computer. This app sends your data to no other computer. Ollama, the program that runs the AI, makes its own internet connections.')
       : where.values
         ? `The AI is ${model} at ${to}. Your questions, details of your schema and sample values are sent over the internet. Result rows are not sent.`
@@ -809,7 +832,7 @@ async function aiSetup(view, id) {
     gate(ai);
   });
   await setupSteps(view, id, 'ai');
-  view.append(el('div', { className: 'page-head' }, el('div', {}, el('h1', {}, 'Set up the AI'), lead)),
+  view.append(el('div', { className: 'page-head' }, el('div', {}, title, lead)),
     card(null, models), cloud, el('div', { className: 'actions end' }, next));
   await Promise.all([draw(), drawCloud()]);
 }
@@ -824,7 +847,9 @@ async function settings(view, id) {
   const { to, name: model } = cloud;
   const notes = ai => ai.models.filter(m => m.state === 'ready' && m.message).map(m => here(` ${m.name}: ${m.message}`)).join('');
   const engine = el('p', { className: 'muted engine' });
-  const showEngine = ai => { engine.textContent = `Engine: Ollama ${ai.engine.version ?? '(not running)'}.${notes(ai)}`; };
+  const showEngine = ai => { engine.textContent = away(ai)
+    ? `AI model: ${ai.engine.state === 'running' && ai.selected ? 'available' : 'not available right now'}.`
+    : `Engine: Ollama ${ai.engine.version ?? '(not running)'}.${notes(ai)}`; };
   const [models, draw] = aiModels(showEngine);
   // The "start Ollama" line is for a workspace answered here.
   models.dataset.out = where.here ? 'yes' : 'no';
@@ -962,10 +987,21 @@ const statuses = {
 };
 const numeric = /^(u?int|tinyint|smallint|bigint|numeric|decimal|float|double|real|money|smallmoney|serial|bigserial)/i;
 
+// Display only: six or more zeros at the end of a fraction are left out, so that money and counts stay as they are.
+// The exact value stays in the cell's title, and the SQL is untouched.
+const LONG_ZEROS = /^(-?\d+)\.(\d*[1-9])?0{6,}$/;
+const shorter = value => value.replace(LONG_ZEROS, (_, whole, part) => (part ? `${whole}.${part}` : whole));
+
 function resultTable(answer) {
   if (!answer.columns?.length) return null;
   const right = answer.columns.map(c => numeric.test(c.type ?? ''));
-  const cell = (tag, i, value) => el(tag, { className: right[i] ? 'num' : '' }, value ?? el('span', { className: 'muted' }, 'null'));
+  // A single empty value is an answer with nothing in it, said in words.
+  const none = answer.rows.length === 1 && answer.columns.length === 1 ? 'no data' : 'null';
+  const cell = (tag, i, exact) => {
+    const text = tag === 'td' && right[i] && exact != null ? shorter(exact) : exact;
+    return el(tag, { className: right[i] ? 'num' : '', ...(text === exact ? {} : { title: exact }) },
+      text ?? el('span', { className: 'muted' }, none));
+  };
   const count = `${answer.rows.length} ${answer.rows.length === 1 ? 'row' : 'rows'}`;
   return el('figure', { className: 'result' },
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'Query result' }, el('table', {},
@@ -1161,7 +1197,8 @@ async function ask(view, id) {
   const action = el('button', { className: 'primary send', ariaLabel: 'Ask', title: 'Ask (Enter)' }, icon('send'));
   const source = where.values ? here(`${model} at ${to}. Your question and sample values leave this computer.`)
     : where.here ? here(`${model} at ${to}. Your question leaves this computer.`)
-    : chosen ? here(`${chosen.name} AI, on this computer`) : ai.engine.state === 'running' ? 'AI not set up' : 'AI engine not running';
+    : chosen ? (ai.engine.remote && !hosted ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
+    : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'AI engine not running';
   const send = el('form', { className: 'composer' }, status, el('div', { className: 'box' }, question, action),
     el('p', { className: 'muted meta' }, `${source} - Enter to ask, Shift+Enter for a new line`));
   send.addEventListener('submit', async event => {
@@ -1187,7 +1224,7 @@ async function ask(view, id) {
     } catch (error) {
       done();
       empty.hidden = log.childElementCount > 0;
-      const setup = ['NO_MODEL', 'ENGINE_NOT_RUNNING'].includes(error.code) && el('p', { className: 'setup-link' }, aiLink(id));
+      const setup = !hosted && ['NO_MODEL', 'ENGINE_NOT_RUNNING'].includes(error.code) && el('p', { className: 'setup-link' }, aiLink(id));
       // The screen no longer says where a question goes: drawing it again does.
       const stale = error.code === 'CLOUD_CHANGED' && el('p', {}, button('Reload', 'small', null, () => route()));
       status.replaceChildren(...[cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error), setup, stale].filter(Boolean));
@@ -1236,11 +1273,12 @@ async function ask(view, id) {
     notRead(saved),
     !chosen && where.kept && el('p', {}, here('This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings.'),
       ' ', aiLink(id), ' ', el('a', { href: `#/w/${id}/settings` }, 'Open Settings')),
-    !chosen && !where.cloud.on && el('p', {}, ai.engine.state === 'running' ? 'No AI model is ready. ' : here(`${ai.engine.message} `), aiLink(id)),
+    !chosen && !where.cloud.on && (away(ai) ? el('p', {}, ai.engine.message)
+      : el('p', {}, ai.engine.state === 'running' ? 'No AI model is ready. ' : here(`${ai.engine.message} `), aiLink(id))),
     checked, examples].filter(Boolean));
 
   view.classList.add('chat');
-  if (!past.length) view.append(steps(id, 'ask', { ai: !!chosen || where.here, connect: workspace.hasConnection }));
+  if (!past.length) view.append(steps(id, 'ask', { ai: away(ai) || !!chosen || where.here, connect: workspace.hasConnection }));
   view.append(el('div', { className: 'chat-head' }, el('h1', {}, 'Chat'), pick, fresh), empty, log, send);
 }
 
@@ -1501,6 +1539,8 @@ async function route() {
   const signedOut = page === 'login';
   side.hidden = signedOut;
   document.body.classList.toggle('signed-out', signedOut);
+  // Without the key no call can succeed: nothing is asked.
+  if (!signedOut && !('dbsc-key' in localStorage)) { location.hash = '#/login'; return; }
   try {
     // The sign-in screen asks for itself.
     if (!signedOut && !modeKnown) await readMode().catch(() => {});

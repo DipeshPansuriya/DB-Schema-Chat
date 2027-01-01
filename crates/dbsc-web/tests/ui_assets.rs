@@ -628,3 +628,46 @@ fn a_public_page_says_it_is_a_demo_and_what_is_kept() {
     // On the sign-in screen and above every screen where something is typed.
     assert_eq!(APP_JS.matches("demoNotice()").count(), 2);
 }
+
+// An engine on another host, and public mode (ADR 0005, 4).
+
+#[test]
+fn a_demo_or_remote_engine_screen_offers_nothing_a_visitor_cannot_do() {
+    // One rule for both: what the visitor reads, and no advice to start or close anything.
+    assert!(APP_JS.contains("const away = ai => hosted || ai.engine.remote === true;"));
+    assert!(APP_JS.contains("'Saved questions still work. Try again later.'"));
+    // No download, stop or "Try again" download where someone else adds the models.
+    assert!(APP_JS.contains("if (ai.engine.remote) return [];"));
+    // The machine facts and the model's "For smaller computers." are left out.
+    assert!(APP_JS.contains("!away(ai) && el('p', { className: 'muted machine' }"));
+    assert!(APP_JS.contains("away(ai) ? '' : `${m.about} ${gigabytes(m.downloadBytes)}. `"));
+    // The engine's own name and the explanation of it are for the person who runs it.
+    assert!(matches(r"error\.code === 'ENGINE_NOT_RUNNING' && !hosted &&", APP_JS));
+    // README.md is not something a visitor has.
+    assert!(matches(r"hosted \? null : el\('p', \{ className: 'muted' \}, 'Before you connect a real database", APP_JS));
+}
+
+#[test]
+fn the_ai_step_never_stops_a_person_who_cannot_set_the_model_up() {
+    assert!(APP_JS.contains("if (away(ai)) next.disabled = false;"));
+    assert!(APP_JS.contains("ai: away(ai) || !!ai.selected"));
+}
+
+#[test]
+fn a_signed_out_page_asks_for_nothing_that_needs_a_sign_in() {
+    assert!(APP_JS.contains("!('dbsc-key' in localStorage)"));
+    assert!(!APP_JS.contains("Promise.all([api('GET', '/auth/me')"));
+}
+
+#[test]
+fn long_trailing_zeros_are_left_out_and_the_exact_value_stays() {
+    assert!(APP_JS.contains(r"const LONG_ZEROS = /^(-?\d+)\.(\d*[1-9])?0{6,}$/;"));
+    assert!(APP_JS.contains("title: exact"));
+    assert!(APP_JS.contains("'no data'"));
+}
+
+#[test]
+fn a_narrow_window_shows_the_demo_notice_first_and_wraps_a_wide_value() {
+    assert!(matches(r"@media \(max-width: 48rem\)[\s\S]*\.signin \.notice \{ order: -1; \}", APP_CSS));
+    assert!(matches(r"@media \(max-width: 48rem\)[\s\S]*\.result td \{[^}]*overflow-wrap: anywhere", APP_CSS));
+}

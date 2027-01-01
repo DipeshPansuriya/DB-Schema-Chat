@@ -307,6 +307,12 @@ dialog h3 { margin-top: var(--s3); }
   .page { padding: var(--s5) var(--s4) var(--s6); }
   .page.chat { min-height: 70dvh; padding-bottom: 0; }
   .signin { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+  /* The demo notice comes right after the title of the sign-in card, before the form. */
+  .signin .card { display: flex; flex-direction: column; }
+  .signin .card > h2 { order: -2; }
+  .signin .notice { order: -1; }
+  /* A long value wraps in its cell, so that the table is not cut. */
+  .result td { white-space: normal; overflow-wrap: anywhere; min-width: 6rem; }
   .pitch h1 { font-size: 1.75rem; margin-top: var(--s5); }
   .card, .answer { padding: var(--s4); }
   .column { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
