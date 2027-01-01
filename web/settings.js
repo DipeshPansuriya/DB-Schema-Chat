@@ -117,7 +117,7 @@ async function settings(view, id) {
   say();
   const superset = supersetCard(s);
 
-  view.append(head('Settings', 'The AI, and how far a query may go.'), appearanceCard(), form('Save', async () => {
+  const saving = form('Save', async () => {
     const options = Object.fromEntries(numbers.map(n => [n.key, n.input.value === '' ? null : Number(n.input.value)]));
     try {
       // Another tab may have changed the cloud since this screen was drawn: a yes for one service is none for another.
@@ -155,8 +155,12 @@ async function settings(view, id) {
     }
     await draw();
     return 'Saved.';
-  }, ...[goes, card('AI', about, el('p', {}, aiLink(id)), models),
-    card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), superset.card, advanced].filter(Boolean)), deleteCard(id, workspace));
+  }, el('div', { className: 'cols' },
+    el('div', {}, ...[goes, card('AI', about, el('p', {}, aiLink(id)), models)].filter(Boolean)),
+    el('div', {}, ...[appearanceCard(), card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), superset.card, advanced].filter(Boolean))));
+  // Save stays in sight, as the save bar of Your tables does.
+  saving.classList.add('settings');
+  view.append(head(titleRow('Settings', workspace), 'The AI, and how far a query may go.'), saving, deleteCard(id, workspace));
   await draw();
 }
 

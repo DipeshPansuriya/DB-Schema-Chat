@@ -124,6 +124,8 @@ function cloudCard(onDraw) {
       node.querySelector(`[data-key="key-${id}"]`)?.focus();
       cloudLineState.redraw();
     }, row);
+    // The screen's one filled button is not this one.
+    save.querySelector('button').className = '';
     const remove = has && control(`remove-${id}`, 'Remove key', 'small', () => act(() => api('DELETE', `/ai/cloud/keys/${id}`)));
     return el('div', {}, title, save,
       has && el('p', {}, remove), has && el('p', { className: 'muted' }, `After removing it, revoke the key at ${to} as well.`));
@@ -137,7 +139,7 @@ function cloudCard(onDraw) {
     pick.dataset.key = 'cloud-model';
     pick.disabled = !canChange;
     const need = el('p', { className: 'muted' });
-    const on = control('cloud-on', cloud.on ? 'Use this model' : 'Turn on', 'primary', async opener => {
+    const on = control('cloud-on', cloud.on ? 'Use this model' : 'Turn on', '', async opener => {
       const entry = cloud.offered[pick.value];
       const to = services[entry.provider];
       const model = entry.name;
@@ -208,7 +210,8 @@ async function aiSetup(view, id) {
     location.hash = `#/w/${id}/${hasSchema(workspace) ? 'ask' : 'connect'}`;
   });
   next.disabled = true;
-  const { settings } = await api('GET', `/workspaces/${id}`);
+  const workspace = await api('GET', `/workspaces/${id}`);
+  const { settings } = workspace;
   const lead = el('p', { className: 'muted' });
   const title = el('h1', {}, 'Set up the AI');
   // Where the person cannot set the model up, the step only shows its state.
@@ -232,8 +235,8 @@ async function aiSetup(view, id) {
     gate(ai);
   });
   await setupSteps(view, id, 'ai');
-  view.append(el('div', { className: 'page-head' }, el('div', {}, title, lead)),
-    card(null, models), cloud, el('div', { className: 'actions end' }, next));
+  view.append(el('div', { className: 'page-head' }, el('div', {}, el('div', { className: 'title' }, title, workspaceLine(workspace)), lead)),
+    el('div', { className: 'cols' }, card(null, models), cloud), el('div', { className: 'actions end' }, next));
   await Promise.all([draw(), drawCloud()]);
 }
 

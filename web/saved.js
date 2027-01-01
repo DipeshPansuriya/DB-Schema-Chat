@@ -23,27 +23,36 @@ async function savedQuestions(view, id) {
     });
     remove.ariaLabel = `Delete saved question: ${q.question}`;
     const day = dayOf(q.createdAt);
-    return el('article', { className: 'card entry' },
-      el('h2', {}, q.question),
-      q.period && el('p', {}, badge(`Works for any ${q.period}`, 'accent')),
-      el('p', { className: 'muted' }, q.period ? `Saved ${day}. Only the dates of the ${q.period} change.`
-        : `Saved ${day}. Runs the query exactly as saved.`),
-      q.problem && callout('warn', `No longer works: ${q.problem}`,
-        el('p', {}, 'If you hid this table or column in Your tables, show it again. Else delete this question and ask again.'),
-        readAgain(q.problem)),
-      el('details', { className: 'sql' }, el('summary', {}, 'Show SQL'), el('pre', {}, highlight(q.sql)),
-        q.period && el('p', { className: 'muted' }, '{from}, {to} and {next} are filled with the dates of the period you ask about.')),
-      el('div', { className: 'toolbar' }, remove));
+    // A row that opens; one that stopped working is open already.
+    return el('details', { className: 'entry', open: !!q.problem },
+      el('summary', {}, el('span', {}, q.question),
+        el('span', {}, q.problem && badge('No longer works', 'warn'), ' ', q.period && badge(`Works for any ${q.period}`, 'accent')),
+        el('span', { className: 'muted' }, day)),
+      el('div', { className: 'inner' },
+        el('p', { className: 'muted' }, q.period ? `Saved ${day}. Only the dates of the ${q.period} change.`
+          : `Saved ${day}. Runs the query exactly as saved.`),
+        q.problem && callout('warn', `No longer works: ${q.problem}`,
+          el('p', {}, 'If you hid this table or column in Your tables, show it again. Else delete this question and ask again.'),
+          readAgain(q.problem)),
+        el('details', { className: 'sql' }, el('summary', {}, 'Show SQL'), el('pre', {}, highlight(q.sql)),
+          q.period && el('p', { className: 'muted' }, '{from}, {to} and {next} are filled with the dates of the period you ask about.')),
+        el('div', { className: 'toolbar' }, remove)));
   };
   const refresh = async () => {
     const all = await api('GET', `/workspaces/${id}/examples`);
-    list.replaceChildren(...(all.length ? all.map(entry) : [el('p', { className: 'empty' }, 'Nothing saved yet.')]));
+    list.replaceChildren(all.length ? rows('q-saved', ['Question', 'Works for', 'Saved'], all.map(entry))
+      : el('p', { className: 'empty' }, 'Nothing saved yet.'));
   };
   const [workspace] = await Promise.all([api('GET', `/workspaces/${id}`), refresh()]);
-  view.append(head('Saved', 'Questions you marked correct. They are answered again without the AI. To change one, delete it and ask again in a new chat.'),
+  view.append(head(titleRow('Saved', workspace), 'Questions you marked correct. They are answered again without the AI. To change one, delete it and ask again in a new chat.'),
     workspace.hasConnection ? '' : el('p', { className: 'callout warn' }, 'Saving works once a database is connected. Until then a saved question gives its SQL, not run.'),
     status, list);
 }
+
+// A dense list with the names of its columns above it, as the list of tables has.
+const rows = (kind, names, entries) => el('div', { className: kind },
+  el('div', { className: 'rowhead', ariaHidden: 'true' }, ...names.map(name => el('span', {}, name))),
+  el('div', { className: 'rowlist' }, ...entries));
 
 // Query history lines, of a workspace or of a deleted one.
 function queryList(entries) {
@@ -51,18 +60,19 @@ function queryList(entries) {
     allowed: ['Ran', 'good'], blocked: ['Blocked', 'bad'], error: ['Error', 'warn'],
     running: ['No result', 'warn'], cancelled: ['Stopped', ''], not_run: ['Checked, not run', ''],
   };
-  return entries.length ? el('div', {}, ...entries.map(e => {
-      const [label, tone] = verdicts[e.verdict] ?? [e.verdict, ''];
-      return el('article', { className: 'card entry' },
-        el('div', { className: 'entry-head' }, badge(label, tone), el('time', {}, new Date(e.at).toLocaleString()),
-          el('span', { className: 'muted model' }, e.model), copyButton(() => e.sql)),
+  return entries.length ? rows('q-history', ['Result', 'SQL', 'Written by', 'When'], entries.map(e => {
+    const [label, tone] = verdicts[e.verdict] ?? [e.verdict, ''];
+    return el('details', { className: 'entry' },
+      el('summary', {}, el('span', {}, badge(label, tone)), el('code', {}, e.sql),
+        el('span', { className: 'muted' }, e.model), el('time', { className: 'muted' }, new Date(e.at).toLocaleString())),
+      el('div', { className: 'inner' },
         e.verdict === 'running' && el('p', {}, 'Still running, or the app stopped before it finished.'),
-        e.reason && el('p', {}, e.reason), el('pre', {}, highlight(e.sql)));
-  })) : el('p', { className: 'empty' }, 'Nothing has been checked or run yet.');
+        e.reason && el('p', {}, e.reason), el('pre', {}, highlight(e.sql)),
+        el('div', { className: 'toolbar' }, copyButton(() => e.sql))));
+  })) : el('p', { className: 'empty' }, 'Nothing has been run yet.');
 }
 
 async function history(view, id) {
-  const entries = await api('GET', `/workspaces/${id}/audit?take=100`);
-  view.append(head('History', 'Every query that was checked or run, newest first.'), queryList(entries));
+  const [entries, workspace] = await Promise.all([api('GET', `/workspaces/${id}/audit?take=100`), api('GET', `/workspaces/${id}`)]);
+  view.append(head(titleRow('History', workspace), 'Every query that was checked or run, newest first.'), queryList(entries));
 }
-

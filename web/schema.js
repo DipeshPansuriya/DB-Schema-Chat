@@ -86,7 +86,7 @@ function schemaFile(id, workspace, ai, done) {
         listed('Keys or comments for something the file does not give', report.unknown),
         report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
         nextSteps(id, first)].filter(Boolean));
-  }, modes, kindRow, drop);
+  }, el('div', { className: 'cols' }, el('div', {}, modes, kindRow), el('div', {}, drop)));
   // With no stored schema there is nothing to add to or to replace.
   const action = upload.querySelector('button.primary');
   const arrange = () => {
@@ -122,7 +122,7 @@ async function connect(view, id) {
   };
   draw();
   const unread = saved && !saved.schemaRead && badge('Schema not read', 'warn');
-  const read = async () => {
+  const readSchema = async () => {
     const first = !workspace.schemaReadAt;
     const summary = await api('POST', `/workspaces/${id}/introspect`);
     if (unread) unread.remove();
@@ -149,8 +149,11 @@ async function connect(view, id) {
       remove.disabled = false;
     }
   });
+  // One filled button a screen: saving is the first step, reading again is the quiet one.
+  const read = form('Read the schema again', readSchema);
+  read.querySelector('button').className = '';
   const again = card(null, ...[el('p', { className: 'muted' }, 'Reads the tables again with the saved connection. The password is not asked.'),
-    form('Read the schema again', read), remove && el('div', { className: 'actions' }, remove),
+    read, remove && el('div', { className: 'actions' }, remove),
     workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo), status].filter(Boolean));
   again.hidden = !saved;
   const [kindRow, kind] = select('Database type', [['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], saved?.kind ?? 'postgres');
@@ -163,8 +166,9 @@ async function connect(view, id) {
   const [trustRow, trustCert] = check('Trust the server certificate without checking it', saved?.trustCert ?? false);
   kind.addEventListener('change', () => { port.value = kind.value === 'postgres' ? 5432 : 1433; });
   const note = hosted ? null : el('p', { className: 'muted' }, 'Before you connect a real database, read the section of that name in README.md.');
-  const live = el('div', {}, ...[note, again, warn,
-    card(null, form('Test and save', async () => {
+  // Two columns once a connection is saved; before that the form takes the width.
+  const live = el('div', { className: 'cols' }, again, el('div', {}, ...[warn,
+    card(null, note, form('Test and save', async () => {
       await api('PUT', `/workspaces/${id}/connection`, {
         kind: kind.value, host: host.value, port: Number(port.value), database: database.value,
         username: username.value, password: password.value, useTls: useTls.checked, trustCert: trustCert.checked,
@@ -172,8 +176,8 @@ async function connect(view, id) {
       again.hidden = false;
       // The schema of a file went with the save.
       await refresh();
-      return read();
-    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean));
+      return readSchema();
+    }, el('div', { className: 'grid' }, kindRow, hostRow, portRow, dbRow, userRow, passwordRow), tlsRow, trustRow))].filter(Boolean)));
   // The two ways, for a workspace that has no connection.
   let ways = '', file = '';
   if (offerFile) {
@@ -193,9 +197,10 @@ async function connect(view, id) {
     show(fromFile(workspace));
   }
   await setupSteps(view, id, 'connect');
+  const title = titleRow('Database', workspace);
+  title.append(...[saved && badge('Saved', 'good'), unread].filter(Boolean));
   view.append(
-    head('Connection', 'Use a database account that can only read. An account that can change data is refused.',
-      saved && badge('Saved', 'good'), unread),
+    head(title, 'Use a database account that can only read. An account that can change data is refused.'),
     from, ways, live, file);
 }
 
@@ -231,9 +236,9 @@ async function upload(view, id) {
       : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`;
   await setupSteps(view, id, 'upload');
   view.append(
-    head('Files', 'Add a data dictionary, ER diagram or description so answers use your words.'),
+    head(titleRow('Files', workspace), 'Add a data dictionary, ER diagram or description so answers use your words.'),
     notRead(saved) || '',
-    card(null,
+    el('div', { className: 'cols' }, card(null,
       el('p', { className: 'muted' }, read),
       form('Upload', async () => {
         const data = new FormData();
@@ -242,8 +247,8 @@ async function upload(view, id) {
         await refresh();
         return callout('good', describe(report), el('p', {}, el('a', { href: `#/w/${id}/review` }, 'See them in Your tables')));
       }, drop)),
-    card('Uploaded', files),
-    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: check what the app knows')));
+    card('Uploaded', files)),
+    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: check your tables')));
   await refresh();
 }
 

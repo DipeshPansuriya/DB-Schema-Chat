@@ -96,13 +96,15 @@ async function deletedQueries(view, wid) {
 function myPassword() {
   const [currentRow, current] = field('Current password', { type: 'password', required: true, autocomplete: 'current-password' });
   const [nextRow, next] = field('New password (10 characters or more)', { type: 'password', required: true, autocomplete: 'new-password' });
-  return card('My password', form('Change', async () => {
+  const password = form('Change', async () => {
     // The answer brings a new sign-in key; the old one has ended.
     const made = await api('POST', '/auth/password', { current: current.value, next: next.value });
     localStorage.setItem('dbsc-key', made.key);
     current.value = next.value = '';
     return 'Password changed. Your other sign-ins have ended.';
-  }, currentRow, nextRow));
+  }, currentRow, nextRow);
+  password.querySelector('button').className = '';
+  return card('My password', password);
 }
 
 // A new password is on the screen once and kept nowhere else: the next screen drops this node.
@@ -145,12 +147,14 @@ async function people() {
       el('td', {}, turn));
   };
 
-  const reset = el('div', {}, el('h3', {}, 'Give a new password'), form('Give password', async () => {
+  const give = form('Give password', async () => {
     const chosen = list.find(a => String(a.id) === person.value);
     const { password } = await api('POST', `/admin/accounts/${chosen.id}/password`);
     person.value = '';
     return shownOnce(chosen.email, password);
-  }, personRow));
+  }, personRow);
+  give.querySelector('button').className = '';
+  const reset = el('div', {}, el('h3', {}, 'Give a new password'), give);
 
   const refresh = async () => {
     list = await api('GET', '/admin/accounts');
@@ -176,7 +180,7 @@ async function people() {
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'People who can sign in' }, el('table', { className: 'people' },
       el('thead', {}, el('tr', {}, ...['Email', 'Since', 'Workspaces', 'State', 'Action'].map(t => el('th', {}, t)))),
       rows)),
-    status, el('h3', {}, 'Add a person'), add, reset);
+    status, el('div', { className: 'cols' }, el('div', {}, el('h3', {}, 'Add a person'), add), reset));
 }
 
 async function serverSettings() {
@@ -189,8 +193,11 @@ async function serverSettings() {
 
 async function admin(view, me) {
   const [mine, deleted] = await Promise.all([api('GET', '/workspaces'), api('GET', '/deleted-workspaces')]);
+  const own = el('div', {}, myPassword());
   view.append(head('Admin', here('Workspaces and accounts on this computer.')),
-    myWorkspaces(mine), deletedWorkspaces(deleted), myPassword());
+    el('div', { className: 'cols' }, el('div', {}, myWorkspaces(mine), deletedWorkspaces(deleted)), own));
   if (me.isOwner) view.append(...await Promise.all([people(), serverSettings()]));
+  // The card of the server is short: it stands in the second column, and the table of people takes the width.
+  if (me.isOwner) own.append(view.lastChild);
 }
 

@@ -1,4 +1,12 @@
 /* Files, Database, Saved, History, Settings, AI setup and Admin. */
+/* Two columns on a wide screen, as on the samples; one where only one part is shown. */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s4); align-items: start; }
+.cols > * { min-width: 0; }
+@media (min-width: 64rem) {
+  .cols { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+  .cols:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+.page .title > .badge { align-self: center; }
 /* Files */
 .drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: var(--r2); background: var(--sunken); cursor: pointer; overflow-wrap: anywhere; }
 .drop > .icon { width: 1.75rem; height: 1.75rem; color: var(--accent); }
@@ -10,11 +18,13 @@
 .files li:first-child { border-top: 0; padding-top: 0; }
 .files .icon { color: var(--good); margin-top: .15rem; }
 .files strong, .files span { display: block; }
-/* AI models */
-.models { list-style: none; padding: 0; margin: 0 0 var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
-.model:where(li) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 12rem); gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); border: 1px solid var(--line-strong); border-radius: var(--r2); }
-.model.chosen { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.model.blocked { border-style: dashed; background: var(--sunken); }
+/* AI models: rows in one box, as the list of tables. */
+.models { list-style: none; padding: 0; margin: 0 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; }
+.models:empty { display: none; }
+.model:where(li) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 12rem); gap: var(--s3); align-items: center; padding: var(--s2) var(--s4); }
+.model + .model { border-top: 1px solid var(--line); }
+.model.chosen { background: var(--accent-soft); }
+.model.blocked { background: var(--sunken); }
 .model > input { margin: 0; accent-color: var(--accent); width: 1rem; height: 1rem; }
 .model label { cursor: pointer; }
 .model > input:disabled + .about label { cursor: default; }
@@ -27,13 +37,33 @@
 /* Settings */
 .field.slider input[type=range] { width: 100%; margin: var(--s1) 0 var(--s2); }
 .field.slider input[type=number] { max-width: 8rem; }
+.advanced > summary, .entry .sql > summary { min-height: var(--tap); line-height: var(--tap); }
 .advanced > summary { font-weight: 600; }
-.advanced[open] > summary { margin-bottom: var(--s4); }
-/* History */
-.entry { padding: var(--s4); overflow-wrap: anywhere; }
-.entry .model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.entry-head button { margin-left: auto; }
-.entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s2); font-size: var(--fs-s); }
+.advanced[open] > summary { margin-bottom: var(--s2); }
+/* The save bar of Settings, as the one of Your tables. */
+form.settings > .actions { position: sticky; bottom: var(--bottom); z-index: 3; margin: 0 0 var(--s3); padding: var(--s2) var(--s4); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r3); box-shadow: var(--shadow); justify-content: flex-end; }
+form.settings > .actions > .status { order: -1; }
+.cols form + p { margin-top: var(--s2); }
+/* Saved and History: dense rows that open. */
+.rowlist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); margin-bottom: var(--s4); }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--s4); align-items: center; min-height: var(--tap); padding: var(--s1) var(--s4); list-style: none; overflow-wrap: anywhere; }
+.entry > summary::-webkit-details-marker { display: none; }
+.entry > summary:hover { background: var(--sunken); }
+.entry[open] > summary { background: var(--accent-soft); }
+.entry > summary > * { min-width: 0; font-size: var(--fs-s); }
+.entry > summary > :first-child { font-size: var(--fs-m); }
+.entry > summary code { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.entry > .inner { padding: var(--s2) var(--s4) var(--s3); overflow-wrap: anywhere; }
+.rowhead { display: none; }
+/* A phone: the question or the SQL has a line of its own. */
+.q-saved .entry > summary > :first-child, .q-history .entry > summary code { grid-column: 1 / -1; }
+@media (min-width: 40.01rem) {
+  .q-saved .entry > summary, .q-saved .rowhead { grid-template-columns: minmax(0, 1fr) minmax(0, 18rem) 7rem; }
+  .q-history .entry > summary, .q-history .rowhead { grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 12rem) 11rem; }
+  .q-saved .entry > summary > :first-child, .q-history .entry > summary code { grid-column: auto; }
+  .rowhead { display: grid; gap: 0 var(--s4); padding: 0 var(--s4) var(--s1); border-inline: 1px solid transparent; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+}
 /* Admin */
 .secret { font-size: var(--fs-l); user-select: all; }
 .cell-label { display: none; }

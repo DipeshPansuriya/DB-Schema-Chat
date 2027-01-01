@@ -188,7 +188,7 @@ fn the_engine_line_follows_the_engine() {
 fn the_schema_can_be_read_again_without_the_password() {
     // N1: a control on Connection, a link wherever the message shows, and no "Connected" alone before the read.
     assert!(APP_JS.contains("form('Read the schema again'"));
-    assert!(APP_JS.contains("'Connected, schema not read'"));
+    assert!(APP_JS.contains("'Connected, tables not read yet'"));
     assert!(matches(r"message\??\.includes\('Read the schema again'\)", APP_JS));
 }
 
@@ -388,7 +388,7 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
         "const takesSchemaFile = () => !hosted || ownerState.here;",
         "const offerFile = takesSchemaFile() && !saved;",
         "ownerState.here = me.isOwner === true;",
-        "takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.'",
+        "takesSchemaFile() ? 'Add your database or a schema file first.' : 'Add your database first.'",
         "up to ${hosted ? '128 KB' : '2 MB'}",
     ]);
     assert!(APP_JS.contains("const offerRemove = !hosted && workspace.canDelete !== false;"));
@@ -429,7 +429,7 @@ fn v1_a_workspace_is_deleted_from_settings() {
 #[test]
 fn v9_the_setup_screens_say_the_next_step() {
     has(&[
-        "'Next: check what the app knows'",
+        "'Next: check your tables'",
         "'Nothing new in this file.'",
         "`Added ${count(r.added)}.`",
         "'See them in Your tables'",
@@ -465,4 +465,57 @@ fn a_prepared_demo_workspace_offers_no_removal_and_says_why() {
         "workspace.canDelete === false && el('p', { className: 'muted' }, keptForDemo)",
     ]);
     assert!(part("function myWorkspaces(", "function deletedWorkspaces(").contains("w.canDelete === false"));
+}
+
+#[test]
+fn the_screens_of_a_workspace_name_it() {
+    has(&[
+        "titleRow('Database', workspace)",
+        "titleRow('Files', workspace)",
+        "titleRow('Settings', workspace)",
+        "titleRow('Saved', workspace)",
+        "titleRow('History', workspace)",
+        "el('div', { className: 'title' }, title, workspaceLine(workspace))",
+    ]);
+}
+
+#[test]
+fn a_wide_window_shows_two_columns_and_one_when_a_part_is_hidden() {
+    let wide = &APP_CSS[APP_CSS.find("/* Two columns on a wide screen").expect("the rule")..];
+    let wide = &wide[..wide.find("/* Files */").unwrap()];
+    assert!(wide.contains("@media (min-width: 64rem)"), "{wide}");
+    assert!(wide.contains(".cols { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }"), "{wide}");
+    assert!(wide.contains(".cols:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }"), "{wide}");
+    for screen in [
+        part("function schemaFile(", "async function connect("),
+        part("async function connect(", "async function upload("),
+        part("async function upload(", "await refresh();\n}"),
+        part("async function settings(", "saving.classList.add("),
+        part("async function aiSetup(", "await Promise.all([draw(), drawCloud()]);"),
+        part("async function people()", "async function serverSettings()"),
+        &APP_JS[APP_JS.find("async function admin(").unwrap()..][..900],
+    ] {
+        assert!(screen.contains("className: 'cols'"), "{screen}");
+    }
+}
+
+#[test]
+fn saved_and_history_are_dense_rows_that_open() {
+    let rows = part("async function savedQuestions(", "async function history(");
+    assert_eq!(rows.matches("el('details', { className: 'entry'").count(), 2, "{rows}");
+    // A saved question that stopped working is open, so its warning is seen.
+    assert!(rows.contains("open: !!q.problem"), "{rows}");
+    assert!(APP_CSS.contains(".entry > summary {"));
+}
+
+/// One filled button a screen.
+#[test]
+fn the_second_buttons_of_a_screen_are_not_filled() {
+    has(&[
+        "read.querySelector('button').className = '';",
+        "save.querySelector('button').className = '';",
+        "password.querySelector('button').className = '';",
+        "give.querySelector('button').className = '';",
+        "control('cloud-on', cloud.on ? 'Use this model' : 'Turn on', '', async",
+    ]);
 }
