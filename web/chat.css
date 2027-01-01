@@ -17,3 +17,16 @@
 .rate p { margin: var(--s2) 0 0; }
 .rate p:empty { margin: 0; }
 .rate button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* Rename and pin. */
+.chat-head { flex-wrap: wrap; }
+.chat-tools { display: inline-flex; gap: var(--s2); }
+.chat-name { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+.chat-name input:not([type=checkbox]) { width: 16rem; flex: 1 1 10rem; min-height: 2rem; padding-block: 0; }
+.chat-note { flex-basis: 100%; order: 2; margin: 0; font-size: var(--fs-s); }
+.chat-note:empty { display: none; }
+@media (max-width: 48rem) {
+  /* The list or the name field takes the full width, the buttons stand under it. */
+  .chat-name { order: 1; width: 100%; }
+  .chat-tools { order: 1; }
+}

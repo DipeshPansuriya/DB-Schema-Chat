@@ -105,3 +105,33 @@ fn thumbs_send_the_rating_and_keep_its_state() {
     }
     assert!(matches(r"\.rate button\[aria-pressed=true\] \{", APP_CSS));
 }
+
+#[test]
+fn the_open_chat_can_be_renamed_in_place() {
+    let body = function("chatTools");
+    assert!(body.contains("api('PUT', `/workspaces/${id}/conversations/${cid}`, { title })"));
+    assert!(body.contains("maxLength: 80"));
+    assert!(body.contains("'Type a name.'"));
+    assert!(body.contains("event.key === 'Escape'"));
+    assert!(body.contains("rename.focus()"));
+    for words in ["'Rename'", "'Save'", "'Cancel'", "'Chat name'"] {
+        assert!(body.contains(words), "{words}");
+    }
+}
+
+#[test]
+fn a_pinned_chat_is_listed_first_and_the_list_stays_in_step() {
+    let body = function("chatTools");
+    assert!(body.contains("api('PUT', `/workspaces/${id}/conversations/${cid}`, { pinned: !"));
+    assert!(body.contains("label: 'Pinned'"));
+    assert!(body.contains("'Unpin'"));
+    // Off without an open chat.
+    assert!(body.contains("rename.disabled = pin.disabled = !cid"));
+    // The list is read again after a change and after an answer, and shows the open chat.
+    assert!(body.contains("api('GET', `/workspaces/${id}/conversations`)"));
+    assert!(body.contains("pick.value = "));
+    // What the server refuses (an 11th pin) is shown in its words.
+    assert!(body.contains("error.message"));
+    assert!(body.contains("return changed;"));
+    assert!(matches(r"\.chat-head \{ flex-wrap: wrap", APP_CSS));
+}
