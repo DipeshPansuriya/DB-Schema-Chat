@@ -42,7 +42,7 @@ History and Saved: from 64rem the chosen row's details stand beside the list wit
 - "Add my own database" opens the name field in place ("A workspace is one database."), then goes to Database, or to AI setup when no AI is ready (`web/workspaces.js:82-100`).
 - **Your workspaces:** one compact row each: name, number of tables, last question, a state badge ("Sample", "From a file" (in full: "From a file, no database"), "Not connected", "Not read yet" (in full: "Connected, tables not read yet") or "Ready"), the next step and a Delete icon (`web/workspaces.js:38-57`). A press opens Chat when the workspace is ready, else Database.
 - **Try asking in {name}:** up to 4 saved or made questions. A press opens Chat with the question in the box; it does not send (`web/workspaces.js:149-156`).
-- **Recent questions** (5, with the workspace name and no time) open that chat. **Saved questions** (4) have "Run again", which sends the question in Chat (`web/workspaces.js:139-148`).
+- **Recent questions** (5, with the workspace name and when the chat was last asked in) open that chat. **Saved questions** (4) have "Run again", which sends the question in Chat (`web/workspaces.js:139-148`).
 - With no AI ready: "No AI model is ready." with a link to AI setup (not in public mode).
 
 ## Without a connection
@@ -80,7 +80,7 @@ A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-witho
 Pinned      |                      ( How many customers ...)| What the SQL does
  ...        | [Draft: check before you use the numbers]     |   ... SQL, Copy SQL, Edit and run
 Recent      |   [ chart | table ]                           | Used in this answer
- ...        |   5 rows in 4 ms                              | > Keep the result
+ ...        |                                              | > Keep the result
             |   One line about the answer.                  | > Technical facts
             |                        [Good] [Not good]      |
             |  (starter) (starter) (starter)                |
@@ -96,7 +96,7 @@ Three columns from 80rem: earlier chats, the conversation, and "About this answe
 - **Empty chat:** "What do you want to know about {workspace}?" and "Saved questions give checked answers. A new question gets a draft that you must check." With no database: the text for a schema file, or a link to connect (`web/chat.js:249-260`).
 - **Example answer:** the sample workspace has "See an example answer": a made-up chart, table and SQL marked "Example, not from your data". It sends nothing, stores nothing and has no Run and no thumbs. A workspace counts as the sample by its name, with no connection; a demo has none (`web/example.js:7-10`).
 
-States: working (spinner and skeleton, Cancel, and the stages under "Waiting"), running your own SQL ("Run this SQL": spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (the question in bold, quick replies, "Pick one, or type your own answer below." and "Or choose the tables"), cannot answer, blocked and failed (reason in plain words), model or database unreachable (message above the question box, the typed question is kept; with the engine stopped the error adds "Ollama is the program that runs the AI on this computer. Your saved questions still work."). Saved conversations hold no rows, so the answer card offers to run the SQL again ("Results are not stored. Run the SQL to see them again."). A cut result says "Only the first N rows."
+States: working (spinner and skeleton, Cancel, and the stages under "Waiting"), running your own SQL ("Run this SQL": spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (the question in bold, quick replies, "Pick one, or type your own answer below." and "Or choose the tables"), cannot answer, blocked and failed (reason in plain words), model or database unreachable (message above the question box, the typed question is kept; with the engine stopped the error adds "Ollama is the program that runs the AI on this computer. Your saved questions still work."). Saved conversations hold no rows, so with a connection the SQL of the latest answer of an opened chat is run once by itself; older answers, and a run that gives no rows, offer it on the card ("Results are not stored. Run the SQL to see them again."). A cut result says "Only the first N rows." on the card; the row count and time are under "Technical facts". The one line under a result is a sentence made from the checked SQL, and column headings are a short description or the name in words.
 
 # Local model screens (PLAN.md 9 and 11)
 
@@ -176,7 +176,7 @@ In Details, "About this answer", in this order:
 - **Assumed** ("About this query" on a saved answer).
 - **Used in this answer**, and "Choose tables and ask again" under a draft.
 - **Keep the result** (closed beside the conversation, open in the drawer): "Download CSV", "Copy table", **This is correct**.
-- **Technical facts**: size sent to the model, tables sent, tokens and timings.
+- **Technical facts**: rows and time of the result on the card, size sent to the model, tables sent, tokens and timings.
 
 **This is correct** saves the question of a shown result of the first turn only; on a later turn "To save a question, ask it in a new chat." Then the button reads "Saved" and stays off, with "Saved. The same question is now answered without the AI." (or "Saved. It replaced an older saved question.") and the link "See saved questions", which gets the focus. The app remembers which answers were saved until the page is reloaded (`web/answer.js:55-80`).
 
@@ -233,7 +233,7 @@ Title "Your tables", under it "Read each short description. Change what is wrong
 - **An opened row:** "What is in {table}?", "What is it used for?", "Do not use this table in questions" and "Show on map". Under the first field "Where this text came from: ...".
 - **Columns** of the picked table stand under the list ("Column", "Type", "What it is", "Text came from"); on a phone they are inside the opened row. "Leave columns out" shows the "Do not use" ticks (`web/review.js:129-171`).
 - **Map:** from 80rem in a column beside the list, open; narrower, a closed fold after the columns (`web/tablemap.js:371-376`, `web/tables.css:146-153`).
-- **Folds:** "How tables connect ({n})", "Your team's words ({n})" and "About this database".
+- **Folds:** "How tables connect ({n})", "Your team's words ({n})" and "About this database"; on a phone one closed fold holds the three.
 - A join says "Set in the database" or "Guess from a diagram" (with ", from the file {name}" when one is kept), "You typed this", "From the file {name}" or "From an uploaded file". Each has "This join is wrong" (ticked, it shows "Not used in questions") and "Confirmed"; a join that is not set in the database also has "Remove". Above the joins: "A wrong join is no longer suggested to the model. SQL that uses it is not refused."
 - Your team's words: each has "Word", "Meaning" and "Remove"; "Add a word".
 - Connected workspace, in "About this database": a card "New tables in the database?" with "Read the database again". The result says how many tables and joins were read, and what differs. A workspace filled from a schema file: a link "Add tables from a file".
@@ -293,7 +293,7 @@ The plan is PLAN.md section 16. The rules at the top of this file hold: CSS vari
 
 ## Starter questions
 
-- One row above the question box of whole buttons; those that do not fit wait behind "More" ("Fewer" closes it), and a phone shows two before "More" (`web/starters.js:41-88`). At most 6: up to 3 saved ones that still work, marked with a check (title "Checked question: ..."), then made ones. The headings "Checked questions" and "Try these" are for screen readers (`web/starters.js:90-102`). A press fills the box and puts the cursor there; it does not send.
+- One row above the question box of whole buttons; those that do not fit wait behind "More" ("Fewer" closes it), and a phone shows two at most before "More"; no chip is cut, and a first question longer than the row wraps inside its chip (`web/starters.js`). At most 6: up to 3 saved ones that still work, marked with a check (title "Checked question: ..."), then made ones. The headings "Checked questions" and "Try these" are for screen readers (`web/starters.js:90-102`). A press fills the box and puts the cursor there; it does not send.
 - No usable table and nothing saved: no buttons.
 
 ## Picking tables

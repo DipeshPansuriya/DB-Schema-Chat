@@ -478,7 +478,7 @@ Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `ind
 
 ## 10. As built
 
-State at commit `ae94762`, read in the code; the `path:line` notes are as of that commit. Sections 1 to 9 are the plan as written. The screens are described in [DESIGN.md](DESIGN.md). The browser check list of section 7 and the measured figures of 3.12 are not repeated here.
+State at commit `ae94762`, read in the code; the `path:line` notes are as of that commit. The rows after the table are later changes. Sections 1 to 9 are the plan as written. The screens are described in [DESIGN.md](DESIGN.md). The browser check list of section 7 and the measured figures of 3.12 are not repeated here.
 
 | Plan point | Result | What and why |
 |---|---|---|
@@ -494,7 +494,7 @@ State at commit `ae94762`, read in the code; the `path:line` notes are as of tha
 | 3.5 Details panel and drawer | As planned | The panel is at least 20rem, or 26% of the window (`web/chat.css:84`) |
 | 3.6 Chat arrangement | Mostly | On a narrow window the chat list folds out from "Earlier chats". A phone leaves out the line under the question box when the model is on this computer (`web/chat.css:114`) |
 | 3.7 Three steps on Home, and a press on a step | Differently | The steps show only while no workspace is ready, and are not links on Home; the button beside them is the way on (`web/guide.js:59`) |
-| 3.7 Workspace rows, recent and saved questions | As planned, less | Recent questions show no time: the list of chats has none |
+| 3.7 Workspace rows, recent and saved questions | As planned | A recent question says when its chat was last asked in ("10 minutes ago", "Yesterday"). A workspace row is one line on a wide screen; long text is cut with dots and kept in its title |
 | 3.8 Opened row shows fields and columns in place | Differently | On a wide screen or tablet the columns stand under the list; on a phone they are in the row (`web/review.js:154-162`) |
 | 3.8 Map below 80rem is a fold above the list | Differently | The fold stands after the columns of the picked table, as in the sample (`web/tables.css:146-153`) |
 | 3.9 Wording | Mostly | "What is this table?" became "What is in NAME?". The ticks still say "Do not use". "Meaning" stays for your team's words, and "Joins" in "Used in this answer". A question back has no badge. "AI engine not running" is unchanged (`web/chat.js:123`) |
@@ -502,3 +502,8 @@ State at commit `ae94762`, read in the code; the `path:line` notes are as of tha
 | 3.12 Space use | Partly | Database, Files and Saved have little content and stay above the blank-space target; nothing was added to fill them. No figure is recorded here |
 | 4 Example answer (option A) | As planned | The app knows the sample workspace by its name, with no connection (`web/example.js:7-10`) |
 | 4 Options B and C | Not built | A separate decision |
+| 3.4 The one plain line of the card | As planned | A sentence made from the checked SQL; "Read from: ..." stays in Details and is the line only when no sentence can be made |
+| 3.4 Result headings and chart labels | Added | The short description of a used column (28 characters at most), else the name in words. The real name is the title; downloads and copies keep it |
+| 3.4 Row count and time | Differently | Under "Technical facts" in Details. A cut result, and "No rows.", stay on the card |
+| An earlier chat opened again | Added | With a connection the SQL of its latest answer is run once by itself, by the same run as "Run this SQL"; older answers keep the button |
+| 3.8 Folds of Your tables on a phone | Differently | "How tables connect", "Your team's words" and "About this database" stand behind one closed fold |
