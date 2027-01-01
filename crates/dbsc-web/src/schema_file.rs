@@ -12,7 +12,7 @@ use dbsc_knowledge::{merge, read_schema};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::http::{Fail, Owned, Reply};
+use crate::http::{Fail, Owned, Reply, is_owner};
 use crate::{App, Shared, caps, sources};
 
 /// Characters kept of the file's name.
@@ -39,8 +39,10 @@ pub(crate) async fn replace(
     query: Result<Query<Of>, QueryRejection>,
     form: Result<Multipart, MultipartRejection>,
 ) -> Reply {
-    // The stored schema is not yet counted in the limits of an account.
-    if app.public_host.is_some() {
+    // On a server the owner alone gives a file (ADR 0006, 9): the stored schema is not counted in the limits of an
+    // account. Refused before anything of the body is read.
+    let hosted = app.public_host.is_some();
+    if hosted && !is_owner(&app, user)? {
         return Err(caps::reached("This demo does not take a schema file yet."));
     }
     let kind = query
@@ -50,7 +52,9 @@ pub(crate) async fn replace(
     let form = form.map_err(|_| Fail::invalid("Send a file."))?;
     no_connection_saved(&app.store.connect()?, wid)?;
     let place = sources::claim_place(&app, user)?;
-    let (path, content) = sources::receive(&app, user, session, form).await?;
+    // Reading takes up to about 250 times the size of a file, so a server takes it as small as an uploaded SQL file:
+    // about 32 MB.
+    let (path, content) = sources::receive(&app, user, session, form, caps::SQL_BYTES).await?;
     // Not on a request worker. The place goes with the work, which goes on even when the client leaves.
     let answer = tokio::task::spawn_blocking(move || {
         let _place = place;

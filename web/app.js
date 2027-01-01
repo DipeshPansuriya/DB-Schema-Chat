@@ -6,6 +6,9 @@ const side = document.getElementById('side');
 // Public mode, as the app says: the app runs on a server and is a demo.
 let hosted = false;
 let modeKnown = false;
+// A server takes a schema file from its owner alone.
+let ownerHere = false;
+const takesSchemaFile = () => !hosted || ownerHere;
 async function readMode() {
   const answer = await api('GET', '/auth/registration');
   [hosted, modeKnown] = [answer.public === true, true];
@@ -303,6 +306,7 @@ const tabs = {
 async function sidebar(id, tab, page) {
   // One after the other: a sign-in that has ended is found by the first call alone.
   const me = await api('GET', '/auth/me');
+  ownerHere = me.isOwner === true;
   const list = await api('GET', '/workspaces');
   const picker = el('select', { ariaLabel: 'Workspace' },
     el('option', { value: '' }, 'All workspaces'), ...list.map(w => el('option', { value: String(w.id) }, w.name)));
@@ -437,7 +441,7 @@ const fileAdvice = {
   BAD_FILE: 'Export the schema only (tables, keys and comments) as SQL, check the database type, then try again.',
   TOO_LARGE: 'Export the schema without its data, then try again.',
   HAS_CONNECTION: 'Reload this page. To use a file instead, remove the connection first.',
-  DEMO_LIMIT: 'Connect the sample database instead.',
+  DEMO_LIMIT: 'Use a file with fewer tables, or connect the sample database instead.',
 };
 
 // The form for a schema file; `done` redraws what depends on the stored schema.
@@ -446,7 +450,7 @@ function schemaFile(id, workspace, ai, done) {
   const [kindRow, dialect] = select('Database the SQL is for',
     [['', 'Choose one'], ['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], workspace.dialect ?? '');
   dialect.required = true;
-  const [file, drop] = dropArea({ accept: '.sql' }, 'Drop one SQL file here or click to choose', 'Tables, keys and comments (DDL), up to 2 MB. Nothing in it is run.');
+  const [file, drop] = dropArea({ accept: '.sql' }, 'Drop one SQL file here or click to choose', `Tables, keys and comments (DDL), up to ${hosted ? '128 KB' : '2 MB'}. Nothing in it is run.`);
   // The measured numbers are of a model that answers on this computer.
   const measured = !away(ai) && !cloudOf(ai).on && el('p', { className: 'muted' });
   const say = () => {
@@ -484,8 +488,8 @@ function schemaFile(id, workspace, ai, done) {
 
 async function connect(view, id) {
   let [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
-  // A demo takes no schema file and changes no connection.
-  const offerFile = !hosted && !saved;
+  // A demo takes a schema file from its owner alone, and its screen removes no connection.
+  const offerFile = takesSchemaFile() && !saved;
   const offerRemove = !hosted;
   const from = el('p', { className: 'muted' });
   const warn = el('div', {});
@@ -629,7 +633,7 @@ async function review(view, id) {
   view.append(notRead(saved) || '');
   if (!doc.tables.length) {
     view.append(el('p', { className: 'empty' }, 'No tables yet. ',
-      !saved && el('a', { href: `#/w/${id}/connect` }, hosted ? 'Connect a database first.' : 'Connect a database or add a schema file first.')));
+      !saved && el('a', { href: `#/w/${id}/connect` }, takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.')));
     return;
   }
   const edits = [];
@@ -1433,7 +1437,7 @@ async function ask(view, id) {
       ? el('p', { className: 'muted' }, 'Saved questions give checked answers. A new question gets a draft that you must check.')
       : workspace.schemaSource
       ? el('p', {}, 'No database is connected. A new question gets SQL as a draft, checked against your schema and not run.')
-      : el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Connect a database'), hosted ? ' before you ask your first question.' : ' or add a schema file before you ask your first question.'),
+      : el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Connect a database'), takesSchemaFile() ? ' or add a schema file before you ask your first question.' : ' before you ask your first question.'),
     notRead(saved),
     !chosen && where.kept && el('p', {}, where.cloud.far ? 'This workspace does not use the cloud, and no AI model is ready. Choose one in AI setup, or allow the cloud in Settings.'
       : here('This workspace is answered on this computer only, and no AI model is ready here. Set one up in AI setup, or untick the box in Settings.'),

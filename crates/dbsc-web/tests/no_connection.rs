@@ -5,7 +5,6 @@ mod common;
 
 use common::*;
 use dbsc_core::{ColumnInfo, KnowledgeModel, Rejection, Store, TableInfo};
-use dbsc_web::{Parts, public_router};
 use serde_json::{Value, json};
 
 const FILE: &str = "CREATE TABLE ord_hdr (o_id int PRIMARY KEY, sts char(1));\n\
@@ -148,51 +147,14 @@ async fn a_workspace_with_a_connection_takes_no_schema_file() {
 }
 
 #[tokio::test]
-async fn the_public_demo_takes_no_schema_file() {
-    const HOST: &str = "demo.example.com";
+async fn on_one_computer_a_schema_file_of_1_5_mb_is_taken() {
     let app = TestApp::new();
-    let (client, wid) = from_file(&app).await;
-    let before = count(&app, "SELECT COUNT(*) FROM catalog WHERE length(doc_json) > 0");
-    let parts = Parts {
-        store: app.store.clone(),
-        master_key: Some(app.master_key.clone()),
-        limits: Default::default(),
-        databases: vec![app.db.clone()],
-        engine: app.model.clone(),
-        machine: app.machine.clone(),
-        cloud: app.cloud.clone(),
-        cloud_models: cloud_models(),
-        cloud_daily_limit: 100,
-        allow_registration: false,
-        offer_views: false,
-        clock: std::sync::Arc::new(std::time::Instant::now),
-        data_dir: app.data.path().into(),
-        port: 5080,
-    };
-    let router = public_router(parts, HOST).unwrap();
-    // The account signed in before the app became public keeps nothing of that sign-in: it signs in again.
-    let login = json!({ "email": "file@example.com", "password": "correct-horse-battery" });
-    let public = client.on(router);
-    let send = |method: &str, path: String, content_type: &str, body: Vec<u8>| {
-        axum::http::Request::builder()
-            .method(method)
-            .uri(path)
-            .header("host", HOST)
-            .header("x-requested-with", "dbsc")
-            .header("content-type", content_type)
-            .body(axum::body::Body::from(body))
-            .unwrap()
-    };
-    public.cookie.lock().unwrap().clear();
-    let signed = public.raw(send("POST", "/api/auth/login".into(), "application/json", login.to_string().into_bytes())).await;
-    signed.ok();
-    let mut body = b"--XbX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"shop.sql\"\r\n\r\n".to_vec();
-    body.extend_from_slice(b"CREATE TABLE a (id int);\r\n--XbX--\r\n");
-    let path = format!("/api/workspaces/{wid}/schema?dialect=postgres");
-    let reply = public.raw(send("PUT", path, "multipart/form-data; boundary=XbX", body)).await;
-    assert_eq!((reply.status.as_u16(), reply.code().as_str()), (422, "DEMO_LIMIT"), "{}", reply.text());
-    assert_eq!(count(&app, "SELECT COUNT(*) FROM catalog WHERE length(doc_json) > 0"), before);
-    assert_eq!(count(&app, "SELECT COUNT(*) FROM knowledge WHERE doc_json LIKE '%ord_hdr%'"), 1);
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let rows = format!("SET client_encoding = 'UTF8'; -- {}\n", "x".repeat(2000)).repeat(750);
+    let file = format!("{FILE}{rows}");
+    assert!(file.len() > 1500 * 1000);
+    assert_eq!(put_file(&client, wid, "postgres", file.as_bytes()).await.ok()["tables"], 2);
 }
 
 #[tokio::test]

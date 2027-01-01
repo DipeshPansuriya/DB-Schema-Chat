@@ -66,9 +66,10 @@ const TYPES: &str = "Use CSV, JSON, MD, TXT, DOCX, Mermaid (.mmd), DBML, SQL, PN
 /// Public mode: these are stored without being read, so they are not taken at all.
 const ATTACHMENTS: [&str; 4] = [".png", ".jpg", ".jpeg", ".pdf"];
 
-fn too_large(app: &App) -> Fail {
+/// `most_hosted` is the limit of public mode for this kind of file.
+fn too_large(app: &App, most_hosted: usize) -> Fail {
     let limit = match app.public_host {
-        Some(_) => format!("{} KB, the limit of this demo", caps::FILE_BYTES / 1024),
+        Some(_) => format!("{} KB, the limit of this demo", most_hosted / 1024),
         None => "10 MB".into(),
     };
     Fail::Api(StatusCode::PAYLOAD_TOO_LARGE, "TOO_LARGE", format!("The file is larger than {limit}."))
@@ -85,7 +86,7 @@ fn hosted_file(app: &App, name: &str, content: &[u8]) -> Result<(), Fail> {
         return Err(Fail::unprocessable("BAD_FILE", message));
     }
     if content.len() > caps::FILE_BYTES {
-        return Err(too_large(app));
+        return Err(too_large(app, caps::FILE_BYTES));
     }
     if name.ends_with(".sql") && content.len() > caps::SQL_BYTES {
         let message = format!("The SQL file is larger than {} KB, the limit of this demo.", caps::SQL_BYTES / 1024);
@@ -232,23 +233,31 @@ pub(crate) fn claim_place(app: &App, user: i64) -> Result<Place, Fail> {
     app.uploads.claim(user, is_owner(app, user)?).ok_or_else(|| Fail::conflict("BUSY", waiting))
 }
 
-/// The name and content of the file a request sends: there, not empty, not over the limit of any upload.
-pub(crate) async fn receive(app: &App, user: i64, session: i64, form: Multipart) -> Result<(String, Vec<u8>), Fail> {
+/// The name and content of the file a request sends: there, not empty, not over the limit of any upload, and in public
+/// mode not over `most_hosted`.
+pub(crate) async fn receive(
+    app: &App,
+    user: i64,
+    session: i64,
+    form: Multipart,
+    most_hosted: usize,
+) -> Result<(String, Vec<u8>), Fail> {
     // A request far over the limit is cut off while it is read; that is the same refusal as below.
     let Some(read) = read_body(app, Some((user, session)), UPLOAD_READ_SECONDS, file_part(form)).await? else {
         let message = format!("The file did not arrive within {UPLOAD_READ_SECONDS} seconds. Send it again.");
         return Err(Fail::Api(StatusCode::REQUEST_TIMEOUT, "UPLOAD_TIMEOUT", message));
     };
     let (path, content) = read
-        .map_err(|e| if e.status() == StatusCode::PAYLOAD_TOO_LARGE { too_large(app) } else { bad_request() })?
+        .map_err(|e| if e.status() == StatusCode::PAYLOAD_TOO_LARGE { too_large(app, most_hosted) } else { bad_request() })?
         // A form with no file chosen sends an empty part without a name.
         .filter(|(name, bytes)| !name.is_empty() || !bytes.is_empty())
         .ok_or_else(|| Fail::invalid("Choose a file."))?;
     if content.is_empty() {
         return Err(Fail::invalid("The file is empty."));
     }
-    if content.len() > MAX_FILE_BYTES {
-        return Err(too_large(app));
+    let most = if app.public_host.is_some() { most_hosted } else { MAX_FILE_BYTES };
+    if content.len() > most {
+        return Err(too_large(app, most_hosted));
     }
     Ok((path, content))
 }
@@ -267,7 +276,7 @@ pub(crate) async fn upload(
     let place = claim_place(&app, user)?;
     // A full account is told before its file is read.
     caps::file(&app, user, 0)?;
-    let (path, content) = receive(&app, user, session, form).await?;
+    let (path, content) = receive(&app, user, session, form, caps::FILE_BYTES).await?;
     hosted_file(&app, &path, &content)?;
     caps::file(&app, user, content.len())?;
     // Parsing a large file takes long, so not on a request worker. The place goes with the work, which goes on even

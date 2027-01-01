@@ -693,8 +693,15 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
         "'SQL Server questions are not measured.'",
         "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data)",
     ]);
-    // Public mode: the server refuses a schema file, so the page never offers one.
-    assert!(APP_JS.contains("const offerFile = !hosted && !saved;"));
+    // Public mode: the server takes a schema file from the owner alone, and the page offers it to nobody else.
+    has(&[
+        "const takesSchemaFile = () => !hosted || ownerHere;",
+        "const offerFile = takesSchemaFile() && !saved;",
+        "ownerHere = me.isOwner === true;",
+        "takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.'",
+        "takesSchemaFile() ? ' or add a schema file before you ask your first question.' : ' before you ask your first question.'",
+        "up to ${hosted ? '128 KB' : '2 MB'}",
+    ]);
     assert!(APP_JS.contains("const offerRemove = !hosted;"));
 }
 

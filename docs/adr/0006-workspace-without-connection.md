@@ -159,9 +159,11 @@ Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no
 
 ## 9. The hosted demo
 
-This mode needs a model. Phase A of the [demo](0005-hosted-demo.md) has none, so the mode is **not available there** until phase B. In public mode `PUT schema` answers 422 `DEMO_LIMIT` for now; nothing else of the demo changes. Before phase B opens it, the stored catalog is counted in the limits of an account.
+This mode needs a model. Phase A of the [demo](0005-hosted-demo.md) has none, so the mode is **not available there** until phase B. In public mode `PUT schema` is for the owner alone; nothing else of the demo changes. Before it is opened to other accounts, the stored catalog is counted in the limits of an account.
 
-**Decision record, 2027-01-01: removing a connection in public mode.** This design did not say whether public mode allows `DELETE connection`. As built, the route is allowed there, while `PUT schema` is refused (`DEMO_LIMIT`). A reading of the built code judged this acceptable. The screen offers neither in public mode.
+**Decision record, 2027-01-01: the owner only on the hosted demo.** The owner may start a workspace from a schema file there and gets drafts that are not run; invited visitors get 422 `DEMO_LIMIT` before their file is read. The file is at most 128 KB, as an uploaded SQL file of the demo (the worst file of that size takes about 32 MB to read, one of 512 KB about 127 MB), and the stored knowledge at most 768 KB. The stored catalog is not counted: one account with at most 5 workspaces bounds it.
+
+**Decision record, 2027-01-01: removing a connection in public mode.** This design did not say whether public mode allows `DELETE connection`. As built, the route is allowed there for every account, on its own workspace, while `PUT schema` is the owner's alone. A reading of the built code judged this acceptable. The screen there offers no removal, and the schema file to the owner only.
 
 ## 10. Out of scope, and risks
 

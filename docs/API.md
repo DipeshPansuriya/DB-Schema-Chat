@@ -51,7 +51,7 @@ Error codes: `CSRF`, `BAD_REQUEST`, `INVALID` (400); `BAD_LOGIN`, `UNAUTHORIZED`
 | PUT /workspaces/{wid}/connection | kind, host, port, database, username, password, useTls, trustCert | `{readOnly, rights}`; 422 `ACCOUNT_CAN_WRITE` with `error.rights` (nothing saved). Saving deletes the stored catalog: read the schema again. 403 `FORBIDDEN` for another host or port than the first account uses (below) |
 | GET /workspaces/{wid}/connection | | all fields except password, `hasPassword`, `schemaRead` (false until `introspect` has read this connection); 404 if none |
 | DELETE /workspaces/{wid}/connection | | 204: erases the saved connection with its password. The schema as last read stays. 404 if none; 409 `BUSY` while a question or run of the user goes on. Nothing in any database is touched |
-| PUT /workspaces/{wid}/schema?dialect=postgres\|sqlserver | multipart `file` (SQL, at most 2 MB) | The schema report ([below](#a-workspace-without-a-connection)); 409 `HAS_CONNECTION`, `BUSY`; 422 `BAD_FILE` (nothing changed), `DEMO_LIMIT` in public mode |
+| PUT /workspaces/{wid}/schema?dialect=postgres\|sqlserver | multipart `file` (SQL, at most 2 MB) | The schema report ([below](#a-workspace-without-a-connection)); 409 `HAS_CONNECTION`, `BUSY`; 422 `BAD_FILE` (nothing changed). In public mode the owner only, at most 128 KB ([below](#a-workspace-without-a-connection)) |
 | POST /workspaces/{wid}/introspect | | `{added, removed, tables, joins, differences?}`. Uses the saved connection, so no password is sent; 422 `NO_CONNECTION` without one |
 | POST /workspaces/{wid}/sources | multipart file | `{added, updated, unknown, skipped, note}`; 422 `NO_SCHEMA` without a connection or a schema file ("Connect the database first, ..."), before the schema was read ("... Read the schema again.") or when the read found no table. Nothing outside the catalog is kept. One upload at a time per user and 4 in the whole app, one of the 4 kept for the first account, else 409 `BUSY` before the body is read. A body that has not arrived within 60 seconds: 408 `UPLOAD_TIMEOUT`. CSV, JSON, MD, TXT, DOCX, Mermaid, DBML, SQL (DDL: foreign keys and comments only; at most 2 MB), PNG, JPG or PDF. 400 `INVALID` "Choose a file." or "The file is empty."; 413 `TOO_LARGE` "The file is larger than 10 MB.", also when the request is over the whole body limit; 422 `BAD_FILE` for another type or content that cannot be read |
 | GET /workspaces/{wid}/sources | | `[{fileName, report, createdAt}]`, newest first |
@@ -188,6 +188,8 @@ Rules: name `v_` and 1 to 40 of `a-z 0-9 _`, not the name of a table or column o
 ## A workspace without a connection
 
 [ADR 0006](adr/0006-workspace-without-connection.md). The schema comes from one SQL file, which is read, never run and not kept.
+
+In public mode `PUT /workspaces/{wid}/schema` is for the owner, on the owner's own workspace. Every other account gets 422 `DEMO_LIMIT` before its file is read. The file is at most 128 KB (413 `TOO_LARGE`), not 2 MB: reading it takes many times its size in memory. The 768 KB of stored schema knowledge and the account's 5 MB hold here too (422 `DEMO_LIMIT`, nothing changed), and one file is read at a time (409 `BUSY`). The questions count in the 30 an hour.
 
 `PUT /workspaces/{wid}/schema` answers:
 

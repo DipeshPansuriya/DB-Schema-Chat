@@ -626,3 +626,175 @@ async fn no_page_sends_a_referrer_and_a_public_page_names_its_base_and_form_targ
     );
     assert_eq!(local.client().get("/").await.header("referrer-policy"), "no-referrer");
 }
+
+// ----- A schema file without a connection: the owner alone (ADR 0006, 9) -----
+
+const SCHEMA: &str = "CREATE TABLE ord_hdr (o_id int PRIMARY KEY, sts char(1));\n";
+const FORM: &str = "multipart/form-data; boundary=b";
+const SCHEMA_CAP: usize = 128 * 1024;
+
+fn form(content: &[u8]) -> Vec<u8> {
+    let head = b"--b\r\ncontent-disposition: form-data; name=\"file\"; filename=\"shop.sql\"\r\n\r\n";
+    [&head[..], content, b"\r\n--b--\r\n"].concat()
+}
+
+fn schema_path(id: i64) -> String {
+    format!("/api/workspaces/{id}/schema?dialect=postgres")
+}
+
+/// `SCHEMA` and statements that say nothing about it, `size` bytes in all.
+fn padded(size: usize) -> Vec<u8> {
+    let mut file = SCHEMA.as_bytes().to_vec();
+    let row = format!("SET client_encoding = 'UTF8'; -- {}\n", "x".repeat(2000));
+    while file.len() + row.len() <= size {
+        file.extend_from_slice(row.as_bytes());
+    }
+    file.resize(size, b' ');
+    file
+}
+
+impl Account {
+    async fn schema(&self, workspace: i64, content: &[u8]) -> (StatusCode, Value) {
+        self.send("PUT", &schema_path(workspace), FORM, form(content)).await
+    }
+
+    /// A schema upload whose body never arrives, and whether anything asked for it.
+    fn stalled_schema(&self, workspace: i64) -> (Request<Body>, Arc<std::sync::atomic::AtomicBool>) {
+        let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = read.clone();
+        let mut stalled =
+            request("PUT", &schema_path(workspace), &[("cookie", &self.cookie), ("x-dbsc-key", &self.key)], Vec::new());
+        stalled.headers_mut().insert("content-type", FORM.parse().unwrap());
+        *stalled.body_mut() = Body::from_stream(futures_util::stream::poll_fn(move |_| {
+            seen.store(true, Ordering::SeqCst);
+            std::task::Poll::<Option<Result<Vec<u8>, std::convert::Infallible>>>::Pending
+        }));
+        (stalled, read)
+    }
+}
+
+fn rows(app: &TestApp, sql: &str) -> i64 {
+    app.store.connect().unwrap().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[tokio::test]
+async fn on_a_server_the_owner_gets_sql_that_is_not_run_from_a_schema_file() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let id = owner.workspace().await;
+    let (status, report) = owner.schema(id, SCHEMA.as_bytes()).await;
+    assert_eq!(status, 200, "{report}");
+    let path = format!("/api/workspaces/{id}");
+    let workspace = owner.ok("GET", &path, Value::Null).await;
+    assert_eq!((&workspace["schemaSource"], &workspace["hasConnection"]), (&json!("file"), &json!(false)));
+
+    app.db.state.lock().unwrap().allow_sql = true;
+    let sql = "SELECT COUNT(*) FROM ord_hdr";
+    let ask = format!("{path}/ask");
+    // The questions count in the hour's share like any other.
+    let mut last = Value::Null;
+    for n in 0..30 {
+        app.model.push(sql_reply(sql));
+        let answer = owner.ok("POST", &ask, json!({ "question": format!("How many orders, take {n}?") })).await;
+        assert_eq!(answer["status"], "not_run", "{answer}");
+        last = answer["messageId"].clone();
+    }
+    let more = owner.call("POST", &ask, json!({ "question": "And one more?" })).await;
+    assert_eq!(refused(more), (429, "TOO_MANY".into()));
+
+    let run = json!({ "messageId": last, "sql": sql });
+    assert_eq!(refused(owner.call("POST", &format!("{path}/run"), run).await), (422, "NO_CONNECTION".into()));
+    let example = json!({ "question": "How many orders?", "sql": sql });
+    assert_eq!(refused(owner.call("POST", &format!("{path}/examples"), example).await), (422, "NO_CONNECTION".into()));
+    assert!(app.db.state.lock().unwrap().executed.is_empty());
+
+    // Nobody else sees it.
+    let visitor = Account::visitor(&router, "v@example.com").await;
+    assert_eq!(visitor.ok("GET", "/api/workspaces", Value::Null).await, json!([]));
+    assert_eq!(visitor.call("GET", &path, Value::Null).await.0, 404);
+    assert_eq!(visitor.call("POST", &ask, json!({ "question": "How many orders?" })).await.0, 404);
+    assert_eq!(visitor.schema(id, SCHEMA.as_bytes()).await.0, 404);
+}
+
+#[tokio::test]
+async fn on_a_server_no_other_account_gives_a_schema_file_and_its_body_is_not_read() {
+    let (app, router) = public();
+    let visitor = Account::visitor(&router, "v@example.com").await;
+    let id = visitor.workspace().await;
+    let path = schema_path(id);
+    for (content_type, body) in [
+        (FORM, form(SCHEMA.as_bytes())),
+        (FORM, b"not a form".to_vec()),
+        (FORM, vec![b'x'; 3 * 1024 * 1024]),
+        ("application/json", b"{".to_vec()),
+    ] {
+        let answer = visitor.send("PUT", &path, content_type, body).await;
+        assert_eq!(refused(answer), (422, "DEMO_LIMIT".into()), "{content_type}");
+    }
+    let (stalled, read) = visitor.stalled_schema(id);
+    let answer = tokio::time::timeout(Duration::from_secs(5), answered(&router, stalled)).await.expect("no body is awaited");
+    assert_eq!((answer.0.as_u16(), &answer.2["error"]["code"]), (422, &json!("DEMO_LIMIT")));
+    assert!(!read.load(Ordering::SeqCst), "the body was asked for");
+    assert_eq!(rows(&app, "SELECT COUNT(*) FROM catalog"), 0);
+
+    // Without a sign-in.
+    let signed_out = request("PUT", &path, &[], form(SCHEMA.as_bytes()));
+    assert_eq!(answered(&router, signed_out).await.0, 401);
+}
+
+#[tokio::test]
+async fn on_a_server_a_schema_file_is_at_most_128_kb() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let id = owner.workspace().await;
+    for size in [SCHEMA_CAP + 1, 600 * 1024, 2 * 1024 * 1024] {
+        let (status, answer) = owner.schema(id, &padded(size)).await;
+        assert_eq!((status.as_u16(), &answer["error"]["code"]), (413, &json!("TOO_LARGE")), "{size}: {answer}");
+        assert_eq!(answer["error"]["message"], "The file is larger than 128 KB, the limit of this demo.", "{size}");
+    }
+    assert_eq!(rows(&app, "SELECT COUNT(*) FROM catalog"), 0);
+    let (status, answer) = owner.schema(id, &padded(SCHEMA_CAP)).await;
+    assert_eq!(status, 200, "{answer}");
+}
+
+#[tokio::test]
+async fn a_schema_file_may_not_make_the_knowledge_of_a_server_too_large() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let id = owner.workspace().await;
+    let columns = (0..100).map(|c| format!("c{c} int")).collect::<Vec<_>>().join(",");
+    let file: String = (0..150).map(|t| format!("CREATE TABLE t{t} ({columns});\n")).collect();
+    assert!(file.len() < SCHEMA_CAP);
+    assert_eq!(refused(owner.schema(id, file.as_bytes()).await), (422, "DEMO_LIMIT".into()));
+    assert_eq!(rows(&app, "SELECT COUNT(*) FROM catalog"), 0, "the catalog is written with the knowledge or not at all");
+    assert_eq!(rows(&app, "SELECT COUNT(*) FROM knowledge"), 0);
+}
+
+#[tokio::test]
+async fn a_server_reads_one_schema_file_at_a_time() {
+    let (app, router) = public();
+    let owner = Account::owner(&router).await;
+    let (id, other) = (owner.workspace().await, owner.workspace().await);
+    let (stalled, read) = owner.stalled_schema(id);
+    let stalled = tokio::spawn({
+        let router = router.clone();
+        async move { answered(&router, stalled).await }
+    });
+    while !read.load(Ordering::SeqCst) {
+        tokio::task::yield_now().await;
+    }
+    // Also from another sign-in of the owner.
+    let again = Account::owner(&router).await;
+    for account in [&owner, &again] {
+        let (status, answer) = account.schema(other, SCHEMA.as_bytes()).await;
+        assert_eq!(status, 409, "{answer}");
+        assert_eq!(
+            answer["error"]["message"],
+            "Another file is being read, and this demo reads one at a time. Try again in a minute."
+        );
+    }
+    app.ahead.store(60, Ordering::SeqCst);
+    let waited = tokio::time::timeout(Duration::from_secs(10), stalled).await.expect("given up").unwrap();
+    assert_eq!(waited.0, 408);
+    assert_eq!(owner.schema(other, SCHEMA.as_bytes()).await.0, 200);
+}
