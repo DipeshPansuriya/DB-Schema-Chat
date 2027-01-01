@@ -283,6 +283,7 @@ pre { background: var(--sunken); border-radius: var(--r2); padding: var(--s3) va
 .used-table { border-left: 3px solid var(--line); padding-left: var(--s3); margin-bottom: var(--s3); }
 .used .column { grid-template-columns: minmax(7rem, 1fr) 2.4fr auto; align-items: start; }
 .used .column p { margin: 0; }
+.used textarea { font-family: inherit; }
 
 /* History */
 .entry { padding: var(--s4); overflow-wrap: anywhere; }

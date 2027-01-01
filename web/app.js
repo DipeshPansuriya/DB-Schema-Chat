@@ -1509,22 +1509,86 @@ function namedInSql(sql, doc) {
 }
 // ---- end of names in SQL ----
 
-// One meaning with the line that says where it came from.
-function described(name, meaning, origin, workspace) {
-  return el('div', { className: 'column' }, el('div', { className: 'name' }, el('code', {}, name)),
-    el('div', {}, meaning && el('p', {}, meaning), el('small', { className: 'source' }, sourceLabel(origin, meaning, workspace))));
+const changedElsewhere = 'This was changed somewhere else. Close the table, open it and try again.';
+const notStored = 'Not in the stored tables any more.';
+const tableIn = (doc, { schema, name }) => doc.tables.find(t => t.schema === schema && t.name === name);
+
+// Changes one meaning in the document as stored now. `find` picks the table or column, `shown` is the text the person
+// was looking at: another one there now means someone else wrote it meanwhile, and it stays.
+async function saveMeaning(id, find, shown, text) {
+  const { version, doc } = await api('GET', `/workspaces/${id}/knowledge`);
+  const target = find(doc);
+  if (!target) throw new Error(notStored);
+  if (target.meaning !== shown) throw new Error(changedElsewhere);
+  target.meaning = text;
+  target.origin = 'user';
+  try {
+    await api('PUT', `/workspaces/${id}/knowledge`, { version, doc });
+  } catch (error) {
+    throw error.code === 'STALE' ? new Error(changedElsewhere) : error;
+  }
+  return doc;
+}
+
+// One meaning with the line that says where it came from, and with `save` an Edit that changes it in place.
+function described(name, item, origin, workspace, save) {
+  const body = el('div', {});
+  const show = () => {
+    const edit = save && button('Edit', 'ghost small', 'edit', open);
+    if (edit) edit.ariaLabel = `Edit the description of ${name}`;
+    body.replaceChildren(...[item.meaning && el('p', {}, item.meaning),
+      el('small', { className: 'source' }, sourceLabel(origin(), item.meaning, workspace)), edit].filter(Boolean));
+    return edit;
+  };
+  function open() {
+    const input = el('textarea', { rows: 2, value: item.meaning, ariaLabel: `Meaning of ${name}` });
+    const status = el('div', { role: 'status' });
+    const keep = el('button', { className: 'primary small' }, 'Save');
+    const close = () => show().focus();
+    const editor = el('form', {}, input, el('div', { className: 'toolbar' }, keep, button('Cancel', 'small', null, close)), status);
+    editor.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+    editor.addEventListener('submit', async event => {
+      event.preventDefault();
+      keep.disabled = true;
+      try {
+        await save(item.meaning, input.value);
+        item.meaning = input.value;
+        origin = () => 'user';
+        close();
+      } catch (error) {
+        status.replaceChildren(formError(error));
+        keep.disabled = false;
+      }
+    });
+    body.replaceChildren(editor);
+    input.focus();
+  }
+  show();
+  return el('div', { className: 'column' }, el('div', { className: 'name' }, el('code', {}, name)), body);
 }
 
 // Under an answer: the tables its SQL names, each opening in place. `sql` is read again when the person edits it.
-function usedInAnswer(id, sql, workspace, known) {
+// `after` is what follows a saved change.
+function usedInAnswer(id, sql, workspace, known, after) {
   const node = el('div', { className: 'used', role: 'group', ariaLabel: 'Used in this answer' });
-  const panel = table => {
-    const { item, view, all, columns } = table;
-    return [el('div', { className: 'used-table', hidden: true },
-      described(item.name, item.meaning, item.origin, workspace),
+  const done = el('div', { role: 'status' });
+  const saver = find => async (shown, text) => {
+    known.doc = await saveMeaning(id, find, shown, text);
+    done.replaceChildren(el('p', {}, 'Saved. The next question uses it.'), after());
+  };
+  const fill = (box, { item, view, all, columns }) => {
+    // A view is changed where views are written, not here.
+    const table = view ? item : tableIn(known.doc, item);
+    if (!table) return box.replaceChildren(el('p', { className: 'muted' }, notStored));
+    const row = c => {
+      const column = (table.columns ?? []).find(x => x.name === c.name);
+      if (!column) return el('p', { className: 'muted' }, el('code', {}, c.name), ': ', notStored);
+      return described(c.name, { ...column }, () => (view ? table.origin : column.origin), workspace,
+        !view && saver(doc => tableIn(doc, item)?.columns.find(x => x.name === c.name)));
+    };
+    box.replaceChildren(described(item.name, { ...table }, () => table.origin, workspace, !view && saver(doc => tableIn(doc, item))),
       el('h3', {}, all ? 'All columns' : 'Columns named in this SQL'),
-      ...(columns.length ? columns.map(c => described(c.name, c.meaning, view ? item.origin : c.origin, workspace))
-        : [el('p', { className: 'muted' }, 'No column is named.')]))];
+      ...(columns.length ? columns.map(row) : [el('p', { className: 'muted' }, 'No column is named.')]));
   };
   const joinsOf = tables => {
     const inside = end => tables.find(t => end.toLowerCase().startsWith(`${t.item.schema}.${t.item.name}.`.toLowerCase()));
@@ -1535,13 +1599,23 @@ function usedInAnswer(id, sql, workspace, known) {
   };
   const draw = () => {
     const { tables, gone } = namedInSql(sql(), known.doc);
-    const panels = tables.map(t => panel(t)[0]);
+    const panels = tables.map(() => el('div', { className: 'used-table', hidden: true }));
     const joins = joinsOf(tables);
     const joinBox = el('div', { hidden: true }, ...[joins && el('h3', {}, 'Joins'), joins].filter(Boolean));
     const toggles = tables.map((t, i) => {
-      const toggle = button(t.item.name, 'chip', null, () => {
-        panels[i].hidden = !panels[i].hidden;
-        toggle.setAttribute('aria-expanded', String(!panels[i].hidden));
+      const toggle = button(t.item.name, 'chip', null, async () => {
+        const open = panels[i].hidden;
+        if (open) {
+          // Read again at each opening: another screen or tab may have changed a text.
+          try {
+            known.doc = (await api('GET', `/workspaces/${id}/knowledge`)).doc;
+            fill(panels[i], t);
+          } catch (error) {
+            panels[i].replaceChildren(formError(error));
+          }
+        }
+        panels[i].hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
         joinBox.hidden = panels.every(p => p.hidden);
       });
       toggle.setAttribute('aria-expanded', 'false');
@@ -1549,8 +1623,8 @@ function usedInAnswer(id, sql, workspace, known) {
     });
     node.replaceChildren(...[
       toggles.length > 0 && el('div', { className: 'chips' }, el('span', { className: 'muted' }, 'Used:'), ...toggles),
-      ...panels, joinBox,
-      ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', 'Not in the stored tables any more.')),
+      ...panels, joinBox, done,
+      ...gone.map(name => el('p', { className: 'muted' }, el('code', {}, name), ': ', notStored)),
     ].filter(Boolean));
     node.hidden = !tables.length && !gone.length;
   };
@@ -1660,7 +1734,9 @@ async function ask(view, id) {
         let redraw;
         const block = sqlBlock(answer, after, first, () => redraw());
         const editor = block.querySelector('textarea');
-        const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known);
+        const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
+          ? button('Ask again', 'small', null, () => askAgain(asked))
+          : el('p', { className: 'muted' }, 'A saved answer does not change. To get a new one, delete it under Saved and ask again.')));
         redraw = draw;
         // Here the SQL is the answer.
         block.open = answer.status === 'not_run';
@@ -1745,6 +1821,16 @@ async function ask(view, id) {
   };
   pick.addEventListener('change', load);
   const fresh = button('New chat', 'small', 'plus', () => { pick.value = ''; load(); question.focus(); });
+
+  // The same question in a new chat, so that the wrong SQL is not context for it.
+  async function askAgain(text) {
+    if (action.disabled) return;
+    pick.value = '';
+    await load();
+    question.value = text;
+    fit();
+    send.requestSubmit();
+  }
 
   const tables = doc.tables.filter(t => !t.excluded);
   const generated = tables.slice(0, 3).map((t, i) => [`How many rows are in ${t.name}?`, `Show 10 rows from ${t.name}`,

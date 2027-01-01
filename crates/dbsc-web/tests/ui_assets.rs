@@ -831,6 +831,25 @@ fn v3_an_answer_names_the_tables_and_columns_of_its_sql() {
         "'Columns named in this SQL'",
         "'All columns'",
         "'Not in the stored tables any more.'",
-        "usedInAnswer(id, () => editor.value, workspace, known)",
+        "usedInAnswer(id, () => editor.value, workspace, known, () =>",
     ]);
+}
+
+#[test]
+fn v4_a_description_is_edited_in_the_answer_and_the_question_asked_again() {
+    has(&[
+        "button('Edit', 'ghost small', 'edit', open)",
+        "'Saved. The next question uses it.'",
+        "button('Ask again', 'small', null, () => askAgain(asked))",
+        "'A saved answer does not change. To get a new one, delete it under Saved and ask again.'",
+        "'This was changed somewhere else. Close the table, open it and try again.'",
+        "error.code === 'STALE' ? new Error(changedElsewhere)",
+        // A new chat: the wrong SQL is not context for the next one.
+        "pick.value = '';\n    await load();",
+    ]);
+    // One text changes in a document read just now, and it is a person's.
+    let save = part("function saveMeaning(", "function described(");
+    for text in ["api('GET', `/workspaces/${id}/knowledge`)", "target.origin = 'user';", "{ version, doc }"] {
+        assert!(save.contains(text), "{text}");
+    }
 }
