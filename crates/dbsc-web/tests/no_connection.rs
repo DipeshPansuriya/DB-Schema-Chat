@@ -445,3 +445,24 @@ fn a_data_folder_from_before_gets_the_new_columns() {
         store.connect().unwrap().query_row("SELECT source, file_name FROM catalog", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(row, ("read".to_string(), None));
 }
+
+#[tokio::test]
+async fn a_new_comment_shows_and_a_typed_text_stays_also_when_no_origin_was_sent() {
+    let app = TestApp::new();
+    let client = app.signed_in("file@example.com").await;
+    let wid = client.new_workspace().await;
+    let file = |a: &str, b: &str| {
+        format!("CREATE TABLE a (id int); CREATE TABLE b (id int);\nCOMMENT ON TABLE a IS '{a}';\nCOMMENT ON TABLE b IS '{b}';")
+    };
+    put_file(&client, wid, "postgres", file("one", "one").as_bytes()).await.ok();
+    let mut stored = knowledge(&client, wid).await;
+    stored["doc"]["tables"][1]["meaning"] = "typed".into();
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    client.put(&path, &json!({ "version": stored["version"], "doc": stored["doc"] })).await.ok();
+
+    put_file(&client, wid, "postgres", file("two", "two").as_bytes()).await.ok();
+
+    let doc = knowledge(&client, wid).await["doc"].clone();
+    assert_eq!((&doc["tables"][0]["meaning"], &doc["tables"][0]["origin"]), (&json!("two"), &json!("")));
+    assert_eq!((&doc["tables"][1]["meaning"], &doc["tables"][1]["origin"]), (&json!("typed"), &json!("user")));
+}

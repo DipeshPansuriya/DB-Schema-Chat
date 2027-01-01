@@ -9,7 +9,7 @@ use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use dbsc_core::rusqlite::{Connection, OptionalExtension, TransactionBehavior};
-use dbsc_core::{KnowledgeModel, Store};
+use dbsc_core::{ColumnInfo, KnowledgeModel, Store, TableInfo};
 use dbsc_knowledge::ImportReport;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -205,9 +205,31 @@ pub(crate) async fn save_knowledge(
     if stored_version != body.version {
         return Err(stale());
     }
+    mark_edits(&mut doc, &stored);
     doc.views = stored.views;
     let version = save(&app, wid, body.version, &doc, 0)?.ok_or_else(stale)?;
     Ok(Json(json!({ "version": version })).into_response())
+}
+
+/// A text that differs from the stored one was written by the person who saves it, whatever the client says about it:
+/// a later schema read keeps it.
+fn mark_edits(doc: &mut KnowledgeModel, stored: &KnowledgeModel) {
+    let tables: HashMap<(&str, &str), &TableInfo> =
+        stored.tables.iter().map(|t| ((t.schema.as_str(), t.name.as_str()), t)).collect();
+    for table in &mut doc.tables {
+        let before = tables.get(&(table.schema.as_str(), table.name.as_str()));
+        let edited = before.is_none_or(|b| b.meaning != table.meaning || b.usage != table.usage);
+        if edited && !table.meaning.is_empty() {
+            table.origin = "user".into();
+        }
+        let columns: HashMap<&str, &ColumnInfo> = before.iter().flat_map(|b| &b.columns).map(|c| (c.name.as_str(), c)).collect();
+        for column in &mut table.columns {
+            let was = columns.get(column.name.as_str());
+            if was.is_none_or(|w| w.meaning != column.meaning) && !column.meaning.is_empty() {
+                column.origin = "user".into();
+            }
+        }
+    }
 }
 
 /// The part named `file`, after the whole form was read.

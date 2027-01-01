@@ -70,6 +70,8 @@ The admin part (PLAN.md 12) added `users.disabled` and the table `deleted_worksp
 
 `origin`: `user | dictionary | document | diagram | fk | inferred | ai-draft`. Priority for merging is in PLAN.md D9. `version` increases on every save; a save with an old version is refused (409).
 
-A schema read keeps the description, the glossary, the views, the joins that did not come from a foreign key (when both columns still exist) and what a person wrote about tables and columns (`crates/dbsc-knowledge/src/merge.rs`).
+A schema read keeps the description, the glossary, the views, the joins that did not come from a foreign key (when both columns still exist) and what a person or an uploaded file wrote about tables and columns (`crates/dbsc-knowledge/src/merge.rs`). A meaning with an empty `origin` is a comment of the database or the schema file and follows the new comment.
+
+Older data: a meaning stored with an empty `origin` counts as a comment. A meaning typed on the screen was always stored with `user`. A comment under which an upload added only values was stored as `dictionary` and stays as it is; such an upload now leaves the `origin` empty.
 
 **Not built:** `choices` and a table's `with` (PLAN.md 9.4, asking back by rule, 11.3 step 3). The document has no such field.

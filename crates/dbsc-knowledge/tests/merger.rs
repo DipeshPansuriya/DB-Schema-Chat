@@ -44,6 +44,7 @@ fn keeps_what_people_wrote_and_takes_structure_from_the_database() {
     old.tables[0].usage = "u".into();
     old.tables[1].meaning = String::new();
     old.tables[0].columns[0].meaning = "key".into();
+    old.tables[0].columns[0].origin = "user".into();
     old.tables[0].columns[0].excluded = true;
     old.tables[0].columns[0].values.insert("1".into(), "one".into());
     old.tables[0].columns[0].type_name = "old type".into();
@@ -57,4 +58,22 @@ fn keeps_what_people_wrote_and_takes_structure_from_the_database() {
     assert_eq!(a.columns[0].values.get("1"), Some("one"));
     assert_eq!(merged.description, "d");
     assert_eq!(summary, MergeSummary { added: 1, removed: 0, tables: 2, joins: 1 });
+}
+
+#[test]
+fn a_comment_follows_the_new_one_and_a_written_text_stays() {
+    let mut old = live();
+    (old.tables[0].meaning, old.tables[0].columns[0].meaning) = ("old comment".into(), "old comment".into());
+    (old.tables[1].meaning, old.tables[1].origin) = ("from a file".into(), "dictionary".into());
+    (old.tables[1].columns[0].meaning, old.tables[1].columns[0].origin) = ("typed".into(), "user".into());
+    let mut new = live();
+    (new.tables[0].meaning, new.tables[0].columns[0].meaning) = ("new comment".into(), String::new());
+    new.tables[1].columns[0].meaning = "new comment".into();
+
+    let (merged, _) = merge(old, new);
+
+    assert_eq!(merged.tables[0].meaning, "new comment");
+    assert_eq!(merged.tables[0].columns[0].meaning, "", "a removed comment goes too");
+    assert_eq!(merged.tables[1].meaning, "from a file");
+    assert_eq!(merged.tables[1].columns[0].meaning, "typed");
 }

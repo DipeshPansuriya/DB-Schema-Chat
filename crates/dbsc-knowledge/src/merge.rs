@@ -11,6 +11,11 @@ pub struct MergeSummary {
     pub joins: usize,
 }
 
+/// A stored text that a person or an uploaded file wrote. A comment has no origin and follows the new comment.
+fn written(meaning: &str, origin: &str) -> bool {
+    !meaning.is_empty() && !origin.is_empty()
+}
+
 /// Structure comes from the live database; what people wrote about it is kept (PLAN.md D9).
 pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeModel, MergeSummary) {
     let mut old: HashMap<String, TableInfo> =
@@ -21,7 +26,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
             added += 1;
             continue;
         };
-        if !before.meaning.is_empty() {
+        if written(&before.meaning, &before.origin) {
             (table.meaning, table.origin) = (before.meaning, before.origin);
         }
         table.usage = before.usage;
@@ -29,7 +34,7 @@ pub fn merge(existing: KnowledgeModel, mut live: KnowledgeModel) -> (KnowledgeMo
         let mut columns: HashMap<String, ColumnInfo> = before.columns.into_iter().map(|c| (c.name.clone(), c)).collect();
         for column in &mut table.columns {
             let Some(was) = columns.remove(&column.name) else { continue };
-            if !was.meaning.is_empty() {
+            if written(&was.meaning, &was.origin) {
                 (column.meaning, column.origin) = (was.meaning, was.origin);
             }
             column.values = was.values;

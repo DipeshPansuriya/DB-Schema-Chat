@@ -185,3 +185,17 @@ fn a_docx_may_declare_many_namespaces() {
     run(&mut doc, "d.docx", &file).unwrap();
     assert_eq!(doc.description, "Net value.");
 }
+
+#[test]
+fn values_from_a_file_do_not_make_a_comment_a_written_text() {
+    let mut doc = doc();
+    doc.tables[0].columns[0].meaning = "db comment".into();
+    let table = doc.tables[0].name.clone();
+    let column = doc.tables[0].columns[0].name.clone();
+    let csv = format!("table,column,meaning,joins_to,values\n{table},{column},,,1=one\n");
+
+    ok(&mut doc, "v.csv", &csv);
+
+    let column = &doc.tables[0].columns[0];
+    assert_eq!((column.values.get("1"), column.origin.as_str()), (Some("one"), ""));
+}

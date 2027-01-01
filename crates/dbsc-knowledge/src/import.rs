@@ -154,9 +154,10 @@ fn update(current: &mut String, value: &str, origin: &str, report: &mut ImportRe
 }
 
 pub(crate) fn describe_table(table: &mut TableInfo, meaning: &str, usage: &str, report: &mut ImportReport) {
-    let changed =
-        update(&mut table.meaning, meaning, &table.origin, report) | update(&mut table.usage, usage, &table.origin, report);
-    if changed && table.origin != "user" {
+    let described = update(&mut table.meaning, meaning, &table.origin, report);
+    let used = update(&mut table.usage, usage, &table.origin, report);
+    // A file that only adds to a comment did not write it: the comment still follows the database.
+    if (described || used && table.meaning.is_empty()) && table.origin != "user" {
         table.origin = "dictionary".into();
     }
 }
@@ -171,7 +172,8 @@ pub(crate) fn describe_column(
     if values.len() > MAX_VALUES {
         return Err(too_many());
     }
-    let mut changed = update(&mut column.meaning, meaning, &column.origin, report);
+    let described = update(&mut column.meaning, meaning, &column.origin, report);
+    let mut changed = described;
     for (code, label) in values {
         match column.values.get(code) {
             Some(old) if old == label || column.origin == "user" => continue,
@@ -181,7 +183,7 @@ pub(crate) fn describe_column(
         column.values.insert(code.clone(), label.clone());
         changed = true;
     }
-    if changed && column.origin != "user" {
+    if (described || changed && column.meaning.is_empty()) && column.origin != "user" {
         column.origin = "dictionary".into();
     }
     if column.values.len() > MAX_VALUES { Err(too_many()) } else { Ok(()) }
