@@ -149,7 +149,7 @@ Follows [DESIGN.md](../DESIGN.md): one task per screen, one main action, plain w
 
 ## 8. Measurement
 
-Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no-connection`, `--schema-file`, `--score-sql`). **Not measured yet.**
+Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no-connection`, `--schema-file`, `--score-sql`). **Measured on 2027-01-01** ([results](../analysis/local-models-no-connection.md)): of 34 simple questions Light got 10 and Standard 9 right, of 36 complex ones neither got any, and both numbers are the same connected without views. No set lost a right answer without a connection.
 
 - The harness (`samples/model_test.py`) gets `--no-connection`: same question sets, workspaces without a connection, schema from the sample's DDL file, the same dictionary, description and diagram uploads.
 - The app returns SQL with `not_run`. The **harness** runs it against the sample database, as the read-only account `dbsc_ro` itself, in a read-only transaction with a statement time limit and the row limit of a run, and scores it with the same comparer. Only SQL that the guard accepted is run. A database error counts as "Database error".
