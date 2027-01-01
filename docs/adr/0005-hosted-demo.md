@@ -1,6 +1,6 @@
 # ADR 0005: A hosted demo on the Hostinger server
 
-Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Phase A is live at the demo address (2027-01-01). Phase B now uses a small model by the owner's choice, without waiting for a bigger server; it is in build, not deployed. Progress is in PLAN.md 13.
+Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Phase A is live at the demo address (2027-01-01). Phase B now uses a small model by the owner's choice, without waiting for a bigger server (confirmed again 2027-01-01: the demo's own model in its own engine container, not the server's shared one). The app code and the engine compose are built; it is not deployed (dated notes in sections 4 and 8). Progress is in PLAN.md 13.
 
 **Answer first:** run the demo as its own small stack (app, sample PostgreSQL, later its own Ollama from the image the server already has). Do not use the Ollama container already on the server, used by another app. A live model does **not** fit the deployment rules' memory rule on the chosen server: the smallest model needs about 2 GB (measured peak 1555 MiB) on top of the app and database, which is more than the rule leaves. So release in two phases: **A**, saved questions with no model (fits); **B**, the model, after the server is bigger.
 
@@ -124,6 +124,11 @@ Load and unload stay: the engine is our own.
 
 **Risk to the server.** Limits stop one container from growing, not the host from running out. So every demo container gets `oom_score_adj: 800` or higher (dies first) and the engine gets a low `cpu_shares`. Answers will be slow on 1 CPU: about 6 to 13 seconds each (estimate from not measured on x86).
 
+**Status note, 2027-01-01: built, not deployed.**
+
+- App (`70d0b52`, `c8e5c69`, `902721b`, `7d06faa`): the setting `EngineHost`. For an engine on another host the app downloads nothing, offers only the Light model and refuses model download and stop. In public mode the stored AI options are bounded (context 8192, threads 2, answer 2048, time limit 120 s, kept loaded 30 minutes), one account asks at most 30 new questions an hour, and visitors see no engine version or machine facts ([API.md](../API.md)).
+- Server files (`d6f9496`): [compose.phase-b.yml](../../deploy/compose.phase-b.yml) and a one-time project [compose.phase-b-model.yml](../../deploy/compose.phase-b-model.yml) that downloads the model, in place of the temporary network above. The order and the checks are in [deploy/README.md](../../deploy/README.md), Phase B.
+
 ## 5. Decision 3: the first account
 
 The owner is **seeded from the server environment at first start, before the app listens**.
@@ -188,6 +193,14 @@ CPU is also tight: the standard sets a ceiling on peak CPU, and inference on one
 
 Read the server's memory again at deploy time; the budget here comes from one reading.
 
+**Status note, 2027-01-01.** The text above is kept as the record of the design. It is changed in these points:
+
+- The limit used for `engine` is **1900 MiB** with one CPU, not E = 2 GB. By the deploy tool's read-only check, the server's sum of limits then comes to 83 percent, within the rule of 85 percent. So "Phase B does not fit" no longer holds.
+- The engine alone was run locally on arm64 with that limit: 1,528 MiB after the model loaded, 1,790 MiB at the peak, 48 MiB after the idle unload. It ran as user 10002.
+- The earlier measurement (1555 MiB) repeated one schema and did not cover different questions. With the runner's default cache of earlier prompts, the engine ran out of memory on the fourth different question. The cache is now off.
+- Not done: app and engine together, the image from the new code, the deploy, and memory and speed on the server's processor type.
+- Open: one long question took 127 s on one thread locally, above the 120 s limit of public mode.
+
 ## 9. Decision 7: security review before the address is public
 
 Earlier reviews assumed one computer, so the demo gets its own. security reviewer reviewed the built demo on 2027-01-01: the hosted review (kept outside this repository). Its findings were fixed in `31625df`, `fb0900f`, `30c02af`, `0f81d96`, `2706244`, `774f1b8`, `bc314f4`, `d55e8a3`, `0ad8c59`, `f0a7ddf` and `950f2fb`. The second reading of the fixes was done on 2027-01-01. Result: phase A may go public with conditions, and none of them is a Critical or High finding. Its one Medium and the smaller notes are fixed in `55a276a`, `2ffa5ff`, `8a01264`, `a20f963`, `efaa02e` and `e07cfe9`. The reports are not part of this repository.
@@ -208,7 +221,7 @@ Status, 2027-01-01: the image is published, the stack runs on the server, and it
 - Phase A shows sign-in, schema, saved questions with checked answers, history and the demo notice. A new question answers "The AI engine is not running". Saved questions belong to a workspace of one account, so each invited account's workspace is prepared through the API after the deploy.
 - The app's own limits, the proxy's limits and the closed networks are kept together: a change to the stack is checked against the condition in section 3.
 - A changed seed needs a new image.
-- Phase B needs a bigger server. Even then a new question gets a draft that the visitor must check (README): the demo must not promise more. In the measured runs the Light model answered only 4 of 12 easy `shop` questions correctly.
+- Phase B needs a bigger server (changed 2027-01-01: see the status note in section 8). Even then a new question gets a draft that the visitor must check (README): the demo must not promise more. In the measured runs the Light model answered only 4 of 12 easy `shop` questions correctly.
 
 ## 11. What needed the owner's approval (answered 2027-01-01)
 
