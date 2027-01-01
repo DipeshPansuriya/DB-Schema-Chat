@@ -41,7 +41,7 @@ function schemaFile(id, workspace, ai, done) {
     return [el('label', { className: 'check' }, input, el('span', {}, label, el('small', {}, hint))), input];
   };
   const [addRow, add] = way('Add tables from another file', 'Tables in the file are added or updated. All other tables stay.', true);
-  const [replaceRow, replace] = way('Replace with another file', 'Tables that are not in the new file are removed, with their descriptions.', false);
+  const [replaceRow] = way('Replace with another file', 'Tables that are not in the new file are removed, with their descriptions.', false);
   const modes = el('fieldset', { className: 'modes' }, el('legend', {}, 'What should this file do?'), addRow, replaceRow,
     el('p', { className: 'muted' }, 'What you wrote is kept for tables and columns with the same name.'),
     el('p', { className: 'muted' }, 'A description of a column that is not in the new file is removed.'));
