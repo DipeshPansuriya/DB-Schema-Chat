@@ -28,8 +28,31 @@ fn the_csv_is_read_by_a_spreadsheet_and_holds_no_formula() {
         assert!(js.contains(text), "{text}");
     }
     // A cell that starts like a formula is written as text, except a plain negative number.
-    assert!(js.contains("resultsFormula.test(") && js.contains("!resultsNumber.test("));
+    assert!(js.contains("resultsFormula.test(") && js.contains("resultsNumber.test("));
     assert!(APP_CSS.contains(".results-tools"));
+}
+
+#[test]
+fn a_formula_sign_after_a_separator_inside_a_cell_is_written_as_text_too() {
+    let js = script();
+    // The pattern the script replaces with, run here over the same cells.
+    let from = js.find("const resultsInner = /").expect("the pattern") + "const resultsInner = /".len();
+    let pattern = &js[from..from + js[from..].find("/g;").expect("the end of the pattern")];
+    let inner = regex::Regex::new(pattern).expect("a pattern");
+    let written = |cell: &str| inner.replace_all(cell, "${1}'${2}").into_owned();
+    for sign in ['=', '+', '-', '@', '＝', '＋', '－', '＠'] {
+        for before in [";", "\t", "\r", "\n", "\r\n", "; ", "\n  "] {
+            assert_eq!(written(&format!("a{before}{sign}1")), format!("a{before}'{sign}1"), "{before:?}{sign}");
+        }
+    }
+    assert_eq!(written("a;=1;+2\n@3"), "a;'=1;'+2\n'@3");
+    assert_eq!(written(";;=1"), ";;'=1");
+    for plain in ["-5", "-1.5e-3", "a-b", "x = y", "a;b - c", "one\ntwo", "me@example.com"] {
+        assert_eq!(written(plain), plain);
+    }
+    // A cell that is wholly a number is left as it is, and the CSV and the copied table both go through this.
+    assert!(js.contains("if (resultsNumber.test(value)) return value;"));
+    assert!(js.contains(r#"replace(resultsInner, "$1'$2")"#));
 }
 
 #[test]

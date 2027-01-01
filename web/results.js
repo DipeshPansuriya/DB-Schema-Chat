@@ -3,10 +3,15 @@
 
 // A spreadsheet reads a cell that starts like this as a formula, also after spaces. A plain number stays a number.
 const resultsFormula = /^\s*[=+\-@＝＋－＠]|^ *[\t\r]/;
+// The same signs after a separator inside a cell: a spreadsheet that splits on ";", or a paste that does not read the
+// quotes, starts a new cell there.
+const resultsInner = /([;\t\r\n][^\S\t\r\n]*)([=+\-@＝＋－＠])/g;
 const resultsNumber = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 const resultsText = value => {
   if (value === null || value === undefined) return '';
-  return resultsFormula.test(value) && !resultsNumber.test(value) ? `'${value}` : value;
+  if (resultsNumber.test(value)) return value;
+  const inside = value.replace(resultsInner, "$1'$2");
+  return resultsFormula.test(value) ? `'${inside}` : inside;
 };
 
 // UTF-8 with a mark for Excel, every field quoted, CRLF between rows.
