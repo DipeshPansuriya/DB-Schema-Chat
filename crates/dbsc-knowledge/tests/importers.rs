@@ -199,3 +199,51 @@ fn values_from_a_file_do_not_make_a_comment_a_written_text() {
     let column = &doc.tables[0].columns[0];
     assert_eq!((column.values.get("1"), column.origin.as_str()), (Some("one"), ""));
 }
+
+#[test]
+fn thousands_of_words_and_joins_are_matched_in_any_letter_case_and_direction() {
+    const MANY: usize = 4000;
+    let names: Vec<String> = (0..MANY).map(|i| format!("c{i}")).collect();
+    let columns: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut doc =
+        dbsc_core::KnowledgeModel { tables: vec![table("s", "a", &columns), table("s", "b", &columns)], ..Default::default() };
+    let stored = |from: &str, to: &str, origin: &str, excluded: bool| dbsc_core::JoinInfo {
+        from: from.into(),
+        to: to.into(),
+        origin: origin.into(),
+        excluded,
+        ..Default::default()
+    };
+    // The first of two stored joins of one pair is the one a file is matched with.
+    doc.joins = vec![
+        stored("S.B.C0", "s.a.c0", "inferred", false),
+        stored("s.a.c0", "s.b.c0", "diagram", false),
+        stored("s.a.c1", "s.b.c1", "diagram", true),
+    ];
+    doc.glossary = vec![dbsc_core::GlossaryTerm { term: "Word0".into(), meaning: "kept".into(), ..Default::default() }];
+
+    let mut glossary = Vec::new();
+    let mut joins = Vec::new();
+    for i in 0..MANY {
+        glossary.push(format!(r#"{{"term":"word{i}","meaning":"first {i}"}}"#));
+        glossary.push(format!(r#"{{"term":"WORD{i}","meaning":"second {i}"}}"#));
+        joins.push(format!(r#"{{"from":"s.a.c{i}","to":"s.b.c{i}"}}"#));
+        joins.push(format!(r#"{{"from":"S.B.C{i}","to":"S.A.C{i}"}}"#));
+    }
+    let file = format!(r#"{{"glossary":[{}],"joins":[{}]}}"#, glossary.join(","), joins.join(","));
+    let report = ok(&mut doc, "d.json", &file);
+
+    // MANY - 1 new words, MANY - 2 new joins.
+    assert_eq!((report.added, report.updated), (2 * MANY - 3, 1));
+    let words: Vec<_> = doc.glossary.iter().map(|g| (g.term.clone(), g.meaning.clone())).collect();
+    let expected: Vec<_> = std::iter::once(("Word0".to_string(), "kept".to_string()))
+        .chain((1..MANY).map(|i| (format!("word{i}"), format!("first {i}"))))
+        .collect();
+    assert_eq!(words, expected);
+    let got: Vec<_> = doc.joins.iter().map(|j| (j.from.clone(), j.to.clone(), j.origin.clone())).collect();
+    let one = |from: &str, to: &str, origin: &str| (from.to_string(), to.to_string(), origin.to_string());
+    let mut expected =
+        vec![one("s.a.c0", "s.b.c0", "dictionary"), one("s.a.c0", "s.b.c0", "diagram"), one("s.a.c1", "s.b.c1", "diagram")];
+    expected.extend((2..MANY).map(|i| one(&format!("s.a.c{i}"), &format!("s.b.c{i}"), "dictionary")));
+    assert_eq!(got, expected);
+}

@@ -1,7 +1,7 @@
 //! Uploads. They only describe tables the live database has: unknown names are reported, never created, and what the
 //! user typed on the Review screen wins (PLAN.md D9). An upload is untrusted: every size is checked before the work.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use dbsc_core::{ColumnInfo, GlossaryTerm, GuardLimits, JoinInfo, KnowledgeModel, TableInfo, ViewColumn, ViewInfo};
 use serde::Serialize;
@@ -32,6 +32,9 @@ pub struct ImportReport {
     pub unknown: Vec<String>,
     pub skipped: Vec<String>,
     pub note: String,
+    /// Where the first join of each pair is in the document, built at the first join of the file.
+    #[serde(skip)]
+    joins: Option<HashMap<(String, String), usize>>,
 }
 
 pub(crate) fn refuse(message: impl Into<String>) -> ImportError {
@@ -160,11 +163,23 @@ fn describe(doc: &mut KnowledgeModel, text: &str, report: &mut ImportReport) -> 
 
 /// Equal without regard to letter case, one character for one.
 pub(crate) fn same(a: &str, b: &str) -> bool {
-    fn upper(c: char) -> char {
-        let mut upper = c.to_uppercase();
-        if upper.len() == 1 { upper.next().unwrap_or(c) } else { c }
-    }
     a.chars().map(upper).eq(b.chars().map(upper))
+}
+
+fn upper(c: char) -> char {
+    let mut upper = c.to_uppercase();
+    if upper.len() == 1 { upper.next().unwrap_or(c) } else { c }
+}
+
+/// One text for all that are `same`.
+fn folded(text: &str) -> String {
+    text.chars().map(upper).collect()
+}
+
+/// One key for both directions of a join.
+fn pair(join: &JoinInfo) -> (String, String) {
+    let (from, to) = (folded(&join.from), folded(&join.to));
+    if from <= to { (from, to) } else { (to, from) }
 }
 
 fn unquoted(name: &str) -> String {
@@ -243,15 +258,21 @@ pub(crate) fn describe_column(
 }
 
 pub(crate) fn add_join(doc: &mut KnowledgeModel, join: JoinInfo, report: &mut ImportReport) {
-    let known = doc
-        .joins
-        .iter_mut()
-        .find(|j| (same(&j.from, &join.from) && same(&j.to, &join.to)) || (same(&j.from, &join.to) && same(&j.to, &join.from)));
-    let Some(known) = known else {
+    // Only this function changes the joins while a file is read, so the positions stay right.
+    let known = report.joins.get_or_insert_with(|| {
+        let mut first = HashMap::new();
+        for (at, known) in doc.joins.iter().enumerate() {
+            first.entry(pair(known)).or_insert(at);
+        }
+        first
+    });
+    let at = *known.entry(pair(&join)).or_insert(doc.joins.len());
+    if at == doc.joins.len() {
         doc.joins.push(join);
         report.added += 1;
         return;
-    };
+    }
+    let known = &mut doc.joins[at];
     // A dictionary states the join outright, so it outranks a diagram's guess (PLAN.md D9).
     if join.origin == "dictionary"
         && !known.confirmed
@@ -582,8 +603,9 @@ fn json(doc: &mut KnowledgeModel, text: &str, report: &mut ImportReport) -> Resu
     for (from, to, kind) in joins {
         join_named(doc, split_last(from), split_last(to), kind, "dictionary", report);
     }
+    let mut words: HashSet<String> = doc.glossary.iter().map(|g| folded(&g.term)).collect();
     for (term, meaning) in glossary {
-        if term.is_empty() || doc.glossary.iter().any(|g| same(&g.term, term)) {
+        if term.is_empty() || !words.insert(folded(term)) {
             continue;
         }
         let origin = "dictionary".into();
