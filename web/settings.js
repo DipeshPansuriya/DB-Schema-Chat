@@ -1,3 +1,54 @@
+// The link to the Superset a person already runs: its state on the page, its fields in a popup. `fields` is the card of
+// supersetCard; `stored` gives the settings as saved, `save` stores the three fields of the link.
+function supersetTile(fields, stored, save) {
+  const [, how, wrong, runs, ...rows] = fields.children;
+  const [address, number, schema] = rows.map(row => row.querySelector('input'));
+  const state = el('p', {});
+  const open = button('Set up', 'small', null, async () => {
+    const typed = () => [address.value, number.value, schema.value].join('\n');
+    const before = typed();
+    const yes = await editPopup({
+      title: 'Open results in Superset',
+      body: [el('p', {}, 'Your database must be added in your Superset first.', info([how.textContent, wrong.textContent])), runs, ...rows],
+      changed: () => typed() !== before,
+      save,
+      opener: open,
+    });
+    // Closed without saving: the fields hold what is stored again, so a later Save sends nothing new.
+    const now = stored();
+    address.value = now.supersetUrl ?? '';
+    number.value = now.supersetDatabaseId ?? '';
+    schema.value = now.supersetSchema ?? '';
+    draw();
+    if (yes) toast('Superset link saved.');
+  });
+  const draw = () => {
+    const now = stored();
+    const on = !!now.supersetUrl && !!now.supersetDatabaseId;
+    state.replaceChildren(badge(on ? 'On' : 'Not set up', on ? 'good' : ''), on ? ` ${now.supersetUrl}` : ' Open a result in your own Superset.');
+    open.querySelector('span').textContent = on ? 'Change' : 'Set up';
+  };
+  draw();
+  return { node: card('Open results in Superset', state, open), draw };
+}
+
+// Who is signed in, and a new password.
+function accountCard(me) {
+  const change = button('Change password', 'small', null, async () => {
+    const { rows, current, next } = passwordFields();
+    const yes = await editPopup({
+      title: 'Change password',
+      body: rows,
+      saveLabel: 'Change',
+      changed: () => !!(current.value || next.value),
+      save: () => changePassword(current.value, next.value),
+      opener: change,
+    });
+    if (yes) toast('Password changed. Your other sign-ins have ended.');
+  });
+  return card('Account', el('p', {}, me.email), change);
+}
+
 // The end of Settings: the same box as under Admin.
 function deleteCard(id, workspace) {
   if (workspace.canDelete === false) return card('Delete this workspace', el('p', { className: 'muted' }, keptForDemo));
@@ -6,8 +57,9 @@ function deleteCard(id, workspace) {
 }
 
 async function settings(view, id) {
-  const [workspace, { options: o, defaults: d, canChange }, ai] = await Promise.all(
-    [api('GET', `/workspaces/${id}`), api('GET', '/ai/options'), api('GET', '/ai')]);
+  view.classList.add('rest');
+  const [workspace, { options: o, defaults: d, canChange }, ai, me] = await Promise.all(
+    [api('GET', `/workspaces/${id}`), api('GET', '/ai/options'), api('GET', '/ai'), api('GET', '/auth/me')]);
   const { settings: s } = workspace;
   let where = whereOf(ai, s);
   // What the screen last showed as stored: the server opens nothing when it has changed since.
@@ -16,7 +68,18 @@ async function settings(view, id) {
   const { to, name: model } = cloud;
   const notes = ai => ai.models.filter(m => m.state === 'ready' && m.message).map(m => here(` ${m.name}: ${m.message}`)).join('');
   const engine = el('p', { className: 'muted engine' });
-  const showEngine = ai => { engine.textContent = away(ai)
+  // Which AI answers, in plain words with a mark.
+  const answers = el('p', { className: 'answers' });
+  const showAnswers = ai => {
+    const running = ai.engine.state === 'running';
+    const chosen = ai.models.find(m => m.id === ai.selected);
+    const [tone, words] = where.here ? ['good', `${model}, at ${to}`]
+      : !running ? ['bad', 'The AI is not running']
+      : !chosen && !away(ai) ? ['warn', 'No AI model is chosen yet']
+      : ['good', away(ai) ? 'The AI model is ready' : `${chosen.name} is ready`];
+    answers.replaceChildren(badge(words, tone));
+  };
+  const showEngine = ai => { showAnswers(ai); engine.textContent = away(ai)
     ? `AI model: ${ai.engine.state === 'running' && ai.selected ? 'available' : 'not available right now'}.`
     : `Engine: Ollama ${ai.engine.version ?? '(not running)'}.${notes(ai)}`; };
   const [models, draw] = aiModels(showEngine);
@@ -116,6 +179,16 @@ async function settings(view, id) {
   };
   say();
   const superset = supersetCard(s);
+  const linkTile = superset.card && supersetTile(superset.card, () => shown, async () => {
+    shown = await saveSupersetLink(id, shown, superset.read(), cloud.notice);
+  });
+  // The models stand in a popup: choosing one applies at once.
+  const change = button('Change', 'small', null, async () => {
+    const popup = editPopup({ title: 'Choose the AI model', body: [models, el('p', {}, aiLink(id))], saveLabel: 'Done', save: () => {}, opener: change });
+    draw();
+    await popup;
+  });
+  change.ariaLabel = 'Change the AI model';
 
   const saving = form('Save', async () => {
     const options = Object.fromEntries(numbers.map(n => [n.key, n.input.value === '' ? null : Number(n.input.value)]));
@@ -139,6 +212,7 @@ async function settings(view, id) {
         notice: cloud.notice,
         shown,
       });
+      linkTile?.draw();
     } catch (error) {
       // The boxes are of before: Reload reads the stored settings and draws them again.
       if (error.code !== 'STALE') throw error;
@@ -155,12 +229,30 @@ async function settings(view, id) {
     }
     await draw();
     return 'Saved.';
-  }, el('div', { className: 'cols' },
-    el('div', {}, ...[goes, card('AI', about, el('p', {}, aiLink(id)), models)].filter(Boolean)),
-    el('div', {}, ...[appearanceCard(), card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), superset.card, advanced].filter(Boolean))));
+  }, el('div', { className: 'tiles' }, ...[
+    card('AI', answers, about, el('div', { className: 'actions' }, change, aiLink(id))),
+    goes,
+    card('Limits', rowsRow, timeoutRow),
+    appearanceCard(),
+    accountCard(me),
+    linkTile?.node,
+    deleteCard(id, workspace),
+    // Last and across the width: opening it moves no other card.
+    advanced,
+  ].filter(Boolean)));
   // Save stays in sight, as the save bar of Your tables does.
   saving.classList.add('settings');
-  view.append(head(titleRow('Settings', workspace), 'The AI, and how far a query may go.'), saving, deleteCard(id, workspace));
+  const title = titleRow('Settings', workspace);
+  title.append(info('The AI, and how far a query may go.'));
+  view.append(head(title), saving);
   await draw();
 }
 
+
+// Saves the link alone: the stored switches go back as they are, and nothing else on the screen is saved.
+function saveSupersetLink(id, shown, link, notice) {
+  return api('PUT', `/workspaces/${id}/settings`, {
+    maxRows: shown.maxRows, timeoutSeconds: shown.timeoutSeconds, shareDataValues: shown.shareDataValues,
+    shareDataValuesCloud: shown.shareDataValuesCloud === true, localOnly: shown.localOnly !== false, ...link, notice, shown,
+  });
+}
