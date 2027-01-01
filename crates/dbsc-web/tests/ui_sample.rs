@@ -89,10 +89,29 @@ fn the_latest_answer_of_an_opened_chat_reads_its_rows_once_by_the_run_of_the_but
         "rerun = () => block.go(true, true);",
         "return { turn, details: panel, rerun };",
     ]);
-    let load = part("const load = async () => {", "const chats = el('details'");
+    let load = part("const load = async pressed => {", "const chats = el('details'");
     assert!(load.contains("const again = log.lastElementChild?.rerun;"), "{load}");
+    // Only for a chat opened by a press: an address that came from somewhere else leaves the button.
+    assert!(load.contains("if (!again || !pressed) return;"), "{load}");
     assert!(load.contains("if (!ok && mine === loads) earlier.hidden = false;"), "{load}");
     assert_eq!(APP_JS.matches("rerun()").count() + APP_JS.matches("again()").count(), 1);
+}
+
+#[test]
+fn only_a_press_inside_the_app_opens_a_chat_that_runs_by_itself() {
+    let script = format!(
+        "{}\nconst press = extra => {{ chatNext.ask = null; pressedChat({{ button: 0, ...extra }}, 3, 7); return chatNext.ask; }};\n\
+         process.stdout.write(JSON.stringify([press({{}}), press({{ ctrlKey: true }}), press({{ metaKey: true }}), press({{ shiftKey: true }}), press({{ altKey: true }}), press({{ button: 1 }})]));\n",
+        marked("handed to Chat"),
+    );
+    // A press that opens another tab or window leaves no mark in this one.
+    assert_eq!(node(&script), json!([{ "id": "3", "chat": 7 }, null, null, null, null, null]));
+    has(&[
+        // The recent question of Home, the chat list, and nothing read from the address.
+        "link.addEventListener('click', event => pressedChat(event, w.id, c.id));",
+        "await load(next?.id === String(id) && next.chat === wanted);",
+        "load(true);",
+    ]);
 }
 
 #[test]

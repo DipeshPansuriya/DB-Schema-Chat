@@ -7,7 +7,15 @@ const CHATS_FOLD = '(max-width: 66rem)';
 //   askInChat(workspaceId, question, send)  opens Chat of that workspace with the question in the box; `send` true also
 //                                           sends it.
 //   #/w/<workspaceId>/ask?chat=<number>     opens that chat.
-const chatNext = { ask: null }; // what askInChat() left for the Chat screen
+// ---- handed to Chat ----
+const chatNext = { ask: null }; // what a press on another screen left for the Chat screen
+// A press on a link to a chat: only a chat opened by a press reads its rows by itself. A press that opens another tab
+// or window leaves nothing here.
+function pressedChat(event, id, chat) {
+  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  chatNext.ask = { id: String(id), chat };
+}
+// ---- end of handed to Chat ----
 function askInChat(id, question, send = false) {
   chatNext.ask = { id: String(id), question, send };
   const address = `#/w/${id}/ask`;
@@ -178,7 +186,8 @@ async function ask(view, id, next) {
   const earlier = el('p', { className: 'muted small', hidden: true },
     workspace.hasConnection ? 'Earlier chat. Result rows are not kept: run the SQL to see them again.' : 'Earlier chat. Result rows are not kept.');
   let loads = 0;
-  const load = async () => {
+  // `pressed`: the chat was opened by a press in the app, not by an address alone.
+  const load = async pressed => {
     const mine = ++loads;
     log.replaceChildren();
     status.replaceChildren();
@@ -197,9 +206,9 @@ async function ask(view, id, next) {
       if (mine !== loads) return;
       messages.forEach(m => show(m.userText, m));
       earlier.hidden = !messages.some(m => m.sql);
-      // The latest answer reads its rows again by itself, once each time the chat is opened.
+      // The latest answer reads its rows again by itself, once each time the chat is pressed open.
       const again = log.lastElementChild?.rerun;
-      if (!again) return;
+      if (!again || !pressed) return;
       earlier.hidden = true;
       again().then(ok => { if (!ok && mine === loads) earlier.hidden = false; });
     } catch (error) {
@@ -214,7 +223,7 @@ async function ask(view, id, next) {
   });
   const openChat = number => {
     pick.value = number ? String(number) : '';
-    load();
+    load(true);
     if (!matchMedia(CHATS_FOLD).matches) return;
     chats.open = false;
     chats.querySelector('summary').focus();
@@ -285,7 +294,7 @@ async function ask(view, id, next) {
   const wanted = Number(new URLSearchParams(location.hash.split('?')[1]).get('chat'));
   if (Number.isSafeInteger(wanted) && wanted > 0) {
     pick.value = String(wanted);
-    await load();
+    await load(next?.id === String(id) && next.chat === wanted);
   }
   if (next?.id === String(id) && next.question) {
     fill(next.question);

@@ -505,5 +505,5 @@ State at commit `ae94762`, read in the code; the `path:line` notes are as of tha
 | 3.4 The one plain line of the card | As planned | A sentence made from the checked SQL; "Read from: ..." stays in Details and is the line only when no sentence can be made |
 | 3.4 Result headings and chart labels | Added | The short description of a used column (28 characters at most), else the name in words. The real name is the title; downloads and copies keep it |
 | 3.4 Row count and time | Differently | Under "Technical facts" in Details. A cut result, and "No rows.", stay on the card |
-| An earlier chat opened again | Added | With a connection the SQL of its latest answer is run once by itself, by the same run as "Run this SQL"; older answers keep the button |
+| An earlier chat opened again | Added | With a connection the SQL of its latest answer is run once by itself, by the same run as "Run this SQL", when the chat is opened by a press in the app; one opened from its address alone, and older answers, keep the button |
 | 3.8 Folds of Your tables on a phone | Differently | "How tables connect", "Your team's words" and "About this database" stand behind one closed fold |

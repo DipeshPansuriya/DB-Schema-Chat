@@ -142,8 +142,10 @@ async function workspaces(view) {
       const words = [el('span', { className: 'q' }, c.title),
         el('span', { className: 'muted small' }, [w.name, timeWords(c.lastAt, new Date())].filter(Boolean).join(', '))];
       // The chat itself when its number is known, else its question in the box of Chat.
-      return el('li', {}, c.id ? el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)
-        : askLink(w.id, {}, () => askInChat(w.id, c.title), ...words));
+      if (!c.id) return el('li', {}, askLink(w.id, {}, () => askInChat(w.id, c.title), ...words));
+      const link = el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words);
+      link.addEventListener('click', event => pressedChat(event, w.id, c.id));
+      return el('li', {}, link);
     }));
     fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
       el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, ` ${q.workspace.name}`)),
