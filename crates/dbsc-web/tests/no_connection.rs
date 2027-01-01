@@ -430,6 +430,27 @@ async fn the_saved_list_is_checked_against_the_schema_once_the_connection_is_rem
 }
 
 #[tokio::test]
+async fn a_removed_connection_leaves_no_older_copy_beside_the_store_and_keeps_its_name_rule() {
+    let app = TestApp::new();
+    app.db.state.lock().unwrap().case_sensitive = Some(true);
+    let (client, wid) = app.connected("owner@example.com").await;
+    // Held open, so that closing the last connection does not tidy the log away by itself.
+    let held = app.store.connect().unwrap();
+    let saved = || held.query_row("SELECT COUNT(*) FROM connections", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(saved(), 1);
+
+    assert_eq!(client.delete(&format!("/api/workspaces/{wid}/connection")).await.status, 204);
+    let log = std::fs::metadata(app.data.path().join("app.db-wal")).map_or(0, |file| file.len());
+    assert_eq!(log, 0, "the log is cut back");
+    assert_eq!(saved(), 0);
+
+    app.db.state.lock().unwrap().allow_sql = true;
+    app.model.push(sql_reply(SQL));
+    assert_eq!(ask(&client, wid, "How many orders?").await["status"], "not_run");
+    assert_eq!(app.db.state.lock().unwrap().last_allowed.as_ref().unwrap().case_sensitive, Some(true));
+}
+
+#[tokio::test]
 async fn a_connection_is_not_removed_while_a_question_runs() {
     let app = TestApp::new();
     let (client, wid) = app.connected("owner@example.com").await;

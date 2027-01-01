@@ -168,18 +168,24 @@ pub(crate) fn no_connection() -> Fail {
     Fail::unprocessable("NO_CONNECTION", "Connect a database first.")
 }
 
-/// The database's name rule as read at connect; `None` when it was never read. With no connection there is none to
-/// read: SQL Server names are then taken as not case sensitive, its default.
+/// The database's name rule as read at connect; `None` when it was never read. Once the connection is removed, the
+/// rule kept with the schema that was read. A schema from a file has none: SQL Server names are then taken as not case
+/// sensitive, its default.
 pub(crate) fn case_rule(app: &App, wid: i64, dialect: &str) -> Result<Option<bool>, Fail> {
     let audit = app
         .store
         .connect()?
         .query_row("SELECT audit_json FROM connections WHERE workspace_id=?1", [wid], |r| r.get::<_, String>(0))
         .optional()?;
-    Ok(match audit {
-        Some(json) => serde_json::from_str::<Value>(&json)?["caseSensitive"].as_bool(),
-        None => (DbKind::from_id(dialect) == Some(DbKind::SqlServer)).then_some(false),
-    })
+    if let Some(json) = audit {
+        return Ok(serde_json::from_str::<Value>(&json)?["caseSensitive"].as_bool());
+    }
+    let kept: Option<Option<bool>> = app
+        .store
+        .connect()?
+        .query_row("SELECT json_extract(doc_json, '$.caseSensitive') FROM catalog WHERE workspace_id=?1", [wid], |r| r.get(0))
+        .optional()?;
+    Ok(kept.flatten().or_else(|| (DbKind::from_id(dialect) == Some(DbKind::SqlServer)).then_some(false)))
 }
 
 /// What `audit_json` holds, as the reference wrote it.
@@ -269,12 +275,23 @@ pub(crate) async fn remove(State(app): State<Shared>, Owned { user, wid, .. }: O
     if app.busy.still_runs(user) {
         return Err(ask::user_is_busy());
     }
-    let db = app.store.connect()?;
+    let mut db = app.store.connect()?;
     // The sealed password is written over, not only unlinked.
     db.pragma_update(None, "secure_delete", true)?;
-    if db.execute("DELETE FROM connections WHERE workspace_id=?1", [wid])? == 0 {
+    let removing = db.transaction()?;
+    // The database's name rule stays with the schema that was read from it.
+    removing.execute(
+        "UPDATE catalog SET doc_json=json_set(doc_json, '$.caseSensitive', json_extract(c.audit_json, '$.caseSensitive'))
+         FROM connections c WHERE c.workspace_id=catalog.workspace_id AND catalog.workspace_id=?1",
+        [wid],
+    )?;
+    if removing.execute("DELETE FROM connections WHERE workspace_id=?1", [wid])? == 0 {
         return Err(Fail::not_found());
     }
+    removing.commit()?;
+    // The log beside the store still holds the pages from before. Not done while another request reads them; then the
+    // next checkpoint writes over them, and the removal itself has happened.
+    db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
