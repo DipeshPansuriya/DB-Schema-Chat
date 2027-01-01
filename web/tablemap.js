@@ -1,7 +1,8 @@
-// The table map on "Your tables" (map.js draws). review() in review.js calls tableMap(doc, workspace, openTable).
+// The table map on "Your tables". review() in review.js calls tableMap(doc, workspace, openTable, onPick).
 // `doc` is the knowledge document, edited in place just before a save: redraw() is called only after a save went through.
-// openTable({ schema, name }) opens that table's description in the list below and moves the focus to it.
-// Returns nothing while there is no map, else { node: the card, show(table) for "Show on map", redraw() }.
+// openTable({ schema, name }) opens that table's description in the list and moves the focus to it; onPick(table) says
+// which table stands in the middle after a press on the map. Returns nothing while there is no map, else
+// { node: the card, show(table) for "Show on map", pick(table), find(text), current(), redraw() }.
 
 // ---- table map ----
 // The functions from here to tableMap() only work things out, so that they can be run without a page.
@@ -61,6 +62,14 @@ function tableMapFind(data, text) {
     ?? sorted.find(t => whole(t).toLowerCase().includes(wanted)) ?? null;
 }
 
+// The columns of one neighbour as its box on the screen says them; a plain key needs no word.
+function tableMapHow(pairs) {
+  const word = p => (p.word === 'foreign key' ? '' : p.word === 'guess' ? ', a guess' : `, ${p.word}`);
+  const said = pairs.slice(0, tableMapShownPairs).map(p => `${p.from} to ${p.to}${word(p)}`);
+  if (pairs.length > tableMapShownPairs) said.push(`+${pairs.length - tableMapShownPairs} more`);
+  return said;
+}
+
 const tableMapSay = (name, parents, children) => `${name}: refers to ${parents} ${parents === 1 ? 'table' : 'tables'}, `
   + `${children} ${children === 1 ? 'refers' : 'refer'} to it.`;
 
@@ -74,16 +83,20 @@ function tableMapPairLines(pairs) {
 // One neighbour as a box: what is written, how it looks, what a screen reader says, and its line.
 function tableMapNeighbour(data, table, side, nb) {
   const name = tableMapName(data, nb);
-  const note = !nb.table ? 'not stored' : nb.table.excluded ? 'Excluded' : null;
+  const note = !nb.table ? 'not stored' : nb.table.excluded ? 'Left out' : null;
   const says = [name, side === 'parents' ? `${tableMapName(data, table)} refers to it` : `refers to ${tableMapName(data, table)}`,
     ...nb.pairs.map(p => `${p.from} to ${p.to}, ${p.word}`), note].filter(Boolean);
   const classes = nb.pairs.map(p => p.line);
+  const line = ['map-solid', 'map-guess', 'map-wrong'].find(c => classes.includes(c));
   return {
-    box: { side, lines: note ? [name, note] : [name], kind: nb.table ? '' : 'map-gone', press: !!nb.table, label: says.join(', '), table: nb.table },
+    box: { side, name, how: [...tableMapHow(nb.pairs), ...(note ? [note] : [])], guess: classes.includes('map-guess'),
+      lines: note ? [name, note] : [name], kind: nb.table ? '' : 'map-gone', press: !!nb.table, label: says.join(', '), table: nb.table },
     pairs: tableMapPairLines(nb.pairs),
-    line: ['map-solid', 'map-guess', 'map-wrong'].find(c => classes.includes(c)),
+    line,
   };
 }
+
+const tableMapHeads = name => ({ parents: `${name} looks up`, children: `These point to ${name}` });
 
 // The picture of `table` in `width` pixels: its boxes, lines and words, with a place for each. `pages` says which
 // eight of each side. Wide, the two sides stand left and right; narrow, everything is one stack.
@@ -92,7 +105,7 @@ function tableMapLayout(data, table, width, pages) {
   const wide = width >= tableMapWide;
   const name = tableMapName(data, table);
   const out = { wide, width, boxes: [], lines: [], texts: [], more: {} };
-  const heads = { parents: `${name} refers to`, children: `Refer to ${name}` };
+  const heads = tableMapHeads(name);
   const shown = {};
   for (const side of ['parents', 'children']) {
     const total = near[side].length;
@@ -102,8 +115,8 @@ function tableMapLayout(data, table, width, pages) {
       .map(nb => tableMapNeighbour(data, table, side, nb));
     out.more[side] = { page, pages: count, hidden: total - shown[side].length };
   }
-  const middle = { side: 'middle', lines: table.excluded ? [name, 'Excluded'] : [name], kind: 'map-middle', press: true,
-    label: `${name}, in the middle${table.excluded ? ', Excluded' : ''}`, table };
+  const middle = { side: 'middle', name, lines: table.excluded ? [name, 'Left out'] : [name], kind: 'map-middle', press: true,
+    label: `${name}, in the middle${table.excluded ? ', Left out' : ''}`, table };
   const middleHeight = table.excluded ? 44 : 34;
   const alone = !near.self.length && !near.parents.length && !near.children.length;
   const below = alone ? ['This table has no stored joins.'] : [];
@@ -196,25 +209,22 @@ function tableMapMove(boxes, at, key, wide) {
   if (key === 'Home') return own[0];
   if (key === 'End') return own.at(-1);
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return at;
-  const walk = wide ? own : ['middle', 'parents', 'children'].flatMap(inColumn);
+  const walk = wide ? own : columns.flatMap(inColumn);
   return walk[walk.indexOf(at) + (key === 'ArrowUp' ? -1 : 1)] ?? at;
 }
 // ---- end of table map ----
 
-function tableMap(doc, workspace, openTable) {
+function tableMap(doc, workspace, openTable, onPick) {
   if (!doc.tables.length) return null;
   let data = tableMapData(doc);
   let current = tableMapStart(data);
   let trail = []; // the tables before this one, for "Back"
   const pages = { parents: 0, children: 0 };
-  let width = 0;
-  let drawn = null; // { picture, nodes } as last drawn
+  let drawn = null; // { model, nodes } as last drawn
 
-  const [searchRow, search] = field('Show a table', { type: 'search', autocomplete: 'off', placeholder: 'Table name' });
-  const names = el('datalist', { id: 'table-map-names' });
-  search.setAttribute('list', 'table-map-names');
-  const status = el('p', { role: 'status', className: 'muted' });
-  const canvas = el('div', { className: 'map-picture' });
+  const status = el('p', { role: 'status', className: 'sr' });
+  const picture = el('div', { className: 'map', role: 'group' });
+  const note = el('p', { className: 'muted small' }, 'A dashed box is a guess from a diagram. Confirm or remove it under How tables connect.');
   const below = el('div', { className: 'map-lists' });
   const same = (list, t) => list.tables.find(x => x.schema === t.schema && x.name === t.name);
 
@@ -224,12 +234,13 @@ function tableMap(doc, workspace, openTable) {
     if (!trail.length) return;
     current = trail.pop();
     changed();
+    onPick?.(current);
+    if (!trail.length) focusMiddle();
   });
-  const more = {};
-  const pagers = el('div', { className: 'map-pagers' }, ...['parents', 'children'].map(side => {
+  const pager = side => {
     const count = el('span', {});
     const turn = (label, step) => button(label, 'small', null, () => {
-      const { page, pages: of } = drawn.picture.more[side];
+      const { page, pages: of } = drawn.model.more[side];
       if (page + step < 0 || page + step >= of) return;
       pages[side] = page + step;
       draw();
@@ -237,78 +248,77 @@ function tableMap(doc, workspace, openTable) {
     const previous = turn('Previous', -1);
     const next = turn('Next', 1);
     const row = el('div', { className: 'map-more', role: 'group' }, count, previous, next);
-    more[side] = { row, count, previous, next };
-    return row;
-  }));
+    return { row, count, previous, next };
+  };
+  const more = { parents: pager('parents'), children: pager('children') };
 
   // The middle box gets the focus, so that the keys go on from where the person was.
-  const focusMiddle = () => drawn?.nodes[drawn.picture.boxes.findIndex(b => b.side === 'middle')]?.focus();
+  const focusMiddle = () => drawn?.nodes[drawn.model.boxes.findIndex(b => b.side === 'middle')]?.focus();
   // The picture is one Tab stop: the box the focus was on last.
-  const tabStop = at => drawn.nodes.forEach((node, i) => {
-    if (drawn.picture.boxes[i].press) node.setAttribute('tabindex', i === at ? '0' : '-1');
-  });
+  const tabStop = at => drawn.nodes.forEach((node, i) => { node.tabIndex = i === at ? 0 : -1; });
 
   const choose = table => {
-    if (table === current) return;
+    if (table === current) return false;
     trail.push(current);
     current = table;
     changed();
+    return true;
   };
   const press = table => {
-    choose(table);
+    if (choose(table)) onPick?.(table);
     focusMiddle();
   };
 
   function draw() {
-    if (!width) return;
     const held = drawn?.nodes.indexOf(document.activeElement) ?? -1;
-    const picture = tableMapLayout(data, current, width, pages);
-    const nodes = picture.boxes.map((b, i) => {
-      const node = mapBox(b.x, b.y, b.w, b.h, b.lines, b.kind);
-      if (!b.press) return node;
-      node.setAttribute('role', 'button');
-      node.setAttribute('aria-label', b.label);
-      node.setAttribute('tabindex', b.side === 'middle' ? '0' : '-1');
-      node.addEventListener('focus', () => tabStop(i));
-      if (b.side !== 'middle') node.addEventListener('click', () => press(b.table));
-      return node;
-    });
-    const words = picture.texts.map(t => {
-      const node = resultsLabel(t.x, t.y, t.anchor, t.text, t.room);
-      if (t.kind) node.setAttribute('class', t.kind);
-      return node;
-    });
-    const svg = resultsSvg('svg', { viewBox: `0 0 ${picture.width} ${picture.height}`, width: picture.width,
-      height: picture.height, role: 'group', 'aria-label': `Map of ${tableMapName(data, current)}` },
-    ...picture.lines.map(l => mapLine(l.points, l.line)), ...nodes, ...words);
-    svg.addEventListener('keydown', event => {
-      const at = nodes.indexOf(event.target);
-      if (at < 0) return;
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (picture.boxes[at].side !== 'middle') press(picture.boxes[at].table);
-      } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-        event.preventDefault();
-        nodes[tableMapMove(picture.boxes, at, event.key, picture.wide)].focus();
-      }
-    });
-    drawn = { picture, nodes };
-    canvas.replaceChildren(svg);
+    // The boxes, their words and the pages; the style sheet places them.
+    const model = tableMapLayout(data, current, 0, pages);
     const name = tableMapName(data, current);
-    for (const [side, { row, count, previous, next }] of Object.entries(more)) {
-      const { page, pages: of, hidden } = picture.more[side];
-      const group = side === 'parents' ? `${name} refers to` : `Refer to ${name}`;
+    const below = model.texts.filter(t => t.anchor === 'middle').map(t => t.text);
+    const nodes = model.boxes.map((b, i) => {
+      const middle = b.side === 'middle';
+      const words = middle ? ['the table you picked', ...(current.excluded ? ['Left out'] : []), ...below] : b.how;
+      const node = el(b.press ? 'button' : 'div', { className: `node${middle ? ' mid' : ''}${b.guess ? ' guess' : ''}`, ariaLabel: b.label },
+        el('code', {}, b.name), ...words.map(text => el('small', {}, text)));
+      if (!b.press) return node;
+      node.type = 'button';
+      node.addEventListener('focus', () => tabStop(i));
+      if (!middle) node.addEventListener('click', () => press(b.table));
+      return node;
+    });
+    drawn = { model, nodes };
+    const side = which => {
+      const list = model.boxes.flatMap((b, i) => (b.side === which ? [el('li', {}, nodes[i])] : []));
+      return el('div', {}, el('h3', {}, tableMapHeads(name)[which]),
+        el('ul', {}, ...(list.length ? list : [el('li', { className: 'muted small' }, 'None')])), more[which].row);
+    };
+    const wire = () => el('span', { className: 'wire', ariaHidden: 'true' });
+    picture.ariaLabel = `Map of ${name}`;
+    picture.replaceChildren(side('parents'), wire(), nodes[model.boxes.findIndex(b => b.side === 'middle')], wire(), side('children'));
+    tabStop(model.boxes.findIndex(b => b.side === 'middle'));
+    note.hidden = !model.boxes.some(b => b.guess);
+    for (const [which, { row, count, previous, next }] of Object.entries(more)) {
+      const { page, pages: of, hidden } = model.more[which];
       row.hidden = of < 2;
-      row.ariaLabel = group;
-      count.textContent = `${group}: and ${hidden} more`;
+      row.ariaLabel = tableMapHeads(name)[which];
+      count.textContent = `and ${hidden} more`;
       off(previous, page === 0);
       off(next, page === of - 1);
     }
-    // Drawn anew under the focus, after a turned phone: it stays on the box in the same place, else on the middle one.
+    // Drawn anew under the focus: it stays on the box in the same place, else on the middle one.
     if (held < 0) return;
-    if (picture.boxes[held]?.press) nodes[held].focus();
+    if (model.boxes[held]?.press) nodes[held].focus();
     else focusMiddle();
   }
+
+  picture.addEventListener('keydown', event => {
+    const at = drawn.nodes.indexOf(event.target);
+    if (at < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    // Between 40rem and 80rem the three parts stand side by side; else one above the other.
+    const beside = matchMedia('(min-width: 40.01rem) and (max-width: 79.99rem)').matches;
+    drawn.nodes[tableMapMove(drawn.model.boxes, at, event.key, beside)]?.focus();
+  });
 
   // The same facts as the picture, every join on every page, for reading and for a screen reader.
   function lists() {
@@ -318,54 +328,37 @@ function tableMap(doc, workspace, openTable) {
     const group = (title, neighbours) => neighbours.length > 0 && el('div', {}, el('h3', {}, title), el('ul', {}, ...neighbours.map(nb => {
       const far = tableMapName(data, nb);
       return el('li', {}, nb.table ? button(far, 'small', null, () => press(nb.table)) : `${far} (not stored)`,
-        ` ${said(nb.pairs)}${nb.table?.excluded ? ', Excluded' : ''}`);
+        ` ${said(nb.pairs)}${nb.table?.excluded ? ', Left out' : ''}`);
     })));
     const none = !near.self.length && !near.parents.length && !near.children.length;
     below.replaceChildren(...[
-      el('p', {}, el('strong', {}, name), current.excluded && ' (Excluded)', ': ', current.meaning || 'No description yet'),
+      el('p', {}, el('strong', {}, name), current.excluded && ' (Left out)', ': ', current.meaning || 'No description yet'),
       button('Edit description', 'small', 'edit', () => openTable({ schema: current.schema, name: current.name })),
       none && el('p', {}, 'This table has no stored joins.'),
       near.self.length > 0 && el('p', {}, `Refers to itself: ${said(near.self)}`),
-      group(`${name} refers to`, near.parents),
-      group(`Refer to ${name}`, near.children),
+      group(tableMapHeads(name).parents, near.parents),
+      group(tableMapHeads(name).children, near.children),
     ].filter(Boolean));
   }
 
   function render() {
-    off(back, !trail.length);
+    back.hidden = !trail.length;
     draw();
     lists();
   }
 
   function changed() {
     pages.parents = pages.children = 0;
-    search.value = '';
     const near = tableMapNear(data, current);
     status.textContent = tableMapSay(tableMapName(data, current), near.parents.length, near.children.length);
     render();
   }
 
-  const fill = () => names.replaceChildren(...[...data.tables].sort(tableMapOrder)
-    .map(t => el('option', { value: tableMapName(data, t) })));
-
-  search.addEventListener('keydown', event => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    const found = tableMapFind(data, search.value);
-    if (found) choose(found);
-    else status.textContent = 'No table with that name.';
-  });
-  // A name picked from the suggestions comes without Enter.
-  search.addEventListener('change', () => {
-    const found = data.tables.find(t => tableMapName(data, t) === search.value);
-    if (found) choose(found);
-  });
-
-  const one = el('div', {}, el('div', { className: 'map-search' }, searchRow, names, back), status, canvas, pagers, below);
+  const one = el('div', { className: 'map-one' }, picture, note, el('details', { className: 'map-list' }, el('summary', {}, 'As a list'), below));
   let all = null; // the diagram of all tables, made when it is first asked for
   const showView = whole => {
     if (whole && !all) {
-      all = diagram(data);
+      all = diagram(data, () => current);
       one.after(all.node);
     }
     one.hidden = whole;
@@ -375,41 +368,44 @@ function tableMap(doc, workspace, openTable) {
   };
   const oneButton = button('One table', 'chip', null, () => showView(false));
   const allButton = button('All tables', 'chip', null, () => showView(true));
-  const node = el('details', { className: 'card map-card', open: matchMedia('(min-width: 40rem)').matches },
-    el('summary', {}, el('h2', {}, 'Table map')),
-    el('div', { className: 'map-views', role: 'group', ariaLabel: 'View' }, oneButton, allButton), one);
+  const wide = matchMedia('(min-width: 80rem)');
+  const node = el('details', { className: 'card fold tmap', open: wide.matches },
+    el('summary', {}, 'How your tables connect'),
+    el('div', { className: 'map-views', role: 'group', ariaLabel: 'View' }, back, oneButton, allButton), status, one);
+  wide.addEventListener('change', () => { node.open = wide.matches; });
+  // Enter in a field of the map is for the map: it must not save the screen it stands in.
+  node.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault(); });
   showView(false);
-
-  const measure = () => {
-    const now = canvas.clientWidth;
-    if (!now || now === width) return;
-    width = now;
-    draw();
-  };
-  // Also called when the card is first shown or opened, and when a phone is turned.
-  // A frame later: drawing changes the height of what is watched.
-  new ResizeObserver(() => requestAnimationFrame(measure)).observe(canvas);
-  fill();
   render();
+
+  // A table picked in the list: the same in the middle here, without moving the focus.
+  const pick = table => {
+    const found = same(data, table);
+    if (!found) return;
+    choose(found);
+    all?.show(found);
+  };
 
   return {
     node,
+    pick,
+    find: text => tableMapFind(data, text),
+    current: () => current,
     show(table) {
       const found = same(data, table);
       if (!found) return;
       node.open = true;
       showView(false);
-      measure();
       choose(found);
+      onPick?.(found);
       focusMiddle();
-      node.scrollIntoView({ block: 'start' });
+      node.scrollIntoView({ block: 'nearest' });
     },
     redraw() {
       const before = data;
       data = tableMapData(doc);
       current = same(data, current) ?? tableMapStart(data);
       trail = trail.map(t => same(data, same(before, t) ?? t)).filter(Boolean);
-      fill();
       render();
       all?.redraw(data);
     },

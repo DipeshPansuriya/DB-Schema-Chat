@@ -134,7 +134,7 @@ fn wide_puts_the_two_sides_left_and_right_and_narrow_stacks_them() {
     let wide = picture(&doc, "m", 900, "{ parents: 0, children: 0 }");
     let (a, m, z) = (boxes(&wide, "parents")[0], boxes(&wide, "middle")[0], boxes(&wide, "children")[0]);
     assert!(a["x"].as_f64() < m["x"].as_f64() && m["x"].as_f64() < z["x"].as_f64());
-    assert!(words(&wide).contains(&"m refers to".to_owned()) && words(&wide).contains(&"Refer to m".to_owned()));
+    assert!(words(&wide).contains(&"m looks up".to_owned()) && words(&wide).contains(&"These point to m".to_owned()));
     // The columns are written beside the lines, and a foreign key has no word on the picture.
     assert!(words(&wide).contains(&"a_id → id".to_owned()) && words(&wide).contains(&"m_id → id".to_owned()));
     assert!(!words(&wide).iter().any(|w| w.contains("foreign key")));
@@ -223,9 +223,21 @@ fn names_with_dots_a_far_end_not_stored_and_a_table_left_out() {
     // Two schemas are in sight, so each name says its own.
     assert_eq!(parents[0]["lines"], json!(["other.cur_mst", "not stored"]));
     assert_eq!((&parents[0]["kind"], &parents[0]["press"]), (&json!("map-gone"), &json!(false)));
-    assert_eq!(parents[1]["lines"], json!(["s.ord", "Excluded"]));
+    assert_eq!(parents[1]["lines"], json!(["s.ord", "Left out"]));
     assert_eq!(parents[1]["press"], true);
     assert_eq!(boxes(&got, "middle")[0]["label"], "s.ord.ln, in the middle");
+}
+
+/// The words under a box of the map on the screen: the columns as "a to b", and only what is not a plain key is said.
+#[test]
+fn a_box_of_the_map_says_its_columns_in_plain_words() {
+    let mut guess = join("s.m.b_id", "s.b.id");
+    guess["origin"] = json!("diagram");
+    guess["confirmed"] = json!(false);
+    let got = picture(&doc(&["m", "a", "b"], vec![join("s.m.a_id", "s.a.id"), guess]), "m", 0, "{ parents: 0, children: 0 }");
+    let parents = boxes(&got, "parents");
+    assert_eq!((&parents[0]["how"], &parents[0]["guess"]), (&json!(["a_id to id"]), &json!(false)));
+    assert_eq!((&parents[1]["how"], &parents[1]["guess"]), (&json!(["b_id to id, a guess"]), &json!(true)));
 }
 
 #[test]
@@ -275,10 +287,12 @@ fn the_arrow_keys_move_between_the_boxes() {
         (0, "ArrowLeft", true, 0),
         (4, "End", true, 5),
         (5, "Home", true, 4),
-        // Narrow, the boxes stand in one stack, so up and down walk all of them.
-        (3, "ArrowDown", false, 0),
-        (2, "ArrowDown", false, 4),
-        (0, "ArrowUp", false, 3),
+        // One above the other, the boxes are one stack as they are seen (referred to, middle, referring), and up and
+        // down walk all of them.
+        (3, "ArrowDown", false, 4),
+        (2, "ArrowDown", false, 3),
+        (3, "ArrowUp", false, 2),
+        (0, "ArrowUp", false, 0),
         (3, "ArrowRight", false, 4),
         (3, "x", true, 3),
     ] {
@@ -299,8 +313,8 @@ fn the_status_and_the_card_are_said_in_words() {
         ])
     );
     for text in [
-        "'Table map'",
-        "'Show a table'",
+        "'How your tables connect'",
+        "'As a list'",
         "'Back'",
         "'Previous'",
         "'Next'",
@@ -312,7 +326,7 @@ fn the_status_and_the_card_are_said_in_words() {
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
-    for rule in [".map-picture", ".map-box[role=button]"] {
+    for rule in [".yt .map", ".yt .node"] {
         assert!(APP_CSS.contains(rule), "{rule}");
     }
 }

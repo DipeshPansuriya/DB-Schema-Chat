@@ -1,5 +1,5 @@
-// The diagram of all tables, the second view of the table map card (tablemap.js calls diagram(data); map.js draws).
-// `data` is what tableMapData() keeps. Returns { node, redraw(data) }.
+// The diagram of all tables, the second view of the table map card (tablemap.js calls diagram(data, start); map.js draws).
+// `data` is what tableMapData() keeps, `start` gives the table picked on the screen. Returns { node, show(table), redraw(data) }.
 
 // ---- diagram ----
 // The functions from here to diagram() only work things out, so that they can be run without a page.
@@ -9,6 +9,8 @@ const diagramBox = { w: 160, h: 28, across: 72, down: 20, edge: 24 };
 const diagramKinds = ['map-solid', 'map-guess', 'map-wrong'];
 const diagramClosest = 2; // screen pixels for one of the picture, at the most
 const diagramStep = 1.25; // one press of a zoom button or key
+const diagramReadable = 0.75; // below this share of full size the names cannot be read
+const diagramSide = 800; // room for the list beside the picture
 
 // The tables the filters leave. `near` also shows the tables one join away from them. Only the joins of the tables
 // that are left are read, and none when there are too many of them to draw.
@@ -265,15 +267,21 @@ function diagramCentre(view, box, area, frame) {
   const h = w * frame.height / frame.width;
   return diagramHold({ x: box.x + box.w / 2 - w / 2, y: box.y + box.h / 2 - h / 2, w, h }, area);
 }
+// Where the picture starts: the whole of it (null) while its names can be read fitted, else full size on `box`.
+function diagramStart(area, frame, box) {
+  const fit = diagramFit(area, frame);
+  return !box || frame.width / fit.w >= diagramReadable ? null : diagramCentre(fit, box, area, frame);
+}
 // ---- end of diagram ----
 
-function diagram(data) {
+function diagram(data, start) {
   let shown = null; // what diagramShown() gave
   let picture = null;
   let chosen = null; // a table
   let svg = null;
   let items = new Map(); // table -> its button in the list
   let view = null; // the part of the picture in sight; null means the whole of it, fitted
+  let fresh = true; // drawn and not yet seen: where it starts is still to be chosen
   let wide = false;
   let open = false; // in a narrow card the picture is shown only when asked for
 
@@ -292,6 +300,7 @@ function diagram(data) {
   const tools = el('div', { className: 'diagram-tools', role: 'group', ariaLabel: 'Zoom' },
     tool('Zoom in', '+'), tool('Zoom out', '-'), button('Fit', 'small', null, () => {
       view = null;
+      fresh = false;
       look();
     }));
   const canvas = el('div', { className: 'diagram-canvas' }, tools, frame, hint, about);
@@ -315,6 +324,17 @@ function diagram(data) {
   function look() {
     const now = size();
     if (!now) return;
+    if (fresh) {
+      fresh = false;
+      // Too big to read fitted: it starts on the picked table, with the tables it joins to standing out.
+      const table = chosen ?? start?.();
+      const box = picture.boxes.find(b => b.table === table) ?? picture.boxes[0];
+      view = diagramStart(picture, now, box);
+      if (view) {
+        chosen = box.table;
+        mark();
+      }
+    }
     const { x, y, w, h } = view ? { ...view, h: view.w * now.height / now.width } : diagramFit(picture, now);
     svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
   }
@@ -450,6 +470,7 @@ function diagram(data) {
     body.hidden = shown.over || !shown.total;
     items = new Map();
     svg = picture = view = null;
+    fresh = true;
     if (body.hidden) {
       frame.replaceChildren();
       list.replaceChildren();
@@ -484,8 +505,9 @@ function diagram(data) {
   // Also called when the view is first shown, and when a phone is turned. A frame later: this changes the height.
   new ResizeObserver(() => requestAnimationFrame(() => {
     if (!node.clientWidth) return;
-    wide = node.clientWidth >= tableMapWide;
-    node.classList.toggle('diagram-wide', wide);
+    // Beside the list of tables the picture has its column and is shown at once; the list goes beside it only with room.
+    wide = node.clientWidth >= tableMapWide || matchMedia('(min-width: 80rem)').matches;
+    node.classList.toggle('diagram-wide', node.clientWidth >= diagramSide);
     place();
   })).observe(node);
   // The frame has a size once it is shown.
@@ -495,6 +517,10 @@ function diagram(data) {
 
   return {
     node,
+    show(table) {
+      if (!picture?.boxes.some(b => b.table === table) || table === chosen) return;
+      choose(table);
+    },
     redraw(next) {
       // The chosen table is found again in the new copy by its names.
       const old = chosen;

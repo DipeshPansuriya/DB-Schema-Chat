@@ -335,6 +335,18 @@ fn the_view_moves_to_a_chosen_table_close_enough_to_read() {
     assert_eq!(got, json!([[1580, 714], [800, 600], [1580, 714], [400, 300]]));
 }
 
+/// A big schema fitted into the card cannot be read: it starts at full size on the chosen table. Fit stays a control.
+#[test]
+fn a_picture_too_small_to_read_starts_on_the_chosen_table() {
+    let got = views(
+        "const box = { x: 1500, y: 700, w: 160, h: 28 };
+        const big = diagramStart(area, frame, box);
+        const small = diagramStart({ width: 900, height: 600 }, frame, box);
+        return [mid(big), size(big), small, diagramStart(area, frame, undefined)];",
+    );
+    assert_eq!(got, json!([[1580, 714], [800, 600], null, null]));
+}
+
 #[test]
 fn mouse_touch_and_keys_reach_every_table_and_the_page_still_scrolls() {
     // The list beside the picture holds a button for each shown table: the way by keyboard and screen reader.

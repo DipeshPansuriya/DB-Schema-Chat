@@ -44,7 +44,7 @@ fn v2_the_knowledge_screen_says_where_each_text_came_from() {
         "'Comment in the database'",
         "'Comment in the schema file'",
         "'No description yet'",
-        "'Foreign key'",
+        "'Set in the database'",
         "'Guess from a diagram'",
         // Only the tables without a description.
         "`Show tables without a description (${bare})`",
@@ -61,11 +61,34 @@ fn v2_the_knowledge_screen_says_where_each_text_came_from() {
 
 #[test]
 fn v9_the_screen_of_tables_says_what_to_do_and_what_a_save_means() {
-    has(&["head('What the app knows', 'Correct anything that is wrong, then save.')"]);
+    has(&["head(titleRow('Your tables', workspace), 'Read each short description. Change what is wrong, then press Save. \
+           Then ask your question.')"]);
     assert!(
         part("async function review(", "// ---- AI on this computer ----")
             .contains("return 'Saved. The next question uses it.';")
     );
+}
+
+/// docs/NEW-LOOK.md 3.8 and the approved sample: one dense list, the picked table's columns, the map beside, one save bar.
+#[test]
+fn your_tables_is_arranged_as_the_approved_sample() {
+    has(&[
+        "'Find a table'",
+        "'Table'",
+        "'What is in it'",
+        "'Text came from'",
+        "'Open to change'",
+        "'Needs a description'",
+        "`Columns of ${",
+        "'Do not use this table in questions'",
+        "'Saving is safe. Your database is not changed.'",
+        "'Go to Chat'",
+        "'No table with that name.'",
+        "'No table matches.'",
+    ]);
+    for rule in [".yt .tsplit", "minmax(0, 11fr) minmax(0, 9fr)", ".yt .tlist", ".yt .colpanel"] {
+        assert!(dbsc_web::APP_CSS.contains(rule), "{rule}");
+    }
 }
 
 #[test]

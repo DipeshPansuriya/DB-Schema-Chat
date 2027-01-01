@@ -9,7 +9,7 @@ function sourceLabel(origin, meaning, workspace, file) {
 }
 
 function joinLabel(origin, file) {
-  const kind = origin === 'fk' ? 'Foreign key' : origin === 'diagram' || origin === 'inferred' ? 'Guess from a diagram' : null;
+  const kind = origin === 'fk' ? 'Set in the database' : origin === 'diagram' || origin === 'inferred' ? 'Guess from a diagram' : null;
   if (kind) return file ? `${kind}, from the file ${file}` : kind;
   if (origin === 'user') return 'You typed this';
   return file ? `From the file ${file}` : 'From an uploaded file';
@@ -38,6 +38,25 @@ function readDatabaseAgain(id) {
   return card('New tables in the database?', el('div', { className: 'actions' }, read, status));
 }
 
+// The short word for a source, for the narrow column of the list and of the columns; sourceLabel says it in full.
+function tableSource(origin, meaning, workspace, file) {
+  if (!meaning) return 'Nothing yet';
+  if (origin === 'user') return 'You typed it';
+  if (file) return file;
+  if (!origin) return workspace.schemaSource === 'file' ? 'Schema file comment' : 'Database comment';
+  return 'Uploaded file';
+}
+
+// The same under an opened description.
+function tableSourceLine(origin, meaning, workspace, file) {
+  if (!meaning) return 'Nothing is written yet';
+  const from = origin === 'user' ? 'you typed it' : file ? `the file ${file}`
+    : origin ? 'a file you uploaded' : workspace.schemaSource === 'file' ? 'a comment in the schema file' : 'a comment in your database';
+  return `Where this text came from: ${from}`;
+}
+
+const leftOutNote = () => el('p', { className: 'muted' }, '"Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.');
+
 async function review(view, id) {
   const own = api('GET', `/workspaces/${id}`);
   const [{ version, doc }, saved, workspace] = await Promise.all(
@@ -45,14 +64,13 @@ async function review(view, id) {
   let current = version;
   let dirty = false;
   await setupSteps(view, id, 'review');
-  view.append(head('What the app knows', 'Correct anything that is wrong, then save.'));
-  view.append(el('p', { className: 'muted' }, '"Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.'));
+  view.append(head(titleRow('Your tables', workspace), 'Read each short description. Change what is wrong, then press Save. Then ask your question.'));
   view.append(notRead(saved) || '');
-  if (saved && workspace.hasConnection) view.append(readDatabaseAgain(id));
-  if (fromFile(workspace) && takesSchemaFile()) view.append(el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Add tables from a file')));
+  const news = saved && workspace.hasConnection && readDatabaseAgain(id);
+  const addFile = fromFile(workspace) && takesSchemaFile() && el('p', {}, el('a', { href: `#/w/${id}/connect` }, 'Add tables from a file'));
   if (!doc.tables.length) {
-    view.append(el('p', { className: 'empty' }, 'No tables yet. ',
-      !saved && el('a', { href: `#/w/${id}/connect` }, takesSchemaFile() ? 'Connect a database or add a schema file first.' : 'Connect a database first.')));
+    view.append(news || '', addFile || '', el('p', { className: 'empty' }, 'No tables yet. ',
+      !saved && el('a', { href: `#/w/${id}/connect` }, takesSchemaFile() ? 'Add your database or a schema file first.' : 'Add your database first.')));
     return;
   }
   const edits = [];
@@ -67,8 +85,12 @@ async function review(view, id) {
     return node;
   };
   const bind = (label, target, key) => {
-    const [row, input] = field(label, { value: target[key] });
-    row.append(source(() => sourceLabel(target.origin, target[key], workspace, target.file)));
+    const [row, input] = field(label, { value: target[key], placeholder: 'Say it in a few words' });
+    const from = source(() => tableSourceLine(target.origin, target[key], workspace, target.file));
+    const full = () => { from.title = sourceLabel(target.origin, target[key], workspace, target.file); };
+    full();
+    shows.push(full);
+    if (key === 'meaning') row.append(from);
     edits.push(() => {
       if (input.value !== target[key]) { target[key] = input.value; target.origin = 'user'; }
     });
@@ -80,71 +102,180 @@ async function review(view, id) {
     return row;
   };
   const excludedMark = target => {
-    const mark = badge('Excluded', 'warn');
+    const mark = badge('Left out', 'warn');
     const show = () => { mark.hidden = !target.excluded; };
     show();
     shows.push(show);
     return mark;
   };
   const column = c => {
-    const meaning = el('input', { value: c.meaning, placeholder: 'What does this column mean?', ariaLabel: `Meaning of ${c.name}` });
+    const meaning = el('input', { value: c.meaning, placeholder: 'Not written yet', ariaLabel: `Meaning of ${c.name}` });
     edits.push(() => {
       if (meaning.value !== c.meaning) { c.meaning = meaning.value; c.origin = 'user'; }
     });
-    return el('div', { className: 'column' },
-      el('div', { className: 'name' }, el('code', {}, c.name), el('small', {}, c.type), c.pk && badge('key', 'accent'), excludedMark(c)),
-      el('div', {}, meaning, source(() => sourceLabel(c.origin, c.meaning, workspace, c.file))), exclude(c, 'Do not use'));
+    const from = source(() => tableSource(c.origin, c.meaning, workspace, c.file));
+    const full = () => { from.title = sourceLabel(c.origin, c.meaning, workspace, c.file); };
+    full();
+    shows.push(full);
+    return el('tr', {},
+      el('td', {}, el('code', {}, c.name), c.pk && badge('key', 'accent'), excludedMark(c)),
+      el('td', {}, c.type), el('td', {}, meaning), el('td', {}, from),
+      el('td', { className: 'xcol' }, exclude(c, 'Do not use')));
   };
-  const summaryText = t => {
-    const node = el('small', {});
-    const show = () => { node.textContent = t.meaning || 'No description yet'; };
-    show();
-    shows.push(show);
-    return node;
+  const severalSchemas = new Set(doc.tables.map(t => t.schema)).size > 1;
+  const nameOf = t => (severalSchemas ? `${t.schema}.${t.name}` : t.name);
+
+  // ---- the columns of one table: built when first asked for, then kept with what was typed ----
+  const built = new Map();
+  const columnsOf = t => {
+    if (!built.has(t)) {
+      built.set(t, el('table', {},
+        el('thead', {}, el('tr', {}, ...['Column', 'Type', 'What it is', 'Text came from'].map(name => el('th', { scope: 'col' }, name)),
+          el('th', { scope: 'col', className: 'xcol' }, 'Do not use'))),
+        el('tbody', {}, ...t.columns.map(column))));
+    }
+    return built.get(t);
   };
-  // The table map (tablemap.js); without one this screen is as before.
-  const map = tableMap(doc, workspace, table => openTable(table));
-  if (map) shows.push(() => map.redraw());
-  const tables = doc.tables.map(t => el('details', { className: 'card table-card' },
-    el('summary', {}, el('span', { className: 'grow' }, el('code', {}, `${t.schema}.${t.name}`),
-      summaryText(t)),
-      excludedMark(t), badge(`${t.columns.length} columns`)),
-    map && button('Show on map', 'ghost small', null, () => map.show(t)),
-    el('div', { className: 'grid' }, bind('Meaning', t, 'meaning'), bind('Usage', t, 'usage')),
-    exclude(t, 'Do not use in questions'),
-    el('h3', {}, 'Columns'), ...t.columns.map(column)));
-  const find = el('input', { type: 'search', placeholder: 'Search tables', ariaLabel: 'Search tables' });
-  let onlyBare = false;
-  const filter = () => doc.tables.forEach((t, i) => {
-    tables[i].hidden = (onlyBare && !!t.meaning) || !`${t.schema}.${t.name} ${t.meaning}`.toLowerCase().includes(find.value.toLowerCase());
+  const colTitle = el('h2', { id: 'col-title' });
+  const leaveOut = button('Leave columns out', 'ghost small', null, () => {
+    const on = !colPanel.classList.contains('leaving');
+    colPanel.classList.toggle('leaving', on);
+    leaveOut.setAttribute('aria-pressed', String(on));
   });
+  leaveOut.setAttribute('aria-pressed', 'false');
+  const colScroll = el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'Columns' });
+  const colPanel = el('section', { className: 'colpanel' }, el('div', { className: 'colhead' }, colTitle, leaveOut), colScroll);
+
+  // ---- the list ----
+  const phone = matchMedia('(max-width: 40rem)');
+  let map = null;
+  let picked = null;
+  const rows = [];
+  // The columns stand under the list; on a phone they are inside the opened row.
+  const place = () => {
+    if (!picked) return;
+    const row = rows[doc.tables.indexOf(picked)];
+    colTitle.textContent = `Columns of ${nameOf(picked)}`;
+    const table = columnsOf(picked);
+    if (phone.matches) row.holder.replaceChildren(table);
+    else colScroll.replaceChildren(table);
+  };
+  const pick = t => {
+    picked = t;
+    rows.forEach((row, i) => row.node.toggleAttribute('data-picked', doc.tables[i] === t));
+    place();
+  };
+  phone.addEventListener('change', () => {
+    rows.forEach((row, i) => { if (row.details.open) row.holder.replaceChildren(columnsOf(doc.tables[i])); });
+    place();
+  });
+  const row = t => {
+    const text = el('span', {});
+    const show = () => { text.textContent = t.meaning || 'No description yet'; };
+    const need = el('span', { className: 'need' }, badge('Needs a description', 'warn'));
+    const from = el('span', { className: 'src muted small' });
+    const state = () => {
+      show();
+      need.hidden = !!t.meaning;
+      from.hidden = !t.meaning;
+      from.textContent = tableSource(t.origin, t.meaning, workspace, t.file);
+      from.title = sourceLabel(t.origin, t.meaning, workspace, t.file);
+    };
+    state();
+    shows.push(state);
+    const summary = el('summary', {},
+      el('code', { title: `${t.schema}.${t.name}` }, nameOf(t)),
+      el('span', { className: 'desc' }, text, excludedMark(t)),
+      need, from,
+      el('span', { className: 'cols muted small' }, String(t.columns.length), el('span', { className: 'sr' }, ' columns')),
+      el('span', { className: 'edit' }, 'Open to change'));
+    const holder = el('div', { className: 'holder' });
+    const details = el('details', {}, summary,
+      el('div', { className: 'inner' },
+        bind(`What is in ${nameOf(t)}?`, t, 'meaning'), bind('What is it used for?', t, 'usage'),
+        holder,
+        exclude(t, 'Do not use this table in questions'), leftOutNote(),
+        button('Show on map', 'ghost small', null, () => map.show(t))));
+    summary.addEventListener('click', () => {
+      pick(t);
+      map.pick(t);
+      if (phone.matches) holder.replaceChildren(columnsOf(t));
+    });
+    return { node: el('li', {}, details), details, summary, holder };
+  };
+
+  // The table map (tablemap.js): a node pressed there picks the same table here.
+  map = tableMap(doc, workspace, table => openTable(table), ({ schema, name }) => {
+    const t = doc.tables.find(x => x.schema === schema && x.name === name);
+    if (t && t !== picked) pick(t);
+  });
+  shows.push(() => map.redraw());
+  rows.push(...doc.tables.map(row));
+
+  const find = el('input', { type: 'search', placeholder: 'Find a table', ariaLabel: 'Find a table' });
+  const nothing = el('p', { className: 'muted', role: 'status', hidden: true });
+  let onlyBare = false;
+  const filter = () => {
+    const wanted = find.value.trim().toLowerCase();
+    doc.tables.forEach((t, i) => {
+      rows[i].node.hidden = (onlyBare && !!t.meaning) || !`${t.schema}.${t.name} ${t.meaning}`.toLowerCase().includes(wanted);
+    });
+    nothing.textContent = 'No table matches.';
+    nothing.hidden = rows.some(r => !r.node.hidden);
+  };
   find.addEventListener('input', filter);
+  // Enter shows the named table, on the map too, and saves nothing.
+  find.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!find.value.trim()) return;
+    const found = map.find(find.value);
+    const t = found && doc.tables.find(x => x.schema === found.schema && x.name === found.name);
+    if (!t) {
+      nothing.textContent = 'No table with that name.';
+      nothing.hidden = false;
+      return;
+    }
+    pick(t);
+    map.pick(t);
+    rows[doc.tables.indexOf(t)].node.scrollIntoView({ block: 'nearest' });
+  });
   const bareOnly = button('', 'chip', null, () => {
     onlyBare = !onlyBare;
     bareOnly.setAttribute('aria-pressed', String(onlyBare));
     filter();
   });
   bareOnly.setAttribute('aria-pressed', 'false');
-  // From the map: the table's card in the list, shown again if the search or the filter hid it.
+  // From the map: the table's row in the list, shown again if the search or the filter hid it.
   const openTable = ({ schema, name }) => {
     const at = doc.tables.findIndex(t => t.schema === schema && t.name === name);
     if (at < 0) return;
-    if (tables[at].hidden) {
+    if (rows[at].node.hidden) {
       find.value = '';
       onlyBare = false;
       bareOnly.setAttribute('aria-pressed', 'false');
       filter();
     }
-    tables[at].open = true;
-    tables[at].querySelector('summary').focus();
+    rows[at].details.open = true;
+    pick(doc.tables[at]);
+    if (phone.matches) rows[at].holder.replaceChildren(columnsOf(doc.tables[at]));
+    rows[at].summary.focus();
   };
+  const left = el('strong', {});
   const countBare = () => {
     const bare = doc.tables.filter(t => !t.meaning).length;
     bareOnly.textContent = `Show tables without a description (${bare})`;
+    if (!bare) {
+      onlyBare = false;
+      bareOnly.setAttribute('aria-pressed', 'false');
+    }
+    bareOnly.hidden = !bare;
+    left.textContent = !bare ? 'Every table has a description.' : bare === 1 ? '1 table needs a description.' : `${bare} tables need a description.`;
     filter();
   };
   shows.push(countBare);
-  find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
+
+  // ---- the folds under the list ----
   const noJoins = () => el('p', { className: 'muted' }, 'No joins found.');
   const joins = doc.joins.map(j => {
     const [confirmRow, input] = check('Confirmed', j.confirmed);
@@ -180,7 +311,7 @@ async function review(view, id) {
   edits.push(() => { doc.description = description.value; });
   const terms = el('div', {});
   const addTerm = term => {
-    const [termRow, name] = field('Term', { value: term.term });
+    const [termRow, name] = field('Word', { value: term.term });
     const [meaningRow, meaning] = field('Meaning', { value: term.meaning });
     let removed = false;
     const drop = button('Remove', 'small', null, () => {
@@ -189,7 +320,7 @@ async function review(view, id) {
       group.remove();
       add.focus();
     });
-    drop.ariaLabel = `Remove the glossary word ${term.term || 'just added'}`;
+    drop.ariaLabel = `Remove the word ${term.term || 'just added'}`;
     const from = el('small', { className: 'source' });
     const say = () => { from.textContent = term.term ? sourceLabel(term.origin, term.meaning, workspace, term.file) : ''; };
     say();
@@ -212,7 +343,15 @@ async function review(view, id) {
   };
   // A copy: an edit takes a removed word out of the list while the list is walked.
   [...doc.glossary].forEach(addTerm);
-  const add = button('Add a term', 'ghost', 'plus', () => addTerm({ term: '', meaning: '', origin: 'user' }));
+  const add = button('Add a word', 'ghost', 'plus', () => addTerm({ term: '', meaning: '', origin: 'user' }));
+  const fold = (title, ...children) => el('details', { className: 'card fold' }, el('summary', {}, title), ...children);
+  const joinsFold = fold('', ...(joins.length ? [el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins)] : [noJoins()]));
+  const wordsFold = fold('', el('p', { className: 'muted' }, 'Words your team uses, and what they mean in this data.'), terms, add);
+  const counts = () => {
+    joinsFold.firstElementChild.textContent = `How tables connect (${doc.joins.length})`;
+    wordsFold.firstElementChild.textContent = `Your team's words (${doc.glossary.length})`;
+  };
+  shows.push(counts);
 
   const node = form('Save changes', async () => {
     edits.forEach(apply => apply());
@@ -228,16 +367,28 @@ async function review(view, id) {
     dirty = false;
     shows.forEach(show => show());
     return 'Saved. The next question uses it.';
-  }, card(null, descriptionRow),
-  el('div', { className: 'section-head' }, el('h2', {}, `Tables (${doc.tables.length})`), find), el('div', { className: 'chips' }, bareOnly), ...tables,
-  card('Joins', ...(joins.length ? [el('p', { className: 'muted' }, wrongJoinNote), el('ul', { className: 'joins' }, ...joins)] : [noJoins()])),
-  card('Glossary', el('p', { className: 'muted' }, 'Words your team uses, and what they mean in this data.'), terms, add));
-  node.classList.add('sticky-save');
-  // The search box changes nothing that is saved.
-  for (const type of ['input', 'change']) node.addEventListener(type, event => { if (event.target !== find) dirty = true; });
+  }, el('div', { className: 'tsplit' },
+    el('div', { className: 'tleft' },
+      el('div', { className: 'tfind' }, el('label', { className: 'field' }, find), bareOnly),
+      nothing,
+      el('div', { className: 'thead', ariaHidden: 'true' }, ...['Table', 'What is in it', 'Text came from', 'Columns'].map(name => el('span', {}, name))),
+      el('ul', { className: 'tlist', ariaLabel: `Tables (${doc.tables.length})` }, ...rows.map(r => r.node)),
+      colPanel, joinsFold, wordsFold,
+      fold('About this database', descriptionRow, news, addFile)),
+    map.node));
+  node.classList.add('yt');
+  const actions = node.lastElementChild;
+  const status = actions.lastElementChild;
+  actions.prepend(el('p', {}, left, ' ', el('span', { className: 'muted small' }, 'Saving is safe. Your database is not changed.')));
+  actions.insertBefore(el('a', { className: 'golink', href: `#/w/${id}/ask` }, 'Go to Chat'), status);
+  // The search box and the map change nothing that is saved.
+  for (const type of ['input', 'change']) {
+    node.addEventListener(type, event => { if (event.target !== find && !map.node.contains(event.target)) dirty = true; });
+  }
+  counts();
   countBare();
+  const start = map.current();
+  pick(doc.tables.find(t => t.schema === start.schema && t.name === start.name) ?? doc.tables[0]);
   editState.unsaved = () => dirty;
-  if (map) view.append(map.node);
   view.append(node);
 }
-
