@@ -36,7 +36,7 @@ rusqlite = { version = "0.41.1", features = ["bundled"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs-native-roots", "postgres"] }
 tiberius = { version = "0.13.0", default-features = false, features = ["tds80", "rustls", "chrono"] }
 reqwest = { version = "0.13.2", default-features = false, features = ["stream", "json", "rustls"] }
-quick-xml = "0.41.0"
+quick-xml = "0.43.0"
 sqlparser = { version = "0.64.0", default-features = false, features = ["std"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 csv = "1.4"
