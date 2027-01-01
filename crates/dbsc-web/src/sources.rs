@@ -1,6 +1,6 @@
 //! The schema knowledge of a workspace and the files uploaded to describe it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::Json;
@@ -131,13 +131,28 @@ pub(crate) fn has_catalog(app: &App, wid: i64) -> Result<bool, Fail> {
 
 /// Drops from `doc` every table and column the catalog does not have.
 pub(crate) fn narrow(doc: &mut KnowledgeModel, catalog: &KnowledgeModel) {
+    let real: HashMap<(&str, &str), HashSet<&str>> = catalog
+        .tables
+        .iter()
+        .map(|t| ((t.schema.as_str(), t.name.as_str()), t.columns.iter().map(|c| c.name.as_str()).collect()))
+        .collect();
     doc.tables.retain_mut(|table| {
-        let Some(real) = catalog.tables.iter().find(|t| t.schema == table.schema && t.name == table.name) else {
+        let Some(columns) = real.get(&(table.schema.as_str(), table.name.as_str())) else {
             return false;
         };
-        table.columns.retain(|column| real.columns.iter().any(|c| c.name == column.name));
+        table.columns.retain(|column| columns.contains(column.name.as_str()));
         true
     });
+}
+
+/// A database has every table once and every column of a table once, and so does a stored document.
+fn lists_twice(doc: &KnowledgeModel) -> bool {
+    let mut tables = HashSet::new();
+    doc.tables.iter().any(|table| {
+        let mut columns = HashSet::new();
+        !tables.insert((table.schema.as_str(), table.name.as_str()))
+            || table.columns.iter().any(|c| !columns.insert(c.name.as_str()))
+    })
 }
 
 /// The new version, or `None` when someone saved since `expected`. `beside` is the size of a file stored with it.
@@ -196,6 +211,10 @@ pub(crate) async fn save_knowledge(
     Body(body): Body<KnowledgeUpdate>,
 ) -> Reply {
     let mut doc = body.doc.ok_or_else(|| Fail::invalid("Nothing to save."))?;
+    // Before any other work, which is meant for a document as a database has it.
+    if lists_twice(&doc) {
+        return Err(Fail::invalid("The document lists a table or a column twice."));
+    }
     // Without a catalog every table would be dropped, so nothing is saved before the schema is read.
     narrow(&mut doc, &catalog(&app, wid)?);
     let stale = || Fail::conflict("STALE", "Someone saved a newer version. Reload and try again.");

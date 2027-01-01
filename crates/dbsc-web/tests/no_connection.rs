@@ -603,3 +603,35 @@ async fn an_answer_that_is_not_run_also_gives_the_checked_text() {
     let history = client.get(&format!("/api/workspaces/{wid}/conversations/{cid}")).await.ok();
     assert!(history[0].get("checkedSql").is_none(), "{history}");
 }
+
+#[tokio::test]
+async fn a_save_that_lists_a_table_or_a_column_twice_is_refused_and_stores_nothing() {
+    let app = TestApp::new();
+    let (client, wid) = from_file(&app).await;
+    let path = format!("/api/workspaces/{wid}/knowledge");
+    let before = knowledge(&client, wid).await;
+    let doc = &before["doc"];
+    let (table, column) = (&doc["tables"][0], &doc["tables"][0]["columns"][0]);
+
+    let mut tables = doc.clone();
+    tables["tables"].as_array_mut().unwrap().push(table.clone());
+    let mut columns = doc.clone();
+    columns["tables"][0]["columns"].as_array_mut().unwrap().push(column.clone());
+    // Many times over, also of a table the database does not have.
+    let mut many = doc.clone();
+    many["tables"] = vec![json!({ "schema": "public", "name": "gone" }); 5_000].into();
+    for sent in [tables, columns, many] {
+        let reply = client.put(&path, &json!({ "version": before["version"], "doc": sent })).await;
+        assert_eq!((reply.status.as_u16(), reply.code().as_str()), (400, "INVALID"), "{}", reply.text());
+        assert!(reply.text().contains("The document lists a table or a column twice."), "{}", reply.text());
+    }
+    assert_eq!(knowledge(&client, wid).await, before);
+
+    // As the screen saves: the document as read, with a text changed. A glossary word typed twice is kept twice.
+    let mut sent = doc.clone();
+    sent["tables"][0]["meaning"] = "Order header".into();
+    sent["glossary"] = vec![json!({ "term": "GMV", "meaning": "sales" }); 2].into();
+    client.put(&path, &json!({ "version": before["version"], "doc": sent })).await.ok();
+    let stored = knowledge(&client, wid).await["doc"].clone();
+    assert_eq!((&stored["tables"][0]["meaning"], stored["glossary"].as_array().unwrap().len()), (&json!("Order header"), 2));
+}
