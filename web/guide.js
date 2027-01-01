@@ -10,6 +10,15 @@ function homeState(list, last, demo) {
   return { open, next: open ? undefined : list.find(w => w.unread) ?? list[0] };
 }
 
+// The workspace the Chat and Your tables links take: the one in the address, else the last visited, else the one
+// Home's button picks (the only one, when there is only one); null with no workspace.
+function barWorkspace(list, id, last, demo) {
+  if (id) return id;
+  const { open, next } = homeState(list, last, demo);
+  const workspace = list.find(w => String(w.id) === last) ?? open ?? next;
+  return workspace ? String(workspace.id) : null;
+}
+
 // The chats (newest number first) and the saved questions that still work, of every workspace that has tables. One
 // request at a time: the server limits how many saved lists a person reads at once. One that fails is empty.
 async function guideRead(list, get) {

@@ -289,3 +289,30 @@ fn one_press_makes_the_sample_and_opens_its_chat_except_in_a_demo() {
     assert!(APP_JS.contains("'Try the sample shop'"));
     assert!(APP_JS.contains("'The sample shop has made-up tables and no rows, so you see the SQL but no numbers.'"));
 }
+
+/// The workspace the Chat and Your tables links take, and never none while there is a workspace.
+#[test]
+fn chat_and_your_tables_lead_somewhere_after_a_fresh_sign_in() {
+    let take = |list: &Value, id: &str, last: &str| {
+        let script = format!(
+            "const hasSchema = w => w.hasConnection || !!w.schemaSource;\n{}\n\
+             process.stdout.write(JSON.stringify(barWorkspace({list}, {id}, {last}, false)));\n",
+            part("first steps state"),
+        );
+        node(&script)
+    };
+    let file = json!({ "id": 3, "name": "c", "schemaSource": "file" });
+    let live = json!({ "id": 4, "name": "d", "hasConnection": true });
+    let empty = json!({ "id": 1, "name": "a", "hasConnection": false });
+    // A fresh sign-in has no workspace in the address and none visited: the one Home's button picks.
+    assert_eq!(take(&json!([file, live]), "null", "null"), json!("4"));
+    // The address wins, then the last visited one; one that is gone is not kept.
+    assert_eq!(take(&json!([file, live]), "'3'", "'4'"), json!("3"));
+    assert_eq!(take(&json!([file, live]), "null", "'3'"), json!("3"));
+    assert_eq!(take(&json!([file, live]), "null", "'9'"), json!("4"));
+    // The only one, and one of several with none ready.
+    assert_eq!(take(&json!([empty]), "null", "null"), json!("1"));
+    assert_eq!(take(&json!([empty, empty]), "null", "null"), json!("1"));
+    assert_eq!(take(&json!([]), "null", "null"), json!(null));
+    assert!(APP_JS.contains("barWorkspace(list, id, last, hosted)"));
+}

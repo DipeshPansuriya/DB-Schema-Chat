@@ -83,10 +83,15 @@ async function topBar(id, tab, page) {
   const me = await api('GET', '/auth/me');
   ownerState.here = me.isOwner === true;
   const list = await api('GET', '/workspaces');
-  // Chat and Your tables need a workspace: the one in the address, else the last one visited, else the only one.
+  // Chat and Your tables need a workspace (barWorkspace in guide.js).
   if (id && list.some(w => String(w.id) === id)) localStorage.setItem('dbsc-workspace', String(Number(id)));
   const last = localStorage.getItem('dbsc-workspace');
-  const chosen = id ?? (list.some(w => String(w.id) === last) ? last : list.length === 1 ? String(list[0].id) : null);
+  // With several and none visited, which of them is ready is worked out as on Home.
+  if (!id && list.length > 1 && !list.some(w => String(w.id) === last)) {
+    await Promise.all(list.filter(w => w.hasConnection)
+      .map(async w => { w.unread = (await connectionOf(w.id, w).catch(() => null))?.schemaRead === false; }));
+  }
+  const chosen = barWorkspace(list, id, last, hosted);
   const signout = button('Sign out', 'ghost small', null, async () => {
     if (!mayLeave()) return;
     editState.unsaved = null;
