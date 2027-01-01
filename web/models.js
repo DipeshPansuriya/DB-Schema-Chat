@@ -186,15 +186,14 @@ function cloudCard(onDraw) {
     node.replaceChildren(...[
       cloud.problem && callout('warn', cloud.problem),
       problem && formError(problem),
-      el('p', {}, cloud.on ? `On: ${cloud.name} at ${cloud.to}.`
+      el('p', { className: 'answers' }, icon(cloud.on ? 'external' : 'check'), cloud.on ? `On: ${cloud.name} at ${cloud.to}.`
         : cloud.far ? 'Off. Every question is answered by the AI model on another computer.' : here('Off. Every question is answered on this computer.')),
       !canChange && el('p', { className: 'muted owner-only' }, ownerOnly),
       cloud.on && canChange && el('p', {}, control('cloud-off', 'Turn off', '', () =>
         act(() => api('PUT', '/ai/cloud', { on: false, provider: cloud.provider, model: cloud.model, notice: cloud.notice })))),
-      choice(cloud),
-      ...Object.entries(services).map(service => keyRows(cloud, service)),
-      usage(cloud.usage),
-      el('p', { className: 'muted' }, 'The daily limit is shared by all accounts.'),
+      el('div', { className: 'cloud-parts' }, choice(cloud),
+        ...Object.entries(services).map(service => keyRows(cloud, service)),
+        el('div', {}, el('h3', {}, 'Use so far', info('The daily limit is shared by all accounts.')), usage(cloud.usage))),
     ].filter(Boolean));
     if (focused) (node.querySelector(`[data-key="${focused}"]:not([hidden]):not(:disabled)`)
       ?? node.querySelector('[data-key="cloud-off"], [data-key="cloud-model"]'))?.focus();
@@ -210,6 +209,7 @@ async function aiSetup(view, id) {
     location.hash = `#/w/${id}/${hasSchema(workspace) ? 'ask' : 'connect'}`;
   });
   next.disabled = true;
+  view.classList.add('rest');
   const workspace = await api('GET', `/workspaces/${id}`);
   const { settings } = workspace;
   const lead = el('p', { className: 'muted' });
@@ -235,7 +235,7 @@ async function aiSetup(view, id) {
     gate(ai);
   });
   view.append(el('div', { className: 'page-head' }, el('div', {}, el('div', { className: 'title' }, title, workspaceLine(workspace)), lead)),
-    el('div', { className: 'cols' }, card(null, models), cloud), el('div', { className: 'actions end' }, next));
+    el('div', { className: 'cols ai-board' }, card('AI on this computer', models), cloud), el('div', { className: 'actions end' }, next));
   await Promise.all([draw(), drawCloud()]);
 }
 
