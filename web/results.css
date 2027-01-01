@@ -44,6 +44,11 @@ button.answer-assumed { display: flex; margin: var(--s1) 0 0 calc(-1 * var(--s3)
 .result .scroll { border: 0; border-radius: 0; }
 .result tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 figcaption { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s2); font-size: var(--fs-s); color: var(--muted); }
+/* One number: large, its heading under it as the label. */
+.result-number { display: flex; flex-direction: column; margin: var(--s2) 0; }
+.result-number strong { font-size: 2.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.result-number span { color: var(--muted); }
+.results-tools > .scroll { flex-basis: 100%; }
 /* Behind the chart the table is still read out. */
 .result .results-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
 .results-canvas { max-height: 24rem; overflow: auto; }

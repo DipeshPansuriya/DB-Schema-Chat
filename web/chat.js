@@ -335,7 +335,17 @@ async function ask(view, id, next) {
   sized.observe(empty);
   place();
   onWidth(CHATS_FOLD, chats, narrow => { chats.open = !narrow; });
-  chatChanged = chatTools({ id, side: chats, fresh, heading: title.querySelector('h1'), past, current: () => chat.number, open: openChat });
+  const heading = title.querySelector('h1');
+  chatChanged = chatTools({ id, side: chats, fresh, heading, past, current: () => chat.number, open: openChat });
+  // In a chat with one question the title says it: the bubble under it is not shown as a second, same line.
+  const once = () => {
+    const all = log.querySelectorAll('.you');
+    for (const bubble of all) bubble.classList.toggle('sr', all.length === 1 && bubble.textContent === heading.textContent);
+  };
+  const said = new MutationObserver(once);
+  said.observe(log, { childList: true, subtree: true });
+  said.observe(heading, { childList: true, characterData: true, subtree: true });
+  once();
 
   const wanted = Number(new URLSearchParams(location.hash.split('?')[1]).get('chat'));
   if (Number.isSafeInteger(wanted) && wanted > 0) {

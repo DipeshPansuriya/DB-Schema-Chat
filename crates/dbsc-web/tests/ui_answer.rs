@@ -333,3 +333,28 @@ fn the_shown_sql_says_in_sight_to_run_it_with_an_account_that_can_only_read() {
     ]);
     assert!(!APP_JS.contains("info('Check the SQL, then run it"));
 }
+
+/// One row and one column holding a number is said large; the table stays in Details.
+#[test]
+fn an_answer_that_is_one_number_is_said_large() {
+    let script = format!(
+        "{}\n{}\n}}\nconst of = (type, rows, truncated) => oneNumber({{ columns: [{{ name: 'n', type }}], rows, truncated }});\n\
+         process.stdout.write(JSON.stringify([of('bigint', [['42']]), of('', [['1.50']]), of('text', [['Pune']]),\n\
+           of('bigint', [[null]]), of('bigint', [['1'], ['2']]), of('bigint', [['1']], true),\n\
+           oneNumber({{ columns: [{{ name: 'a' }}, {{ name: 'b' }}], rows: [['1', '2']] }})]));",
+        APP_JS.lines().find(|line| line.starts_with("const numeric")).expect("types of number"),
+        function("oneNumber"),
+    );
+    let mut node = std::process::Command::new("node")
+        .arg("-")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("node is needed to run the screen's script");
+    std::io::Write::write_all(&mut node.stdin.take().expect("stdin"), script.as_bytes()).expect("script sent");
+    let out = node.wait_with_output().expect("node ran");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "[true,true,false,false,false,false,false]");
+    assert!(APP_CSS.contains(".result-number"));
+    // The question already stands as the title of a chat with one question, so its bubble is not shown again.
+    assert!(APP_JS.contains("all.length === 1 && bubble.textContent === heading.textContent"));
+}

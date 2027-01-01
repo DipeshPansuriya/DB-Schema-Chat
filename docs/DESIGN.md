@@ -323,6 +323,7 @@ The plan is PLAN.md section 16. The rules at the top of this file hold: CSS vari
 - Cut result: "Download CSV (first 500 rows)".
 - The file is named `answer-2027-01-01.csv` (the day of the download).
 - No rows on screen (an old chat, a draft not run): no buttons.
+- One row and one column holding a number: it is shown large with its heading under it; its table is under "Keep the result", with the two buttons.
 
 ## Chart
 

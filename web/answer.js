@@ -9,6 +9,12 @@ const numeric = /^(u?int|tinyint|smallint|bigint|numeric|decimal|float|double|re
 const LONG_ZEROS = /^(-?\d+)\.(\d*[1-9])?0{6,}$/;
 const shorter = value => value.replace(LONG_ZEROS, (_, whole, part) => (part ? `${whole}.${part}` : whole));
 
+// One row and one column holding a number: it is said large, and the table of it goes to Details.
+function oneNumber(answer) {
+  const value = answer.rows.length === 1 && answer.columns.length === 1 ? answer.rows[0][0] : null;
+  return value !== null && !answer.truncated && (numeric.test(answer.columns[0].type ?? '') || /^-?\d+(\.\d+)?$/.test(value));
+}
+
 function resultTable(answer) {
   if (!answer.columns?.length) return null;
   const right = answer.columns.map(c => numeric.test(c.type ?? ''));
@@ -31,6 +37,12 @@ function resultTable(answer) {
   if (note) figure.append(el('figcaption', {}, note));
   figure.rowsSaid = count + (answer.ms ? ` in ${answer.ms} ms` : '');
   resultTools(figure, answer);
+  if (oneNumber(answer)) {
+    const table = figure.querySelector('.scroll');
+    const value = answer.rows[0][0];
+    figure.prepend(el('p', { className: 'result-number' }, el('strong', { title: value }, shorter(value)), el('span', {}, title(0))));
+    figure.resultsKeep.prepend(table);
+  }
   return figure;
 }
 
