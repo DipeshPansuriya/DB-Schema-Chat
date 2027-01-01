@@ -333,10 +333,10 @@ Built (PLAN.md 16.9); not yet tried with a real Superset.
 
 - Settings, card "Superset", saved with the same "Save": "Superset address" (hint: "https://, or http:// for localhost only."), "Database number in Superset", "Schema (optional)". Empty address and number: off. Not shown in public mode.
 - Help text in the card: "Your database must be added in your Superset first. Then fill in the number Superset shows for that database." (Where Superset shows it is to be confirmed with a real Superset before release.)
-- Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there."
+- Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there. The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs."
 - A wrong value: the server's message by the form, nothing saved.
 - On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.
-- Beside the link, in muted text: "Runs under your Superset rights, without this app's check."
+- Beside the link, in muted text: "Runs under your Superset rights, without this app's check." A link that carries the SQL adds: "The SQL is put into the link's address, so it can stay in your browser history and in that Superset server's logs."
 - SQL too long for a link: the link reads "Copy SQL and open SQL Lab". After a press: "Copied. Paste it into SQL Lab." If the copy fails: "Copying did not work. Select this text and copy it." and, under the button, the checked SQL in a read-only box.
 - 360 px: the line wraps; no sideways scroll.
 

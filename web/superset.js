@@ -44,8 +44,10 @@ function supersetButton(settings, sql) {
       box.hidden = false;
     }
   });
+  // A long link carries no SQL, so only a link that does says where its text can stay.
+  const kept = link.copy ? '' : " The SQL is put into the link's address, so it can stay in your browser history and in that Superset server's logs.";
   return el('p', { className: 'superset' }, open, ' ',
-    el('span', { className: 'muted' }, "Runs under your Superset rights, without this app's check."), ' ', said, box);
+    el('span', { className: 'muted' }, `Runs under your Superset rights, without this app's check.${kept}`), ' ', said, box);
 }
 
 // The place of the link under one answer. It is hidden while the SQL box holds another text than the link was made for.
@@ -82,7 +84,7 @@ function supersetCard(settings) {
     : { supersetUrl: url.value.trim(), supersetDatabaseId: String(number.value) === '' ? null : Number(number.value), supersetSchema: schema.value.trim() };
   const shown = !hosted && card('Superset',
     el('p', {}, 'Your database must be added in your Superset first. Then fill in the number Superset shows for that database.'),
-    el('p', { className: 'muted' }, "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there."),
+    el('p', { className: 'muted' }, "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there. The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs."),
     urlRow, numberRow, schemaRow);
   return { card: shown || null, read };
 }

@@ -157,7 +157,7 @@ fn the_button_opens_a_new_tab_and_says_what_does_not_apply_there() {
             "_blank",
             "noopener noreferrer",
             "Open in Superset",
-            "Open in Superset Runs under your Superset rights, without this app's check. ",
+            "Open in Superset Runs under your Superset rights, without this app's check. The SQL is put into the link's address, so it can stay in your browser history and in that Superset server's logs. ",
             true,
         ])
     );
@@ -175,6 +175,8 @@ fn a_long_sql_is_copied_and_sql_lab_opens_without_it() {
         const before = box().hidden;
         await a.listeners.click();
         const first = [a.href, a.target, a.rel, text(a), copied === sql, said(), before, box().hidden];
+        // The long link carries no SQL, so the button does not say that it does.
+        if (text(made).includes("link's address")) throw new Error('said of a link without SQL');
         refuseCopy = true;
         await a.listeners.click();
         const failed = [said(), ...shown()];
@@ -270,6 +272,7 @@ fn the_card_shows_the_stored_values_and_gives_back_what_is_typed() {
         "Schema (optional)",
         "Your database must be added in your Superset first. Then fill in the number Superset shows for that database.",
         "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there.",
+        "The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs.",
     ] {
         assert!(words.contains(said), "{said}: {words}");
     }
