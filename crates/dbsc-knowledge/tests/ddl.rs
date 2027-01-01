@@ -229,3 +229,16 @@ fn the_longest_chains_within_the_limits_do_not_end_the_process() {
         assert!(report.skipped.is_empty(), "{dialect}: {:?}", report.skipped);
     }
 }
+
+/// A dump with data: the statements after the rows of a `COPY` are read too, whatever the rows hold.
+#[test]
+fn statements_after_the_rows_of_a_copy_are_read() {
+    let key = "ALTER TABLE ONLY public.ord_hdr\n    ADD CONSTRAINT f FOREIGN KEY (c_id) REFERENCES public.cust_mst(c_id);\n";
+    for rows in ["1\tAcme\n2\tBest\n", "1\tO'Brien; Ltd\n", "1\t\"quoted\t/* open\n", "1\ta$$b\n", ""] {
+        let mut doc = postgres();
+        let head = "COPY public.cust_mst (c_id, c_nm) FROM stdin;\n";
+        ok(&mut doc, "dump.sql", &format!("{head}{rows}\\.\n\n\n{key}COMMENT ON TABLE public.ord_hdr IS 'Orders';\n"));
+        assert_eq!(froms(&doc), ["public.ord_hdr.c_id"], "{rows:?}");
+        assert_eq!(doc.tables[1].meaning, "Orders", "{rows:?}");
+    }
+}
