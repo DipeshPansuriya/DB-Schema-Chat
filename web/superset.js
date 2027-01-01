@@ -83,7 +83,9 @@ function supersetCard(settings) {
     ? { supersetUrl: '', supersetDatabaseId: null, supersetSchema: '' }
     : { supersetUrl: url.value.trim(), supersetDatabaseId: String(number.value) === '' ? null : Number(number.value), supersetSchema: schema.value.trim() };
   const shown = !hosted && card('Superset',
-    el('p', {}, 'Your database must be added in your Superset first. Then fill in the number Superset shows for that database.'),
+    el('p', {}, 'Your database must be added in your Superset first. ',
+      'In Superset, open Datasets and choose your database in the Database filter. The page address then shows value:1 (or another number). That is the number to type here.'),
+    el('p', {}, 'If Superset says the database could not be found, the number is wrong.'),
     el('p', { className: 'muted' }, "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there. The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs."),
     urlRow, numberRow, schemaRow);
   return { card: shown || null, read };

@@ -270,7 +270,9 @@ fn the_card_shows_the_stored_values_and_gives_back_what_is_typed() {
         "https://, or http:// for localhost only.",
         "Database number in Superset",
         "Schema (optional)",
-        "Your database must be added in your Superset first. Then fill in the number Superset shows for that database.",
+        "Your database must be added in your Superset first.",
+        "In Superset, open Datasets and choose your database in the Database filter. The page address then shows value:1 (or another number). That is the number to type here.",
+        "If Superset says the database could not be found, the number is wrong.",
         "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there.",
         "The SQL text is put into the link's address, so it can stay in your browser history and in that Superset server's logs.",
     ] {
