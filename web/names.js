@@ -328,6 +328,7 @@ function usedInAnswer(id, sql, workspace, known, after) {
             known.doc = (await api('GET', `/workspaces/${id}/knowledge`)).doc;
             fill(panels[i], t);
             joinBox.replaceChildren(...joinsOf(tables));
+            drawMap(tables, sql());
           } catch (error) {
             panels[i].replaceChildren(formError(error));
           }

@@ -1,1 +1,13 @@
 /* The answer map in "Used in this answer" (answermap.js). */
+.answermap { container-type: inline-size; margin-bottom: var(--s3); }
+.answermap svg { display: block; max-width: 100%; height: auto; }
+.answermap svg text { font-size: var(--fs-s); }
+.answermap-row { margin-bottom: var(--s2); }
+.answermap-row svg > text { fill: var(--text); }
+.answermap-unused svg > text { fill: var(--muted); }
+.answermap svg.answermap-tall { display: none; }
+@container (max-width: 32.5rem) {
+  .answermap svg.answermap-wide { display: none; }
+  .answermap svg.answermap-tall { display: block; }
+}
+.answermap ul { margin: 0 0 var(--s2); padding-left: var(--s4); overflow-wrap: anywhere; }

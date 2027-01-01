@@ -143,3 +143,222 @@ fn a_text_that_cannot_be_read_fully_gives_no_pairs() {
         assert_eq!(got, Value::Null, "{sql}");
     }
 }
+
+// ---- the answer map (M3) ----
+
+const UNREAD: &str = "These are the stored joins. Which of them this SQL uses could not be read.";
+const ALONE: &str = "No stored join to the other tables here.";
+
+fn join(from: &str, to: &str, origin: &str, confirmed: bool, excluded: bool) -> Value {
+    json!({ "from": format!("s.{from}"), "to": format!("s.{to}"), "origin": origin,
+        "confirmed": confirmed, "excluded": excluded })
+}
+
+/// The sample shop with its keys: a foreign key, a guess and a confirmed join, and one for the payments.
+fn joined_shop() -> Value {
+    let mut doc = shop("s");
+    doc["joins"] = json!([
+        join("ord_ln.o_id", "ord_hdr.o_id", "fk", true, false),
+        join("ord_ln.p_id", "prd_mst.p_id", "diagram", false, false),
+        join("ord_hdr.c_id", "cust_mst.c_id", "inferred", true, false),
+        join("pay_txn.o_id", "ord_hdr.o_id", "fk", true, false),
+    ]);
+    doc
+}
+
+/// Runs `body` with the answer map's code, a stand-in for the page and the stored descriptions.
+fn run(doc: &Value, body: &str) -> Value {
+    // An element is kept as its tag, what was set on it and what is inside it.
+    let page = "const make = tag => ({ tag, set: {}, inside: [],
+        setAttribute(name, value) { this.set[name] = String(value); }, append(...nodes) { this.inside.push(...nodes); } });
+        const document = { createElement: make, createElementNS: (space, tag) => make(tag) };
+        const longestNamedSql = 20000;";
+    let from = |start: &str, end: &str| {
+        let at = APP_JS.find(start).expect("start marker");
+        &APP_JS[at..at + APP_JS[at..].find(end).expect("end marker")]
+    };
+    let script = format!(
+        "{page}\n{}\n{}\n{}\n{}\n{}\n{}\nconst doc = {doc};
+        const facts = sql => answerMapFacts(namedInSql(sql, doc).tables, sql, doc);
+        process.stdout.write(JSON.stringify({body}));\n",
+        from("function el(", "// Own line icons"),
+        from("function resultsSvg(", "// Bars lying flat"),
+        part("names in SQL"),
+        part("what the SQL does"),
+        part("map"),
+        part("answer map"),
+    );
+    node(&script)
+}
+
+fn facts(doc: &Value, sql: &str) -> Value {
+    run(doc, &format!("facts({})", json!(sql)))
+}
+
+/// One field of each entry of a list.
+fn each(list: &Value, field: &str) -> Vec<String> {
+    list.as_array().expect("a list").iter().map(|v| v[field].as_str().expect("a text").to_string()).collect()
+}
+
+const TWO_JOINS: &str = "SELECT p.p_nm FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN prd_mst p ON p.p_id = l.p_id";
+
+#[test]
+fn a_stored_join_says_whether_this_sql_uses_it() {
+    let got = facts(&joined_shop(), TWO_JOINS);
+    assert_eq!(
+        each(&got["rows"], "text"),
+        ["ord_ln.o_id → ord_hdr.o_id, foreign key, used here", "ord_ln.p_id → prd_mst.p_id, guess, used here",]
+    );
+    assert_eq!(each(&got["rows"], "line"), ["map-solid", "map-guess"]);
+    assert_eq!((&got["alone"], &got["notes"], &got["picture"]), (&json!([]), &json!([]), &json!(true)));
+
+    // A second stored join between two of the tables, which this SQL does not use.
+    let mut doc = joined_shop();
+    doc["joins"].as_array_mut().unwrap().push(join("ord_ln.qty", "ord_hdr.o_id", "user", true, false));
+    assert_eq!(each(&facts(&doc, TWO_JOINS)["rows"], "used"), ["used here", "used here", "not used here"]);
+}
+
+#[test]
+fn the_reference_sql_of_the_sample_uses_the_stored_joins_in_both_dialects() {
+    let doc = joined_shop();
+    let blocks = reference();
+    let sqls: Vec<&str> = blocks.iter().map(|b| b.1).collect();
+    let all = run(&doc, &format!("{}.map(facts)", json!(sqls)));
+    let mut maps = 0;
+    for (sql, got) in sqls.iter().zip(all.as_array().unwrap()) {
+        if !sql.contains("JOIN") {
+            assert_eq!(*got, Value::Null, "one table, no map: {sql}");
+            continue;
+        }
+        maps += 1;
+        assert!(each(&got["rows"], "used").iter().all(|used| used == "used here"), "{sql}");
+        assert_eq!(got["rows"].as_array().unwrap().len(), sql.matches("JOIN").count(), "{sql}");
+        assert_eq!((&got["alone"], &got["notes"]), (&json!([]), &json!([])), "{sql}");
+    }
+    assert_eq!(maps, 8);
+}
+
+#[test]
+fn a_join_that_is_not_stored_is_said_in_words_and_never_drawn() {
+    let sql = "SELECT * FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN pay_txn t ON t.o_id = l.o_id";
+    let got = facts(&joined_shop(), sql);
+    assert_eq!(
+        each(&got["rows"], "text"),
+        ["ord_ln.o_id → ord_hdr.o_id, foreign key, used here", "pay_txn.o_id → ord_hdr.o_id, foreign key, not used here",]
+    );
+    assert_eq!(got["notes"], json!(["The SQL also joins pay_txn.o_id to ord_ln.o_id. That join is not stored."]));
+
+    // Nothing is stored between these two: each stands alone, and no row joins them.
+    let got = facts(&joined_shop(), "SELECT * FROM cust_mst c JOIN prd_mst p ON p.p_nm = c.c_nm");
+    assert_eq!(got["rows"], json!([]));
+    assert_eq!(each(&got["alone"], "text"), [format!("cust_mst: {ALONE}"), format!("prd_mst: {ALONE}")]);
+    assert_eq!(got["notes"], json!(["The SQL also joins prd_mst.p_nm to cust_mst.c_nm. That join is not stored."]));
+}
+
+#[test]
+fn an_unreadable_sql_shows_the_stored_joins_without_the_used_mark() {
+    let sql = "SELECT * FROM ord_ln l, ord_hdr o, cust_mst c WHERE o.o_id = l.o_id";
+    let got = facts(&joined_shop(), sql);
+    assert_eq!(
+        each(&got["rows"], "text"),
+        ["ord_ln.o_id → ord_hdr.o_id, foreign key", "ord_hdr.c_id → cust_mst.c_id, confirmed"]
+    );
+    assert_eq!(got["notes"], json!([UNREAD]));
+    // With no stored join to show there is nothing the sentence could be about.
+    let got = facts(&joined_shop(), "SELECT * FROM cust_mst, prd_mst");
+    assert_eq!((&got["rows"], &got["notes"]), (&json!([]), &json!([])));
+}
+
+#[test]
+fn a_join_marked_wrong_says_so_and_a_table_without_a_join_stands_alone() {
+    let mut doc = joined_shop();
+    doc["joins"][0]["excluded"] = json!(true);
+    let got = facts(&doc, "SELECT * FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN cust_mst c ON c.c_nm = o.sts");
+    assert_eq!(each(&got["rows"], "text")[0], "ord_ln.o_id → ord_hdr.o_id, marked wrong, used here");
+    assert_eq!(each(&got["rows"], "line")[0], "map-wrong");
+    let got = facts(
+        &doc,
+        "SELECT * FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN cust_mst c ON c.c_id = o.c_id JOIN prd_mst p ON p.p_id = c.c_id",
+    );
+    assert_eq!(got["alone"], json!([]));
+    let got = facts(&doc, "SELECT * FROM prd_mst p JOIN cust_mst c ON p.p_id = c.c_id");
+    assert_eq!(each(&got["alone"], "name"), ["prd_mst", "cust_mst"]);
+}
+
+#[test]
+fn an_edit_of_the_sql_changes_the_key_of_the_map() {
+    let sqls = [
+        TWO_JOINS,
+        "SELECT p.p_nm FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN prd_mst p ON p.p_id = l.o_id",
+        "SELECT p.p_nm FROM ord_ln l, ord_hdr o, prd_mst p",
+        "SELECT p_nm FROM prd_mst",
+    ];
+    let keys = run(&joined_shop(), &format!("{}.map(sql => answerMapKey(sql, doc))", json!(sqls)));
+    let keys: std::collections::BTreeSet<&str> = keys.as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
+    assert_eq!(keys.len(), sqls.len());
+}
+
+/// All the elements of a tree with this tag.
+fn tagged<'a>(node: &'a Value, tag: &str, found: &mut Vec<&'a Value>) {
+    if node["tag"] == tag {
+        found.push(node);
+    }
+    for inside in node["inside"].as_array().into_iter().flatten() {
+        tagged(inside, tag, found);
+    }
+}
+
+/// The text inside a tree, each piece on its own line.
+fn texts(node: &Value) -> String {
+    match node.as_str() {
+        Some(text) => format!("{text}\n"),
+        None => node["inside"].as_array().into_iter().flatten().map(texts).collect(),
+    }
+}
+
+fn drawn(doc: &Value, sql: &str) -> Value {
+    run(doc, &format!("answerMap(namedInSql({0}, doc).tables, {0}, doc)", json!(sql)))
+}
+
+#[test]
+fn the_map_is_a_hidden_picture_with_a_list_that_says_the_same() {
+    let map = drawn(&joined_shop(), "SELECT * FROM ord_ln l JOIN ord_hdr o ON o.o_id = l.o_id JOIN cust_mst c ON c.c_nm = o.sts");
+    let said = texts(&map);
+    for line in [
+        "How these tables join",
+        "ord_ln.o_id → ord_hdr.o_id, foreign key, used here",
+        "ord_hdr.c_id → cust_mst.c_id, confirmed, not used here",
+        "The SQL also joins cust_mst.c_nm to ord_hdr.sts. That join is not stored.",
+    ] {
+        assert!(said.lines().any(|l| l == line), "{line}\n{said}");
+    }
+    let (mut pictures, mut items) = (Vec::new(), Vec::new());
+    tagged(&map, "svg", &mut pictures);
+    tagged(&map, "li", &mut items);
+    // A lying and an upright picture for each row, of which the style sheet shows one.
+    assert_eq!((pictures.len(), items.len()), (4, 2));
+    assert!(pictures.iter().all(|svg| svg["set"]["aria-hidden"] == "true"));
+    // The join that is not stored has no line: one line and its arrow for each stored join in each picture.
+    let mut paths = Vec::new();
+    tagged(&map, "path", &mut paths);
+    assert_eq!(paths.len(), 8);
+}
+
+#[test]
+fn one_table_has_no_map_and_more_than_eight_have_the_list_only() {
+    assert_eq!(drawn(&joined_shop(), "SELECT * FROM ord_ln"), Value::Null);
+
+    let names: Vec<String> = (1..=9).map(|i| format!("t{i}")).collect();
+    let tables: Vec<Value> = names.iter().map(|n| json!({ "schema": "s", "name": n, "columns": [{ "name": "id" }] })).collect();
+    let joins: Vec<Value> = names[1..].iter().map(|n| join(&format!("{n}.id"), "t1.id", "fk", true, false)).collect();
+    let doc = json!({ "tables": tables, "joins": joins });
+    let sql =
+        |n: usize| names[1..n].iter().fold("SELECT * FROM t1".to_string(), |sql, t| format!("{sql} JOIN {t} ON {t}.id = t1.id"));
+    assert_eq!(facts(&doc, &sql(8))["picture"], json!(true));
+    assert_eq!(facts(&doc, &sql(9))["picture"], json!(false));
+    let map = drawn(&doc, &sql(9));
+    let (mut pictures, mut items) = (Vec::new(), Vec::new());
+    tagged(&map, "svg", &mut pictures);
+    tagged(&map, "li", &mut items);
+    assert_eq!((pictures.len(), items.len()), (0, 8));
+}
