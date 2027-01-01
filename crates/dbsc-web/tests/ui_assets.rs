@@ -689,7 +689,7 @@ fn nc_the_connection_screen_offers_a_schema_file_outside_the_demo() {
         "['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']",
         "'Use this schema'",
         "'No database is connected, so the app cannot run the SQL or check it against your data. You get a draft to check and run yourself.'",
-        "'In our test with a connected PostgreSQL sample, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.'",
+        "'In our test with a PostgreSQL sample and no connection, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.'",
         "'SQL Server questions are not measured.'",
         "api('PUT', `/workspaces/${id}/schema?dialect=${dialect.value}`, data)",
     ]);

@@ -456,7 +456,7 @@ function schemaFile(id, workspace, ai, done) {
   const say = () => {
     if (measured) {
       measured.textContent = dialect.value === 'sqlserver' ? 'SQL Server questions are not measured.'
-        : 'In our test with a connected PostgreSQL sample, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.';
+        : 'In our test with a PostgreSQL sample and no connection, each built-in model got about 10 of 34 simple questions right and none of 36 complex ones.';
     }
   };
   dialect.addEventListener('change', say);
