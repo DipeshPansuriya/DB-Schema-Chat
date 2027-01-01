@@ -73,6 +73,49 @@ fn a_column_heading_is_the_short_description_or_the_name_in_words() {
 }
 
 #[test]
+fn a_column_heading_borrows_a_description_only_for_exactly_that_column() {
+    // Two tables, each with its own column `seg`; `price` is in the second only.
+    let shop = "{ tables: [{ name: 'cust', columns: [{ name: 'city', meaning: 'Home town' }, { name: 'seg', meaning: 'Segment' }] }, \
+         { name: 'item', columns: [{ name: 'price', meaning: 'List price' }, { name: 'seg', meaning: 'Shelf' }] }] }";
+    let titles = |columns: &str, sql: &str| with_sql(&format!("columnTitles({columns}, {}, {shop})", json!(sql)));
+    let plain = json!(["Price"]);
+    // The column itself, also with its table's name, a quoted name, `*`, DISTINCT, TOP and an alias that is its own name.
+    for sql in [
+        "SELECT price FROM item",
+        "SELECT i.price FROM item i",
+        "SELECT DISTINCT \"price\" FROM item",
+        "SELECT TOP (5) price FROM item",
+        "SELECT price AS price FROM item",
+        "SELECT * FROM item",
+        "SELECT i.* FROM item AS i",
+        "WITH c AS (SELECT price FROM item) SELECT price FROM c",
+    ] {
+        assert_eq!(titles("['price']", sql), json!(["List price"]), "{sql}");
+    }
+    // An alias, an expression, and a name given somewhere inside the SQL.
+    for sql in [
+        "SELECT city AS price FROM cust, item",
+        "SELECT sum(price) AS price FROM item",
+        "SELECT sum(price) price FROM item",
+        "SELECT price * 2 AS price FROM item",
+        "SELECT price = sum(price) FROM item",
+        "WITH c AS (SELECT sum(price) AS price FROM item) SELECT price FROM c",
+        "SELECT price FROM (SELECT count(*) price FROM item) x",
+        "SELECT price FROM (SELECT count(*) FROM item) AS x(price)",
+        "WITH c (price) AS (SELECT count(*) FROM item) SELECT price FROM c, item",
+        "SELECT * FROM (SELECT sum(price) AS price FROM item) x",
+        "SELECT price FROM item UNION SELECT city FROM cust",
+    ] {
+        assert_eq!(titles("['price']", sql), plain, "{sql}");
+    }
+    assert_eq!(titles("['items_sold']", "SELECT count(*) AS items_sold FROM item"), json!(["Items sold"]));
+    // The same name in two used tables; in one used table it is that table's.
+    let both = "SELECT c.seg, i.price FROM cust c JOIN item i ON i.price = c.city";
+    assert_eq!(titles("['seg', 'price']", both), json!(["Seg", "List price"]));
+    assert_eq!(titles("['seg']", "SELECT seg FROM item"), json!(["Shelf"]));
+}
+
+#[test]
 fn the_row_count_and_the_time_stand_under_technical_facts_and_a_cut_result_stays_on_the_card() {
     let table = part("function resultTable(", "function outcome(");
     assert!(table.contains("figure.rowsSaid = count + (answer.ms ? ` in ${answer.ms} ms` : '');"), "{table}");

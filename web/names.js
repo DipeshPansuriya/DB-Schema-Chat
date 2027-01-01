@@ -172,13 +172,64 @@ const shortMeaning = column => {
   const text = (column?.meaning ?? '').trim().replace(/\.$/, '');
   return text.length <= 28 ? text : '';
 };
-// The headings of a result: the short description of a used column of that name, else the name in words. The real
-// names stay in titles, downloads and copies.
+// What each SELECT of the SQL lists: the name every value gets, and whether the value is a column as it stands.
+function selectLists(tokens) {
+  const lists = [];
+  tokens.forEach((start, from) => {
+    if (start.word !== 'select') return;
+    const items = [[]];
+    let depth = 0;
+    for (let i = from + 1; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t.text === '(') depth++;
+      else if (t.text === ')' && !depth--) break;
+      else if (!depth && (t.text === ';' || ['where', 'group', 'order', 'having', 'limit', 'union', 'except', 'intersect'].includes(t.word)
+        || t.word === 'from' && tokens[i - 1].word !== 'distinct')) break;
+      if (!depth && t.text === ',') items.push([]);
+      else items.at(-1).push(t);
+    }
+    // DISTINCT, ALL, ON (...) and TOP n stand before the first value.
+    const first = items[0];
+    while (['distinct', 'all', 'on', 'top'].includes(first[0]?.word)) {
+      const word = first.shift().word;
+      if (word === 'top' && first[0]?.kind === 'number') first.shift();
+      else if ((word === 'top' || word === 'on') && first[0]?.text === '(') {
+        let open = 0;
+        do { const text = first.shift().text; open += text === '(' ? 1 : text === ')' ? -1 : 0; } while (open && first.length);
+      }
+    }
+    lists.push(items.map(item => {
+      const named = t => (t?.kind === 'name' ? t.parts.at(-1) : t?.kind === 'string' ? t.text.replace(/^[nN]?'|'$/g, '') : '');
+      const star = item.length === 1 && (item[0].text === '*' || item[0].star);
+      // SQL Server also writes `name = value`.
+      if (item[1]?.text === '=') return { name: named(item[0]), column: false };
+      const name = named(item.at(-1));
+      const column = item[0]?.kind === 'name'
+        && (item.length === 1 || (item.length === 2 || item.length === 3 && item[1].word === 'as') && same(named(item[0]), name));
+      return { name, column, star };
+    }));
+  });
+  return lists;
+}
+// The headings of a result: the short description of the column, else the name in words. A description is used only
+// where the value is one column of one used table: not for a new name, a calculation or a name that two tables have.
+// The real names stay in titles, downloads and copies.
 function columnTitles(columns, sql, doc) {
-  const { tables } = sql && sql.length <= longestNamedSql ? namedInSql(sql, doc) : { tables: [] };
+  const read = sql && sql.length <= longestNamedSql;
+  const tables = read ? namedInSql(sql, doc).tables : [];
+  const tokens = read ? sqlNames(sqlTokens(sql)) : [];
+  const lists = selectLists(tokens);
+  // A UNION mixes two columns under one name, and `x (a, b)` gives columns new names.
+  const mixed = tokens.some((t, i) => ['union', 'except', 'intersect'].includes(t.word)
+    || t.text === ')' && tokens[i + 1]?.word === 'as' && tokens[i + 2]?.text === '('
+    || t.text === ')' && tokens[tokens[i + 1]?.word === 'as' ? i + 2 : i + 1]?.kind === 'name'
+      && tokens[tokens[i + 1]?.word === 'as' ? i + 3 : i + 2]?.text === '(');
   return columns.map(name => {
-    const found = [...new Set(tables.flatMap(t => t.columns.filter(c => same(c.name, name)).map(shortMeaning)))];
-    if (found.length === 1 && found[0]) return found[0];
+    const owners = tables.flatMap(t => (t.item.columns ?? []).filter(c => same(c.name, name)));
+    const given = lists.flat().filter(v => same(v.name, name));
+    const asItStands = !mixed && given.every(v => v.column) && lists[0]?.some(v => v.star || v.column && same(v.name, name));
+    const short = owners.length === 1 && asItStands ? shortMeaning(owners[0]) : '';
+    if (short) return short;
     const words = name.replaceAll('_', ' ').trim();
     return words ? words[0].toUpperCase() + words.slice(1) : name;
   });
