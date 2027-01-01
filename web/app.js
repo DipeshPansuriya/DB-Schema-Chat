@@ -387,13 +387,19 @@ async function workspaces(view) {
     : !w.hasConnection ? badge('Not connected')
     : w.unread ? badge('Connected, schema not read', 'warn') : badge('Connected', 'good');
   const [nameRow, name] = field('New workspace name', { required: true, maxLength: 100, placeholder: 'Shop, Finance, ...' });
-  view.append(
-    head('Workspaces', 'One workspace per database.'),
-    list.length ? el('ul', { className: 'tiles' }, ...list.map(w => el('li', {},
+  const tile = w => {
+    const remove = button('Delete', 'ghost small', null, () => deleteBox(w, remove, () => afterDelete(w.name)));
+    remove.ariaLabel = `Delete workspace ${w.name}`;
+    return el('li', {},
       el('a', { className: 'tile', href: `#/w/${w.id}/${hasSchema(w) && !w.unread ? 'ask' : 'connect'}` },
         el('strong', {}, w.name),
         el('span', { className: 'muted' }, `${w.tableCount} tables`),
-        state(w)))))
+        state(w)),
+      remove);
+  };
+  view.append(
+    head('Workspaces', 'One workspace per database.'),
+    list.length ? el('ul', { className: 'tiles' }, ...list.map(tile))
       : el('p', { className: 'empty' }, 'No workspaces yet. Create the first one below.'),
     card('New workspace', form('Create workspace', async () => {
       const created = await api('POST', '/workspaces', { name: name.value });
@@ -987,9 +993,16 @@ async function aiSetup(view, id) {
   await Promise.all([draw(), drawCloud()]);
 }
 
+// The end of Settings: the same box as under Admin.
+function deleteCard(id, workspace) {
+  const drop = button('Delete workspace', 'small', null, () => deleteBox({ ...workspace, id }, drop, () => afterDelete(workspace.name)));
+  return card('Delete this workspace', el('p', {}, 'Removes this workspace from the app. Your database is not touched.'), drop);
+}
+
 async function settings(view, id) {
-  const [{ settings: s }, { options: o, defaults: d, canChange }, ai] = await Promise.all(
+  const [workspace, { options: o, defaults: d, canChange }, ai] = await Promise.all(
     [api('GET', `/workspaces/${id}`), api('GET', '/ai/options'), api('GET', '/ai')]);
+  const { settings: s } = workspace;
   let where = whereOf(ai, s);
   // What the screen last showed as stored: the server opens nothing when it has changed since.
   let shown = s;
@@ -1132,7 +1145,7 @@ async function settings(view, id) {
     await draw();
     return 'Saved.';
   }, ...[goes, card('AI', about, el('p', {}, aiLink(id)), models),
-    card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), advanced].filter(Boolean)));
+    card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), advanced].filter(Boolean)), deleteCard(id, workspace));
   await draw();
 }
 
@@ -1541,6 +1554,7 @@ function deleteBox(workspace, opener, deleted) {
     el('h3', {}, 'Kept'),
     items('The history lines', 'The name of the workspace and the date'),
     el('p', {}, 'Your database is not touched. This cannot be undone.'),
+    ...[hosted && workspace.hasConnection && el('p', {}, 'This is a demo. Without the sample password you cannot connect the sample again.')].filter(Boolean),
     nameRow,
     el('div', { className: 'actions' }, remove, button('Cancel', '', null, () => box.close())),
     status);
@@ -1567,10 +1581,21 @@ function deleteBox(workspace, opener, deleted) {
   box.showModal();
 }
 
-// Draws the screen again, so that the picker and both lists are up to date, and says what happened.
+// Said once, above the next screen drawn.
+let news = null;
+
+// Draws the screen again, so that the picker and the lists are up to date, and says what happened. Admin stays; a
+// screen of the workspace that is gone gives way to Workspaces.
 async function afterDelete(name) {
-  await route();
-  main.firstElementChild.prepend(el('div', { role: 'status' }, callout('good', `The workspace ${name} was deleted.`)));
+  news = `The workspace ${name} was deleted.`;
+  if (location.hash === '#/admin' || location.hash === '#/workspaces') return route();
+  location.hash = '#/workspaces';
+}
+
+function sayNews(view) {
+  if (!news) return;
+  view.prepend(el('div', { role: 'status' }, callout('good', news)));
+  news = null;
   main.focus();
 }
 
@@ -1727,6 +1752,7 @@ async function route() {
     else if (page !== 'admin') await workspaces(view);
     else if (id === 'deleted' && /^\d+$/.test(tab)) await deletedQueries(view, tab);
     else await admin(view, me);
+    sayNews(view);
   } catch (error) {
     view.append(formError(error));
   }

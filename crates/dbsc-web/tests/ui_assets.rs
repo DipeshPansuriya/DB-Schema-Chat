@@ -780,3 +780,21 @@ fn nc_an_engine_on_another_host_is_not_called_this_computer() {
         "'Do not send to the cloud'",
     ]);
 }
+
+// Easier screens, PLAN.md 15.
+
+#[test]
+fn v1_a_workspace_is_deleted_from_its_card_and_from_settings() {
+    has(&[
+        // The card and the end of Settings open the box of Admin.
+        "deleteBox(w, remove, () => afterDelete(w.name))",
+        "card('Delete this workspace'",
+        "'Removes this workspace from the app. Your database is not touched.'",
+        "deleteBox({ ...workspace, id }, drop, () => afterDelete(workspace.name))",
+        // Public mode only, for a connected workspace.
+        "hosted && workspace.hasConnection && el('p', {}, 'This is a demo. Without the sample password you cannot connect the sample again.')",
+        // Afterwards the Workspaces screen opens and says so, with no workspace chosen.
+        "`The workspace ${name} was deleted.`",
+        "location.hash = '#/workspaces';",
+    ]);
+}

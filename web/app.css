@@ -162,6 +162,9 @@ body:not(.signed-out) #shell { background: linear-gradient(to right, var(--surfa
 .tile:hover { border-color: var(--accent); }
 .tile strong { font-size: var(--fs-l); }
 
+.tiles li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.tiles .tile { flex: 1; align-self: stretch; height: auto; }
+
 /* Files */
 .drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: var(--r2); background: var(--sunken); cursor: pointer; overflow-wrap: anywhere; }
 .drop > .icon { width: 1.75rem; height: 1.75rem; color: var(--accent); }
