@@ -149,13 +149,13 @@ Follows [DESIGN.md](../DESIGN.md): one task per screen, one main action, plain w
 
 ## 8. Measurement
 
-Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no-connection`, `--schema-file`, `--score-sql`). **Measured on 2027-01-01** ([results](../analysis/local-models-no-connection.md)): of 34 simple questions Light got 10 and Standard 9 right, of 36 complex ones neither got any, and both numbers are the same connected without views. No set lost a right answer without a connection.
+Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no-connection`, `--schema-file`, `--score-sql`). **Measured on 2027-01-01** ([results](../analysis/local-models-no-connection.md)): of 34 simple questions Light got 10 and Standard 9 right, of 36 complex ones neither got any, and both numbers are the same connected without views. No PostgreSQL set lost a right answer without a connection.
 
 - The harness (`samples/model_test.py`) gets `--no-connection`: same question sets, workspaces without a connection, schema from the sample's DDL file, the same dictionary, description and diagram uploads.
 - The app returns SQL with `not_run`. The **harness** runs it against the sample database, as the read-only account `dbsc_ro` itself, in a read-only transaction with a statement time limit and the row limit of a run, and scores it with the same comparer. Only SQL that the guard accepted is run. A database error counts as "Database error".
 - A connected run of the same commit is made beside it. With `--record-prompts` both ways, the prompts must be equal except for the blocks of database views; no model is needed for this.
 - **Done means:** the numbers of both runs are written in `docs/analysis/`, and the screen states them. Where the file mode is more than 2 right answers below the connected run in a set, the cause is found and fixed first.
-- SQL Server has no question set: its reader is checked by comparing the file's model with a live read of the sample.
+- SQL Server: its reader is checked by comparing the file's model with a live read of the sample. The 12 `shop` questions are measured on it too (2027-01-01, [results](../analysis/local-models-no-connection.md#sql-server)): connected without views Light 4 and Standard 3 right, without a connection 3 and 3.
 
 ## 9. The hosted demo
 

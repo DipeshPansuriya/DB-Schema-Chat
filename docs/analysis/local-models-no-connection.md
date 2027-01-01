@@ -4,7 +4,7 @@ Measured on 2027-01-01, as [ADR 0006](../adr/0006-workspace-without-connection.m
 
 ## Result
 
-**Taking the connection away cost no right answers in any set, with either model.** Both ways are weak: about 10 of 34 simple questions right, none of 36 complex ones.
+**PostgreSQL: taking the connection away cost no right answers in any set, with either model.** On [SQL Server](#sql-server) Light lost one of 12. Both ways are weak: about 10 of 34 simple questions right, none of 36 complex ones.
 
 Light is `qwen2.5-coder:1.5b`, Standard is `qwen3.5:2b-q4_K_M`. "Connected" is without saved views, because a workspace from a file cannot save them.
 
@@ -64,7 +64,26 @@ The failures are the same in both modes, so they are not caused by the missing c
 - The hard run without a connection was made at commit `0318c6d`, the other runs at `51d7368`. The commits between change packages and the Word file reader, not prompts or the guard, and the model wrote the same SQL for all 72 hard answers.
 - The repair step after a database error exists only with a connection. It was off in all runs, so this comparison says nothing about it.
 - The connected numbers here have no saved views. Earlier published runs had them.
-- **SQL Server is not measured:** it has no question set. Comparing its file reader with a live read was not repeated for this note.
+- SQL Server is in its [own part](#sql-server). Comparing its file reader with a live read was not repeated for this note.
+
+## SQL Server
+
+The 12 `shop` questions on the SQL Server sample, with the schema file `samples/schema-only/shop-sqlserver.schema.sql` for the mode without a connection.
+
+| Set | Model | Mode | Right | Wrong rows | Database error | Blocked | Other |
+|---|---|---|---|---|---|---|---|
+| `shop-sqlserver` (12) | Light | connected | 4 | 2 | 1 | 5 | 0 |
+| `shop-sqlserver` (12) | Light | no connection | 3 | 2 | 2 | 5 | 0 |
+| `shop-sqlserver` (12) | Standard | connected | 3 | 2 | 6 | 1 | 0 |
+| `shop-sqlserver` (12) | Standard | no connection | 3 | 0 | 5 | 3 | 1 no usable answer |
+
+**What it means.** Both models are weak on SQL Server with or without a connection: 3 or 4 right of 12. Without a connection Light lost one right answer (Q8): it added `LIMIT`, which SQL Server does not have, so the guard blocked it; Standard got the same three questions right in both modes. All of Light's blocked answers, in both modes, are `LIMIT`.
+
+Without a connection, 3 of the 7 Light drafts and 3 of the 8 Standard drafts that the guard accepted gave the right rows.
+
+**How it was run.** `./model-test.command qwen25coder-15b qwen35-2b --set shop-sqlserver --max-output 512 --commit 3795330`, once with `--no-views` and once with `--no-connection`, with the same settings as above. The set `shop-sqlserver` is new in the test (commit `aa1ea3e`) and is not part of `--set all`. SQL Server has no read-only transaction, so the test runs a draft signed in as the read-only account, which may only `SELECT`, in a transaction that is rolled back, with the same time and row limit. All 11 reference queries score "right" through this step.
+
+**Not measured.** There is no large (`bigshop`) sample for SQL Server, so nothing like the easy and hard sets. The prompts of the two modes were not compared again; they differ by the view `v_order_total` and the table comments, and which of the two changed Light's Q8 answer was not isolated. One run per model and mode.
 
 ## Files
 
@@ -74,3 +93,5 @@ The failures are the same in both modes, so they are not caused by the missing c
 | No connection, all sets | [local-models-run-20270101-082549-noconn-all-o512.md](local-models-run-20270101-082549-noconn-all-o512.md) |
 | Connected, full hard set | [local-models-run-20270101-083814-bigshop-hard-o512.md](local-models-run-20270101-083814-bigshop-hard-o512.md) |
 | No connection, full hard set | [local-models-run-20270101-085556-noconn-bigshop-hard-o512.md](local-models-run-20270101-085556-noconn-bigshop-hard-o512.md) |
+| SQL Server, connected | [local-models-run-20270101-104440-shop-sqlserver-o512.md](local-models-run-20270101-104440-shop-sqlserver-o512.md) |
+| SQL Server, no connection | [local-models-run-20270101-104600-noconn-shop-sqlserver-o512.md](local-models-run-20270101-104600-noconn-shop-sqlserver-o512.md) |
