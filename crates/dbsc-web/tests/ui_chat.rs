@@ -78,3 +78,30 @@ fn the_table_list_scrolls_in_its_box_and_not_sideways() {
     assert!(matches(r"\.choice-list \{[^}]*max-height: 50dvh[^}]*overflow-y: auto", APP_CSS));
     assert!(matches(r"\.choice-list \.check > span \{[^}]*min-width: 0[^}]*overflow-wrap: anywhere", APP_CSS));
 }
+
+#[test]
+fn thumbs_send_the_rating_and_keep_its_state() {
+    let body = function("thumbs");
+    assert!(body.contains("/workspaces/${id}/conversations/${conversationId}/messages/${answer.messageId}/rating"));
+    assert!(body.contains("'PUT'"));
+    // A second press takes it back.
+    assert!(body.contains("rating === value ? null : value"));
+    // What came back with the chat is shown as pressed, and a screen reader hears the state and the words.
+    assert!(body.contains("answer.rating"));
+    assert!(body.contains("ariaPressed"));
+    assert!(body.contains("role: 'status'"));
+    for words in [
+        "'Was this useful?'",
+        "'Good'",
+        "'Not good'",
+        "'Marked good.'",
+        "'Marked not good.'",
+        "'Rating removed.'",
+        "To get this answer again without the AI, press This is correct.",
+        "Edit the SQL, or ask in other words.",
+        "'Not saved. Try again.'",
+    ] {
+        assert!(body.contains(words), "{words}");
+    }
+    assert!(matches(r"\.rate button\[aria-pressed=true\] \{", APP_CSS));
+}
