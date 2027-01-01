@@ -578,8 +578,11 @@ async fn the_list_says_why_a_saved_query_no_longer_passes() {
     app.db.state.lock().unwrap().refused_word = Some("{from}");
     assert_eq!(list(&client, id).await[0]["problem"], Value::Null);
     assert_eq!(executed(&app).len(), runs);
-    // Without a connection there is nothing to check against.
+    // Without a connection the stored schema is checked against (ADR 0006, section 3); without one, nothing is.
     app.store.connect().unwrap().execute("DELETE FROM connections WHERE workspace_id=?1", [id]).unwrap();
+    app.db.state.lock().unwrap().verdicts.push_back(Rejection::new("No."));
+    assert_eq!(list(&client, id).await[0]["problem"], "No.");
+    app.store.connect().unwrap().execute("DELETE FROM catalog WHERE workspace_id=?1", [id]).unwrap();
     app.db.state.lock().unwrap().verdicts.push_back(Rejection::new("No."));
     assert_eq!(list(&client, id).await[0]["problem"], Value::Null);
 }

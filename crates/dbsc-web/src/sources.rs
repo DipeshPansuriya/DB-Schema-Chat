@@ -128,12 +128,6 @@ pub(crate) fn has_catalog(app: &App, wid: i64) -> Result<bool, Fail> {
     Ok(found.is_some())
 }
 
-/// The stored schema came from a schema file, not from a read of a database.
-pub(crate) fn from_file(app: &App, wid: i64) -> Result<bool, Fail> {
-    let sql = "SELECT 1 FROM catalog WHERE workspace_id=?1 AND source='file'";
-    Ok(app.store.connect()?.query_row(sql, [wid], |_| Ok(())).optional()?.is_some())
-}
-
 /// Drops from `doc` every table and column the catalog does not have.
 pub(crate) fn narrow(doc: &mut KnowledgeModel, catalog: &KnowledgeModel) {
     doc.tables.retain_mut(|table| {

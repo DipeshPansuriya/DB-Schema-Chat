@@ -201,7 +201,7 @@ Rules: name `v_` and 1 to 40 of `a-z 0-9 _`, not the name of a table or column o
 
 - `schemaSource` on the workspace routes is `file` or `database` (a read of a database, also after the connection was removed). It, `dialect`, `schemaFile` and `schemaReadAt` are left out while no schema is stored; `schemaFile` only for a file.
 - `ask` with no connection and a stored schema answers `status` `not_run`: `sql` passed the same check as always, `explanation` says what it reads, `columns` and `rows` are empty, `ms` 0. Nothing is run. The history line has the verdict `not_run`. Without a connection and without a schema: 422 `NO_CONNECTION`.
-- `POST run`, `POST examples` and `PUT views` need a connection (422 `NO_CONNECTION`). Questions saved while there was a connection stay and are answered as `not_run`. Their list gives a `problem` against a schema from a file; once a connection is removed, and until a file is given, it gives none.
+- `POST run`, `POST examples` and `PUT views` need a connection (422 `NO_CONNECTION`). Questions saved while there was a connection stay and are answered as `not_run`. Their list gives a `problem` against the stored schema, from a file or as last read from the database, in its dialect.
 - Saving a connection deletes the schema from the file. After `introspect`, `differences` is there when the read changed the stored schema: `{tablesGone, tablesNew, columnsGone, columnsNew, typesChanged: [{column, was, now}], joinsGone: [{from, to}]}`, names as `schema.table.column`, at most 50 in each list.
 
 ## Cloud models

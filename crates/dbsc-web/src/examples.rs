@@ -235,8 +235,8 @@ pub(crate) async fn save(State(app): State<Shared>, Owned { user, wid, session }
     Ok((StatusCode::CREATED, Json(body)).into_response())
 }
 
-/// Each with why it would be refused today: the guard only, nothing is run. No reason without a schema, or once the
-/// connection the schema was read with is gone.
+/// Each with why it would be refused today: the guard only, nothing is run. No reason without a schema. Without a
+/// connection the stored schema is checked against, in its own dialect.
 pub(crate) async fn list(State(app): State<Shared>, Owned { user, wid, .. }: Owned) -> Reply {
     let _listing = app.lists.claim(user).ok_or_else(|| {
         let message = "Too many requests for the saved questions at once. Try again in a moment.";
@@ -248,9 +248,7 @@ pub(crate) async fn list(State(app): State<Shared>, Owned { user, wid, .. }: Own
     let all = rows(&app.store.connect()?, wid)?;
     // A workspace with no schema yet has nothing to check against either.
     let check = match connection::database_of(&app, wid)? {
-        Some(database)
-            if sources::has_catalog(&app, wid)? && (connection::is_saved(&app, wid)? || sources::from_file(&app, wid)?) =>
-        {
+        Some(database) if sources::has_catalog(&app, wid)? => {
             let catalog = sources::catalog(&app, wid)?;
             let (_, doc) = sources::load(&app, wid)?;
             Some((database, ask::allowed_objects(&app, wid, &doc, &catalog)?))

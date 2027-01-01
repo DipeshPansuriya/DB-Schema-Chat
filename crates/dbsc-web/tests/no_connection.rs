@@ -413,6 +413,22 @@ async fn a_saved_question_is_shown_and_not_run_after_the_connection_is_removed()
     assert!(list[0]["problem"].is_string(), "{list}");
 }
 
+// ADR 0006, section 3: without a connection the saved list is checked against the stored schema, also one that was
+// read from a database.
+#[tokio::test]
+async fn the_saved_list_is_checked_against_the_schema_once_the_connection_is_removed() {
+    let app = TestApp::new();
+    let (client, wid) = app.connected("owner@example.com").await;
+    app.db.state.lock().unwrap().allow_sql = true;
+    let saved = json!({ "question": "How many orders?", "sql": SQL });
+    client.post(&format!("/api/workspaces/{wid}/examples"), &saved).await.ok();
+    assert_eq!(client.delete(&format!("/api/workspaces/{wid}/connection")).await.status, 204);
+
+    app.db.state.lock().unwrap().allow_sql = false;
+    let list = client.get(&format!("/api/workspaces/{wid}/examples")).await.ok();
+    assert!(list[0]["problem"].is_string(), "{list}");
+}
+
 #[tokio::test]
 async fn a_connection_is_not_removed_while_a_question_runs() {
     let app = TestApp::new();
