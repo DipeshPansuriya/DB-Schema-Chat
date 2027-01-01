@@ -11,7 +11,19 @@ function sqlInWords(sql, doc) {
   }
 }
 
-function sqlRead(sql, doc) {
+// The column pairs of the joins of a statement that can be read and named fully, for the answer map (answermap.js):
+// one [left, right] for each `=` of each ON, an end being { schema, name, column }. Else null. Whether the rest of the
+// statement can be put in words does not matter here.
+function sqlJoinPairs(sql, doc) {
+  try {
+    const read = sql.length > longestNamedSql ? null : sqlRead(sql, doc, true);
+    return Array.isArray(read) ? read : null;
+  } catch {
+    return null;
+  }
+}
+
+function sqlRead(sql, doc, pairsOnly) {
   const unread = () => { throw new Error('not read'); };
   const tokens = sqlNames(sqlTokens(sql));
   // A text that is left open hides what follows it.
@@ -342,6 +354,10 @@ function sqlRead(sql, doc) {
         || Math.max(a.source, b.source) !== i + 1 || a.source === b.source) unread();
     });
   });
+  if (pairsOnly) {
+    const end = ({ source, name }) => ({ schema: tables[source].item.schema, name: tables[source].item.name, column: name });
+    return joins.flatMap(on => (on.t === 'and' ? on.kids : [on]).map(c => c.kids.map(end)));
+  }
 
   // ---- the words ----
   const label = column => {
