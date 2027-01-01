@@ -201,3 +201,9 @@ fn a_press_on_home_sends_only_when_the_line_on_screen_still_holds() {
     // No line on screen yet: the words go to Chat unsent.
     assert_eq!(pressed("ai = local; await askFromHome(7, 'q', '', screen);"), r#"[[7,"q",false]]"#);
 }
+
+#[test]
+fn until_the_line_is_there_a_press_on_home_sends_nothing() {
+    // Not told at first, and again not told from the moment another workspace is chosen.
+    has(&["let told = false;", "[told, goes.textContent] = [false, ''];"]);
+}
