@@ -66,7 +66,8 @@ fn a_card_says_the_next_step() {
 fn a_prepared_demo_card_offers_no_delete_and_says_why() {
     has(&[
         "const keptForDemo = 'This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again.';",
-        "w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove",
+        // The reason stands behind the "!" of the card.
+        "w.canDelete === false ? info(keptForDemo) : remove",
     ]);
 }
 
@@ -77,18 +78,38 @@ fn home_uses_only_what_the_api_already_gives() {
 }
 
 #[test]
-fn a_question_picked_on_home_goes_to_the_question_box_and_only_run_again_sends_it() {
+fn a_question_asked_on_home_is_sent_once_and_a_recent_one_only_opens() {
     has(&[
         // A recent question opens its chat; without a number its words go to the box.
         "el('a', { href: `#/w/${w.id}/ask?chat=${c.id}` }, ...words)",
         "askInChat(w.id, c.title)",
+        // Typed, picked from the tiles, or "Run again": sent, and a second press while leaving sends nothing more.
+        "once(() => askInChat(chosen.id, words, true))",
+        "once(() => askInChat(open.id, text, true))",
         "askInChat(q.workspace.id, q.question, true)",
-        "askInChat(open.id, text)",
+        "if (sent) return;",
+        "if (!words) return input.focus();",
         // The hook of Chat: nothing is sent unless asked for, and the question never goes into the address.
         "function askInChat(id, question, send = false) {",
         "const address = `#/w/${id}/ask`;",
         "if (next.send) send.requestSubmit();",
     ]);
+}
+
+#[test]
+fn the_ask_box_is_named_and_asks_the_workspace_that_is_chosen() {
+    has(&[
+        "input.setAttribute('aria-labelledby', 'h-ask');",
+        "ariaLabel: 'Workspace to ask'",
+        "if (where) where.value = String(open.id);",
+        // A workspace from a file gives no numbers, and the box says so.
+        "note.hidden = !fromFile(chosen);",
+    ]);
+}
+
+#[test]
+fn a_card_offers_ask_and_your_tables_and_a_card_for_a_new_workspace_ends_the_grid() {
+    has(&["`#/w/${w.id}/review`", "`${next} in ${w.name}`", "el('li', { className: 'new-card' }"]);
 }
 
 #[test]
@@ -108,10 +129,9 @@ fn home_takes_its_colours_from_the_variables() {
     assert!(!css.contains('#') && !css.contains("rgb(") && !css.contains("px;"), "a value outside the variables");
 }
 
-// As on the sample: the buttons of the "All set" line stand at its right end, and every row is one line.
 #[test]
-fn the_all_set_line_and_the_workspace_rows_follow_the_sample() {
-    assert!(APP_CSS.contains(".page.home .allset p { max-width: none; }"));
+fn the_next_step_line_and_the_cards_say_the_state_in_plain_words() {
+    assert!(APP_CSS.contains(".page.home .nextline p { max-width: none; }"));
     has(&[
         "shortBadge('From a file', 'From a file, no database')",
         "shortBadge('Not read yet', 'Connected, tables not read yet', 'warn')",

@@ -24,12 +24,12 @@ function timeWords(at, now) {
 
 // ---- first steps state ----
 // Read from what the app holds now; nothing of it is stored.
-// `open`: the ready workspace to ask in; else `next`: the one that still needs its database. `last`: the one visited last.
+// `ready`: the ones that can be asked. `open`: the one of them to ask in; else `next`: the one that still needs its database. `last`: the one visited last.
 function homeState(list, last, demo) {
   const ready = list.filter(w => hasSchema(w) && !w.unread);
   const open = (demo && ready.find(w => w.name === 'Shop demo')) || ready.find(w => String(w.id) === last)
     || ready.find(w => w.hasConnection) || ready[0];
-  return { open, next: open ? undefined : list.find(w => w.unread) ?? list[0] };
+  return { open, next: open ? undefined : list.find(w => w.unread) ?? list[0], ready };
 }
 
 // The workspace the Chat and Your tables links take: the one in the address, else the last visited, else the one
@@ -73,28 +73,74 @@ function guideSample(kind, status) {
   return make;
 }
 
-// The top of Home: the three steps while no workspace is ready, and one line with the one filled button once there is a
-// workspace. `own` is the "Add my own database" button, which workspaces() gives its form.
-function firstSteps({ list, own }) {
-  const { open, next } = homeState(list, localStorage.getItem('dbsc-workspace'), hosted);
+// The main thing on Home: one box that asks the chosen workspace, and questions to start with. `ready`: the workspaces
+// that can be asked; `open`: the one chosen at first. `read`: what guideRead() gives, for the saved questions.
+function askBox(ready, open, read) {
+  let chosen = open;
+  let sent = false;
+  // A second press while the screen is leaving sends nothing more.
+  const once = run => {
+    if (sent) return;
+    sent = true;
+    run();
+  };
+  const input = el('input', { type: 'text', maxLength: 2000, autocomplete: 'off', enterKeyHint: 'send', placeholder: 'Type a question, then press Enter' });
+  input.setAttribute('aria-labelledby', 'h-ask');
+  const where = ready.length > 1 && el('select', { ariaLabel: 'Workspace to ask' }, ...ready.map(w => el('option', { value: w.id }, w.name)));
+  if (where) where.value = String(open.id);
+  const send = el('button', { type: 'submit', className: 'primary' }, icon('send'), el('span', {}, 'Ask'));
+  const asking = el('form', { className: 'askform' }, where || el('span', { className: 'where', title: open.name }, open.name), input, send);
+  asking.addEventListener('submit', event => {
+    event.preventDefault();
+    const words = input.value.trim();
+    if (!words) return input.focus();
+    once(() => askInChat(chosen.id, words, true));
+  });
+  const note = el('p', { className: 'muted small', hidden: !fromFile(open) }, 'Tables from a file: you get the SQL, not the numbers.');
+  const tiles = el('div', { className: 'asks', role: 'group', ariaLabel: 'Questions to start with' });
+  // Checked questions first, then ones made from the tables, as in an empty chat. What cannot be read is left out.
+  const showStarters = async open => {
+    tiles.replaceChildren();
+    const { saved } = await read;
+    const { doc } = await api('GET', `/workspaces/${open.id}/knowledge`);
+    // Another workspace was chosen meanwhile.
+    if (open !== chosen) return;
+    const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
+    const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
+    tiles.replaceChildren(...texts.map(text => button(text, 'chip', 'chat', () => once(() => askInChat(open.id, text, true)))));
+  };
+  showStarters(open).catch(() => {});
+  if (where) where.addEventListener('change', () => {
+    chosen = ready.find(w => String(w.id) === where.value);
+    note.hidden = !fromFile(chosen);
+    showStarters(chosen).catch(() => {});
+  });
+  const box = el('section', { className: 'askbox' }, homeTitle(), asking, note, tiles);
+  box.setAttribute('aria-labelledby', 'h-ask');
+  return box;
+}
+
+const homeTitle = () => el('div', { className: 'hero' }, el('h1', { id: 'h-ask' }, 'Ask your data a question'),
+  info('Type it in plain words. You get the answer, and you can see how it was worked out.'));
+
+// The top of Home: the ask box once a workspace is ready; until then the three steps and the next one. `own` is the
+// "Add my own database" button, which workspaces() gives its form.
+function firstSteps({ list, own, read }) {
+  const { open, next, ready } = homeState(list, localStorage.getItem('dbsc-workspace'), hosted);
+  if (open) return askBox(ready, open, read);
   const status = el('div', { role: 'status' });
-  const steps = !open && stepList([null, null, null], 0, [false, false, false]);
-  const go = (text, href) => el('a', { className: 'btn primary', href }, text);
+  const steps = stepList([null, null, null], 0, [false, false, false]);
+  const block = (...parts) => el('section', { className: 'askbox' }, homeTitle(), steps, ...parts, status);
   if (!list.length) {
     // A demo makes no sample, so the person's own database is the one step.
     own.className = hosted ? 'primary big' : 'big';
-    return el('div', {}, steps,
-      el('div', { className: 'start' }, hosted ? null : guideSample('primary big', status), own,
-        !hosted && el('p', { className: 'muted small' }, 'The sample shop has made-up tables and no rows, so you see the SQL but no numbers.')),
-      status);
+    return block(el('div', { className: 'start' }, hosted ? null : guideSample('primary big', status), own),
+      !hosted && el('p', { className: 'muted small' }, 'The sample shop has made-up tables and no rows, so you see the SQL but no numbers.'));
   }
-  own.className = 'ghost';
-  const line = open
-    ? [el('p', {}, el('strong', {}, 'All set: ask a question.'), ' ',
-      el('span', { className: 'muted small' }, open.hasConnection ? 'Database added, tables read.' : 'Tables added from a file.')),
-    go(`Ask a question in ${open.name}`, `#/w/${open.id}/ask`)]
-    : [el('p', {}, el('strong', {}, next.unread ? 'Next: read your tables.' : 'Next: add your database.'), ' ',
+  own.className = '';
+  return block(el('div', { className: 'nextline' },
+    el('p', {}, el('strong', {}, next.unread ? 'Next: read your tables.' : 'Next: add your database.'), ' ',
       el('span', { className: 'muted small' }, next.name)),
-    go(next.unread ? 'Read the tables' : 'Add the database', `#/w/${next.id}/connect`)];
-  return el('div', {}, steps, el('div', { className: 'allset' }, ...line, hosted ? null : guideSample('ghost', status), own), status);
+    el('a', { className: 'btn primary', href: `#/w/${next.id}/connect` }, next.unread ? 'Read the tables' : 'Add the database'),
+    hosted ? null : guideSample('', status), own));
 }

@@ -45,8 +45,8 @@ function shortBadge(words, full, tone) {
   return node;
 }
 
-// One compact row of a workspace: name, tables, last question, state, next step, and Delete as a quiet button.
-function spaceRow(w, last) {
+// The card of one workspace: name, state, tables and last question, and what can be done with it.
+function spaceCard(w, last) {
   const usable = hasSchema(w) && !w.unread;
   const state = isSample(w) ? badge('Sample')
     : fromFile(w) ? shortBadge('From a file', 'From a file, no database')
@@ -57,14 +57,25 @@ function spaceRow(w, last) {
   remove.ariaLabel = `Delete workspace ${w.name}`;
   remove.title = remove.ariaLabel;
   const next = !hasSchema(w) ? 'Next: add the database' : w.unread ? 'Next: read the tables' : 'Ask a question';
+  const href = `#/w/${w.id}/${usable ? 'ask' : 'connect'}`;
+  // The whole upper part is pressed with a mouse or a finger; the keyboard takes the button under it.
   return el('li', {},
-    el('a', { className: 'space', href: `#/w/${w.id}/${usable ? 'ask' : 'connect'}` },
+    el('a', { className: 'space', href, tabIndex: -1 },
       el('h3', { title: w.name }, w.name),
-      el('span', { className: 'muted small' }, count),
-      last,
-      state,
-      el('span', { className: 'go', title: next }, next)),
-    w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove);
+      el('span', { className: 'facts-line' }, state, el('span', { className: 'muted small' }, count)),
+      last),
+    el('div', { className: 'doing' },
+      el('a', { className: 'btn go', href, ariaLabel: `${next} in ${w.name}` }, next),
+      usable && el('a', { className: 'tables', href: `#/w/${w.id}/review`, ariaLabel: `Your tables in ${w.name}` }, 'Your tables'),
+      w.canDelete === false ? info(keptForDemo) : remove));
+}
+
+// The last card: the two ways to one more workspace, and the name field that opens in place.
+function newCard(own, box) {
+  const status = el('div', { role: 'status' });
+  own.className = '';
+  return el('li', { className: 'new-card' }, el('h3', {}, 'New workspace'),
+    el('div', { className: 'new-ways' }, own, hosted ? null : guideSample('', status)), box, status);
 }
 
 // A box of the right column: its rows come when they are read, `none` when there are none.
@@ -110,31 +121,30 @@ async function workspaces(view) {
   own.setAttribute('aria-controls', box.id);
   own.setAttribute('aria-expanded', 'false');
 
+  // Read after the screen is drawn; what cannot be read is left out.
+  const read = guideRead(list, path => api('GET', path));
   view.classList.add('home');
-  view.append(
-    el('div', { className: 'hero' }, el('h1', {}, 'Ask your data a question'),
-      el('p', { className: 'muted' }, 'Type it in plain words. You get the answer, and you can see how it was worked out.')),
-    firstSteps({ list, own }), box);
+  const top = firstSteps({ list, own, read });
+  view.append(top);
   if (!list.length) {
-    view.append(el('p', { className: 'empty' }, hosted ? 'You have no workspaces yet.'
-      : 'You have no workspaces yet. Press "Try the sample shop" to see one.'));
+    // The first visit: the steps have the window to themselves, and the name field opens under the buttons.
+    top.classList.add('first');
+    top.append(box);
     return;
   }
 
   const { open } = homeState(list, localStorage.getItem('dbsc-workspace'), hosted);
+  // With the next step still at the top, the two ways to a workspace stand there.
+  if (!open) top.append(box);
   const lasts = new Map(list.map(w => [w.id, el('span', { className: 'last muted small' }, hasSchema(w) ? '' : 'No questions yet')]));
   const noAi = el('p', { className: 'muted', hidden: true });
-  const chips = el('div', { className: 'chips' });
-  const trying = el('section', { hidden: true }, el('h2', { id: 'h-try' }, open ? `Try asking in ${open.name}` : ''), chips);
-  trying.setAttribute('aria-labelledby', 'h-try');
   const [recentBox, fillRecent] = sideList('h-recent', 'Recent questions', 'No questions yet.');
   const [savedBox, fillSaved] = sideList('h-saved', 'Saved questions', 'Nothing saved yet.');
   const spaces = el('section', {}, el('h2', { id: 'h-spaces' }, 'Your workspaces'),
-    el('ul', { className: 'spaces' }, ...list.map(w => spaceRow(w, lasts.get(w.id)))));
+    el('ul', { className: 'spaces' }, ...list.map(w => spaceCard(w, lasts.get(w.id))), open ? newCard(own, box) : null));
   spaces.setAttribute('aria-labelledby', 'h-spaces');
-  view.append(noAi, el('div', { className: 'cols2' }, el('div', {}, spaces, trying), el('div', {}, recentBox, savedBox)));
+  view.append(noAi, el('div', { className: 'cols2' }, spaces, el('div', { className: 'lists' }, recentBox, savedBox)));
 
-  // The rest is read after the screen is drawn; what cannot be read is left out.
   if (!hosted) {
     api('GET', '/ai').then(ai => {
       if (ai.selected || cloudOf(ai).on) return;
@@ -142,11 +152,15 @@ async function workspaces(view) {
       noAi.hidden = false;
     }).catch(() => {});
   }
-  guideRead(list, path => api('GET', path)).then(async ({ recent, saved }) => {
+  read.then(({ recent, saved }) => {
     for (const [id, last] of lasts) {
       const chat = recent.find(c => c.workspace.id === id);
-      last.textContent = chat ? `Last question: ${chat.title}` : 'No questions yet';
-      last.title = last.textContent;
+      if (!chat) {
+        last.textContent = 'No questions yet';
+        continue;
+      }
+      const asked = `Last question: ${chat.title}`;
+      last.replaceChildren(el('span', { className: 'q', title: asked }, asked), el('span', {}, timeWords(chat.lastAt, new Date())));
     }
     fillRecent(recent.slice(0, 5).map(c => {
       const w = c.workspace;
@@ -159,15 +173,8 @@ async function workspaces(view) {
       return el('li', {}, link);
     }));
     fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
-      el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, ` ${q.workspace.name}`)),
-      askLink(q.workspace.id, { ariaLabel: `Run again: ${q.question}` }, () => askInChat(q.workspace.id, q.question, true), 'Run again'))));
-    if (!open) return;
-    // Checked questions first, then ones made from the tables, as in an empty chat.
-    const { doc } = await api('GET', `/workspaces/${open.id}/knowledge`);
-    const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
-    const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
-    chips.replaceChildren(...texts.map(text => button(text, 'chip', null, () => askInChat(open.id, text))));
-    trying.hidden = !texts.length;
+      el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, q.workspace.name)),
+      askLink(q.workspace.id, { className: 'btn', ariaLabel: `Run again: ${q.question}` }, () => askInChat(q.workspace.id, q.question, true), 'Run again'))));
   }).catch(() => {});
 }
 

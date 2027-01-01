@@ -269,16 +269,15 @@ fn home_reads_the_chats_and_saved_questions_of_workspaces_with_tables_one_at_a_t
 }
 
 #[test]
-fn the_three_steps_give_way_to_one_line_when_a_workspace_is_ready() {
+fn the_three_steps_give_way_to_the_ask_box_when_a_workspace_is_ready() {
     for text in [
         "stepList([null, null, null], 0, [false, false, false])",
-        "'All set: ask a question.'",
-        "`Ask a question in ${open.name}`",
+        "if (open) return askBox(ready, open, read);",
         "homeState(list, localStorage.getItem('dbsc-workspace'), hosted)",
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
-    assert!(APP_CSS.contains(".allset"));
+    assert!(!APP_JS.contains("All set") && !APP_CSS.contains(".allset"));
 }
 
 #[test]
