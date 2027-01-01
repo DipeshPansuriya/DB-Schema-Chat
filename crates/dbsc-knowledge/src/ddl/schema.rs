@@ -983,13 +983,26 @@ impl Reader {
     }
 }
 
-/// The size in round brackets, without spaces; `Some(None)` when there is none, `None` when it is not one.
+/// Characters a type size has at most.
+const MAX_SIZE: usize = 32;
+
+/// The size in round brackets, without spaces; `Some(None)` when there is none or it is not a size (numbers and plain
+/// words, such as `max` or `Point`, with commas between), `None` when it is too long to be read at all.
 fn size(words: &mut Words) -> Option<Option<String>> {
     if words.token() != Some(&Token::LParen) {
         return Some(None);
     }
     let inside = words.brackets()?;
-    (inside.len() <= 8).then(|| Some(inside.iter().map(Token::to_string).collect()))
+    let part = |token: &Token| match token {
+        Token::Number(digits, false) => digits.bytes().all(|b| b.is_ascii_digit()),
+        Token::Word(word) => word.quote_style.is_none() && word.value.bytes().all(|b| b.is_ascii_alphanumeric()),
+        _ => false,
+    };
+    (inside.len() <= 8).then(|| {
+        let written: String = inside.iter().map(Token::to_string).collect();
+        let listed = inside.iter().enumerate().all(|(i, token)| if i % 2 == 0 { part(token) } else { *token == Token::Comma });
+        (listed && written.len() <= MAX_SIZE).then_some(written)
+    })
 }
 
 /// `float(p)` up to 24 is `real`, in both databases.

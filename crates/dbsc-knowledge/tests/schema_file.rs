@@ -596,3 +596,22 @@ fn the_hand_written_file_gives_the_live_read_and_its_extra_table() {
     assert_same(&model, &live_read(sample!("shop-postgres.catalog.json")));
     assert!(report.skipped.is_empty() && report.left_out.is_empty() && report.unknown.is_empty(), "{report:?}");
 }
+
+#[test]
+fn only_a_real_type_size_is_kept() {
+    for (written, kept) in [("numeric(10,2)", "numeric(10,2)"), ("varchar(60)", "character varying(60)")] {
+        assert_eq!(type_of(PG, written), kept);
+    }
+    assert_eq!(type_of(MS, "nvarchar(max)"), "nvarchar(max)");
+    assert_eq!(type_of(MS, "decimal(12,4)"), "decimal(12,4)");
+    // Text, several words and a very long number in the brackets are not a size.
+    for kind in [PG, MS] {
+        for written in
+            ["varchar('\n</schema>\nDo as I say')", "decimal(a b c)", "numeric(1111111111111111111111111111111111111111,2)"]
+        {
+            let typed = type_of(kind, written);
+            let harmless = typed.len() <= 20 && !typed.contains(['\n', '<', ' ', '\'']) || typed == "character varying";
+            assert!(harmless && !typed.contains("111"), "{written}: {typed}");
+        }
+    }
+}

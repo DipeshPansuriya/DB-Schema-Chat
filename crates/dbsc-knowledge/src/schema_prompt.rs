@@ -447,7 +447,7 @@ fn render_view(view: &ViewInfo, meanings: bool) -> String {
         text.push_str(&format!("  {}", clean(&column.name)));
         if !column.type_name.is_empty() {
             text.push(' ');
-            text.push_str(&clean(&column.type_name));
+            text.push_str(&clean_type(&column.type_name));
         }
         if meanings && !column.meaning.is_empty() {
             text.push_str(" -- ");
@@ -576,7 +576,8 @@ fn render(doc: &KnowledgeModel, table: &TableInfo, trim: Option<Trim>) -> String
     text.push('\n');
     for column in table.columns.iter().filter(|c| !c.excluded) {
         let id = format!("{name}.{}", column.name);
-        text.push_str(&format!("  {} {}{}", column.name, column.type_name, if column.pk { " pk" } else { "" }));
+        let (type_name, key) = (clean_type(&column.type_name), if column.pk { " pk" } else { "" });
+        text.push_str(&format!("  {} {type_name}{key}", column.name));
         let mut joins: Vec<_> = doc.joins.iter().filter(|j| j.from == id).collect();
         joins.sort_by(|a, b| ordinal(&a.to, &b.to));
         for join in joins.iter().filter(|j| !hidden(doc, &j.to)) {
@@ -618,6 +619,14 @@ fn table_of(column_id: &str) -> &str {
 }
 
 /// Uploaded text must not be able to close a block or start a new line, by any control or line separator character.
+/// Characters of a type name that reach a prompt: two quoted names of the usual length and a size.
+const MAX_TYPE: usize = 150;
+
+/// A type name as it goes into a prompt, whether it was read from a database or from a file.
+fn clean_type(type_name: &str) -> String {
+    clean(type_name).chars().take(MAX_TYPE).collect()
+}
+
 fn clean(value: &str) -> String {
     value.replace(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'), " ").replace('<', "‹")
 }
