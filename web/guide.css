@@ -41,7 +41,7 @@
 /* One line each, cut with dots; the title holds the whole text. */
 .space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .space .last { flex: 1 1 100%; }
-.space .go { color: var(--accent); font-weight: 600; }
+.space .go { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--accent); font-weight: 600; }
 .spaces li > button { flex: none; width: var(--tap); padding: 0; margin-right: var(--s1); }
 .home .spaces li > p.muted { flex: 1 1 100%; max-width: none; margin: 0; padding: 0 var(--s4) var(--s2); font-size: var(--fs-s); }
 .home .chips { margin-bottom: 0; }
@@ -57,7 +57,7 @@
 @media (min-width: 64rem) {
   .cols2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   /* The delete button stands after the link: its room comes off the last column, so that the others are the sample's. */
-  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.5rem; padding-right: 0; }
+  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 7.5rem 11rem; padding-right: 0; }
   .space > * { justify-self: start; }
 }
 @media (max-width: 40rem) {

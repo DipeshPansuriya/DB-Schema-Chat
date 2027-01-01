@@ -217,7 +217,10 @@ fn a_workspace_row_of_home_is_one_line_with_the_full_words_in_its_title() {
         css.contains(".space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }")
     );
     // The columns of the sample, although the delete button takes a part of the row.
-    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.5rem;"));
+    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 7.5rem 11rem;"));
+    // The next step is one line too, also the longest one: "Next: add the database".
+    assert!(css.contains(".space .go { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;"));
+    has(&["el('span', { className: 'go', title: next }, next)"]);
 }
 
 #[test]

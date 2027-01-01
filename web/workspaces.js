@@ -46,13 +46,14 @@ function spaceRow(w, last) {
   const remove = button('', 'ghost', 'trash', () => deleteBox(w, remove, () => afterDelete(w.name)));
   remove.ariaLabel = `Delete workspace ${w.name}`;
   remove.title = remove.ariaLabel;
+  const next = !hasSchema(w) ? 'Next: add the database' : w.unread ? 'Next: read the tables' : 'Ask a question';
   return el('li', {},
     el('a', { className: 'space', href: `#/w/${w.id}/${usable ? 'ask' : 'connect'}` },
       el('h3', { title: w.name }, w.name),
       el('span', { className: 'muted small' }, count),
       last,
       state,
-      el('span', { className: 'go' }, !hasSchema(w) ? 'Next: add the database' : w.unread ? 'Next: read the tables' : 'Ask a question')),
+      el('span', { className: 'go', title: next }, next)),
     w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove);
 }
 
