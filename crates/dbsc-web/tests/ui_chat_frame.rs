@@ -72,11 +72,11 @@ fn the_chat_has_three_columns_and_the_whole_width() {
     assert!(matches(r"\.page\.chat \{[^}]*max-width: none", APP_CSS));
     assert!(!APP_CSS.contains("max-width: 56rem; padding-bottom: 0"));
     assert!(matches(r"\.chatwrap \{ grid-template-columns: 13\.75rem minmax\(0, 1fr\) minmax\(20rem, 26%\)", APP_CSS));
-    assert!(matches(r"@media \(max-width: 66rem\) \{\s*\.chatwrap \{ grid-template-columns: minmax\(0, 1fr\)", APP_CSS));
-    has(&["const DOCK_WIDE = '(min-width: 80rem)';", "const CHATS_FOLD = '(max-width: 66rem)';"]);
+    assert!(matches(r"@container page \(max-width: 66rem\) \{\s*\.chatwrap \{ grid-template-columns: minmax\(0, 1fr\)", APP_CSS));
+    has(&["const DOCK_WIDE = '(min-width: 72rem)';", "const CHATS_FOLD = '(max-width: 66rem)';"]);
 }
 
-/// 3.5: one panel; a drawer below 80rem that gives the focus back, and a keyboard way to an older answer.
+/// 3.5: one panel; a drawer below a page of 72rem that gives the focus back, and a keyboard way to an older answer.
 #[test]
 fn the_details_of_the_selected_answer_are_placed_in_one_panel() {
     let body = part("function answerPanel(", "async function ask(");

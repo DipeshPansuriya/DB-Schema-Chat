@@ -1,5 +1,6 @@
 // ---- shell ----
-// The top bar (Home, Chat, Your tables, More), its bottom form on a phone, the look switches and the three steps.
+// The menu at the left (every place), the bar of a phone (Home, Chat, Your tables, More), the look switches and the three
+// steps.
 
 // A choice of the look: theme.js applies it before the first paint. '' is the default, and then nothing is stored.
 function lookSwitch(label, attr, choices, store) {
@@ -28,7 +29,8 @@ const styleSwitch = () => lookSwitch('Style', 'style', [['', 'Calm'], ['friendly
 const appearanceCard = () => card('Appearance',
   el('div', { className: 'look' }, el('span', {}, 'Style'), styleSwitch(), el('span', {}, 'Theme'), themeSwitch()));
 
-const brand = () => el('a', { className: 'brand', href: '#/workspaces' }, el('span', { className: 'mark' }, icon('logo')), 'DB Schema Chat');
+const brand = () => el('a', { className: 'brand', href: '#/workspaces', title: 'DB Schema Chat' },
+  el('span', { className: 'mark' }, icon('logo')), el('span', { className: 'brand-name' }, 'DB Schema Chat'));
 
 const tabs = {
   ask: ['Chat', 'chat', ask], review: ['Your tables', 'schema', review], upload: ['Files', 'upload', upload],
@@ -43,24 +45,68 @@ function place(href, title, glyph, current) {
   return link;
 }
 
-// "More" of the screen that is drawn. It closes on Escape, on a press outside, and with the next screen.
-const menuState = { outside: () => {}, key: () => {}, width: () => {} };
+// "More" of the screen that is drawn (a phone). It closes on Escape, on a press outside, and with the next screen.
+const menuState = { outside: () => {}, key: () => {} };
 document.addEventListener('pointerdown', event => menuState.outside(event.target));
 document.addEventListener('keydown', event => menuState.key(event));
-// From this width the bar has room for Database, Saved and History; below it they are under "More".
-const wideBar = matchMedia('(min-width: 80rem)');
-wideBar.addEventListener('change', () => menuState.width());
 
-// `current` marks "More"; `currentNarrow` marks it only while the bar is narrow.
-function moreMenu(current, currentNarrow, ...entries) {
+// ---- menu width ----
+// The side menu shows names ('open') or icons only ('rail'): as the person chose, else by the width of the window.
+const menuWide = matchMedia('(min-width: 90rem)');
+const menuStored = () => {
+  const value = localStorage.getItem('dbsc-menu');
+  return value === 'open' || value === 'rail' ? value : null;
+};
+const menuShown = () => menuStored() ?? (menuWide.matches ? 'open' : 'rail');
+const menuToggle = button('', 'ghost side-toggle', 'panel', () => {
+  localStorage.setItem('dbsc-menu', menuShown() === 'open' ? 'rail' : 'open');
+  applyMenu();
+});
+menuToggle.ariaLabel = 'Menu names';
+function applyMenu() {
+  const shown = menuShown();
+  document.documentElement.dataset.menu = shown;
+  menuToggle.setAttribute('aria-expanded', String(shown === 'open'));
+  menuToggle.title = shown === 'open' ? 'Show icons only' : 'Show names';
+}
+menuWide.addEventListener('change', applyMenu);
+applyMenu();
+// ---- end of menu width ----
+
+// The width of the page beside the menu, asked like a media query: what the "@container page" rules of the style
+// sheets see. `query` is '(min-width: 72rem)' or '(max-width: 66rem)'.
+function pageQuery(query) {
+  const [, bound, rems] = /(min|max)-width: ([\d.]+)rem/.exec(query);
+  const holds = () => {
+    const limit = Number(rems) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return bound === 'min' ? main.clientWidth >= limit : main.clientWidth <= limit;
+  };
+  const watching = new Map();
+  return {
+    get matches() { return holds(); },
+    addEventListener(type, run) {
+      let last = holds();
+      const observer = new ResizeObserver(() => requestAnimationFrame(() => {
+        if (holds() === last) return;
+        last = !last;
+        run();
+      }));
+      observer.observe(main);
+      watching.set(run, observer);
+    },
+    removeEventListener(type, run) { watching.get(run)?.disconnect(); },
+  };
+}
+
+// Where the line about the cloud stands: outside the menu, so that a narrow menu cannot hide it.
+const cloudSlot = document.getElementById('cloud');
+
+// `current` marks "More".
+function moreMenu(current, ...entries) {
   const panel = el('div', { id: 'more-menu', className: 'menu' }, ...entries);
   const opener = button('More', 'more-button', 'more', () => setOpen(panel.hidden));
   opener.setAttribute('aria-controls', panel.id);
-  menuState.width = () => {
-    if (current && !(currentNarrow && wideBar.matches)) opener.setAttribute('aria-current', 'true');
-    else opener.removeAttribute('aria-current');
-  };
-  menuState.width();
+  if (current) opener.setAttribute('aria-current', 'true');
   const box = el('div', { className: 'more' }, opener, panel);
   const setOpen = open => {
     panel.hidden = !open;
@@ -100,43 +146,60 @@ async function topBar(id, tab, page) {
       .map(async w => { w.unread = (await connectionOf(w.id, w).catch(() => null))?.schemaRead === false; }));
   }
   const chosen = barWorkspace(list, id, last, hosted);
-  const signout = button('Sign out', 'ghost small', null, async () => {
-    if (!mayLeave()) return;
-    editState.unsaved = null;
-    // Also when the call fails (the app is stopped): this page keeps no key.
-    await api('POST', '/auth/logout').catch(() => {});
-    localStorage.removeItem('dbsc-key');
-    location.hash = '#/login';
-  });
+  // Twice on the page: in the side menu and under "More" of a phone. One of the two is shown.
+  const account = extra => {
+    const signout = button('', 'ghost small', 'out', async () => {
+      if (!mayLeave()) return;
+      editState.unsaved = null;
+      // Also when the call fails (the app is stopped): this page keeps no key.
+      await api('POST', '/auth/logout').catch(() => {});
+      localStorage.removeItem('dbsc-key');
+      location.hash = '#/login';
+    });
+    signout.append(el('span', {}, 'Sign out'));
+    signout.title = 'Sign out';
+    return el('div', { className: `account${extra}` }, el('span', { className: 'email', title: me.email }, me.email), signout);
+  };
   const line = el('p', { className: 'cloudline', role: 'status', hidden: true });
-  // Not waited for: the bar is drawn at once, and a screen says for itself when the app does not answer.
+  // Not waited for: the menu is drawn at once, and a screen says for itself when the app does not answer.
   cloudLineState.redraw = () => cloudLine(line, id).catch(() => {});
   cloudLineState.redraw();
   const to = key => (chosen ? `#/w/${chosen}/${key}` : '#/workspaces');
+  const home = !id && page !== 'admin' && page !== 'settings';
+  const settingsHere = tab === 'settings' || page === 'settings';
+  const settingsAt = chosen ? to('settings') : '#/settings';
+
+  // The side menu: every place, one press away.
+  const item = (href, title, glyph, current) => Object.assign(place(href, title, glyph, current), { title });
+  const of = key => item(to(key), tabs[key][0], tabs[key][1], key === tab);
+  const group = (name, ...links) => el('div', { className: 'side-group', role: 'group', ariaLabel: name },
+    el('p', { className: 'side-head', ariaHidden: 'true' }, name), ...links);
+  const sideNav = el('nav', { className: 'side-nav', ariaLabel: 'Main' },
+    el('div', { className: 'side-group' },
+      item('#/workspaces', 'Home', 'home', home),
+      item(to('ask'), 'Chat', 'chat', tab === 'ask')),
+    group('Your data', item(to('review'), 'Your tables', 'schema', tab === 'review'), of('connect'), of('upload')),
+    group('Kept', of('saved'), of('history')),
+    el('div', { className: 'side-group side-end' },
+      of('ai'),
+      item(settingsAt, 'Settings', 'settings', settingsHere),
+      item('#/admin', 'Admin', 'admin', page === 'admin')));
+
+  // A phone: the places that are not in the bar are under "More".
   const inMore = chosen ? ['upload', 'connect', 'saved', 'history', 'ai', 'settings'] : [];
-  // On a wide window these stand in the bar (shell.css), and "More" keeps the rest.
-  const inBar = ['connect', 'saved', 'history'];
-  const bar = inBar.map(key => {
-    const link = place(to(key), tabs[key][0], tabs[key][1], key === tab);
-    link.className = 'wide-only';
-    return link;
-  });
   const entries = [
-    ...inMore.map(key => Object.assign(place(`#/w/${chosen}/${key}`, tabs[key][0], null, key === tab),
-      inBar.includes(key) ? { className: 'narrow-only' } : {})),
+    ...inMore.map(key => place(to(key), tabs[key][0], null, key === tab)),
     !chosen && place('#/settings', 'Settings', null, page === 'settings'),
     place('#/admin', 'Admin', null, page === 'admin'),
-    el('div', { className: 'account' }, el('span', { className: 'email', title: me.email }, me.email), signout),
+    account(''),
   ].filter(Boolean);
-  const home = !id && page !== 'admin' && page !== 'settings';
-  side.replaceChildren(brand(),
+  cloudSlot.replaceChildren(line);
+  side.replaceChildren(el('div', { className: 'side-top' }, brand(), menuToggle), sideNav, account(' side-account'),
     el('nav', { className: 'nav', ariaLabel: 'Main' },
       place('#/workspaces', 'Home', 'home', home),
       place(to('ask'), 'Chat', 'chat', tab === 'ask'),
       place(to('review'), 'Your tables', 'schema', tab === 'review'),
-      ...bar,
-      moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), inBar.includes(tab), ...entries)),
-    line);
+      moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), ...entries)));
   return me;
 }
 

@@ -61,7 +61,7 @@ Top bar, from left: brand, Home, Chat, Your tables, More. The workspace is named
 
 - Chat and Your tables need a workspace. Take the one in the address, else the last one visited (a number kept in the browser), else the only one. With none, they go to Home.
 - Without a workspace, More shows Settings (Appearance only), Admin and Sign out.
-- The line that says questions go to a cloud (`web/shell.js:46-49`) stays visible in the top bar, also on a phone. It is a privacy promise, so it never goes into a menu.
+- The line that says questions go to a cloud (`web/shell.js:46-49`) stays visible at the top of every page, also on a phone. It is a privacy promise, so it never goes into a menu.
 - The demo notice stays above the screen, one line.
 - "Home" is today's `#/workspaces`. No address changes, so old links still work.
 
@@ -455,7 +455,11 @@ Frozen: `lib.rs`, `core.js`, `popup.js`, `shell.js`, `main.js`, `app.css`, `shel
 
 ### The shell
 
-- Bar: `.topbar` (id `side`), `.brand`, `.mark`, `.nav`, `.more`, `.more-button`, `.menu`, `.account`, `.email`, `.cloudline`. The bar has no workspace box.
+- Menu: `.topbar` (id `side`). Above 52rem it stands at the left: `.side-top` (`.brand`, `.mark`, `.brand-name`, `.side-toggle`), `.side-nav` with `.side-group`, `.side-head`, `.side-end`, then `.account.side-account` (`.email`, Sign out). Groups: Home, Chat; "Your data": Your tables, Database, Files; "Kept": Saved, History; at the bottom AI setup, Settings, Admin.
+- Width: `--side` is 13.5rem, or 3.5rem with icons only (`:root[data-menu=rail]`). `data-menu` is `open` or `rail`: the stored choice `dbsc-menu`, else open from 90rem.
+- Phone (52rem and below): unchanged, `.nav`, `.more`, `.more-button`, `.menu` as the bottom bar.
+- Cloud line: `.cloudline` in `#cloud`, between the menu and `#view`; on a wide window it is sticky at the top and `--bar-h` is its height (else 0).
+- The page: `#view` is the container `page`. A rule about the room of a screen asks `@container page (...)`, a script `pageQuery('(min-width: 72rem)')`. Viewport media queries remain for the phone forms.
 - Workspace: `workspaceLine(workspace)` gives the line "Workspace: NAME (change)"; `titleRow(title, workspace)` gives the title with that line beside it, and `head()` takes it in place of the words: `head(titleRow('Your tables', workspace), lead)`. `workspace` is what `GET /workspaces/{id}` answers. Lane B calls it on Chat, lane D on Your tables, lane E on Database, Files, Saved, History, Settings and AI setup of a workspace. Lane A needs none.
 - Page: `#view` holds `.page`; Chat adds `.chat`. The page uses the whole width; `.page.chat` still has its old limit in `chat.css`.
 - Titles: `head(title, lead, ...actions)` gives `.page-head`.
@@ -463,7 +467,6 @@ Frozen: `lib.rs`, `core.js`, `popup.js`, `shell.js`, `main.js`, `app.css`, `shel
 - Appearance: `appearanceCard()`, already placed on Settings and on `#/settings`.
 - Buttons: `primary` (one a screen), none (outlined), `ghost` (the samples' "quiet"), `small`, `chip`.
 - Icons in `core.js`: `home`, `chat`, `schema`, `more`, `plug`, `upload`, `history`, `settings`, `chip`, `logo`, `copy`, `edit`, `pin`, `up`, `down`, `close`, `trash`, `search`, `chevron`, `download`, `chart`, `panel`, `external`, `info`, `play`, `send`, `plus`, `check`, `alert`, `out`, `admin`.
-- Phone: the bar moves to the bottom at 52rem and below, as in the samples.
 
 ### Tests
 
@@ -475,7 +478,7 @@ Frozen: `lib.rs`, `core.js`, `popup.js`, `shell.js`, `main.js`, `app.css`, `shel
 | `ui_answer.rs`, `ui_results.rs`, `ui_superset.rs`, `ui_answermap.rs` | lane C |
 | `ui_tables.rs`, `ui_map.rs`, `ui_map_helpers.rs`, `ui_diagram.rs` | lane D |
 | `ui_rest.rs` | lane E |
-| `ui_popup.rs` | the shared popup parts, the wide bar |
+| `ui_popup.rs` | the shared popup parts, the side menu |
 
 ### Shared popup parts
 

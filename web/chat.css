@@ -107,7 +107,7 @@ button.starter-tile:hover { border-color: var(--accent); background: var(--accen
   .example-result[data-view] > .scroll { display: block; }
   .example .links [role=group] { display: none; }
 }
-@media (min-width: 80rem) {
+@container page (min-width: 72rem) {
   .chatwrap { grid-template-columns: 13.75rem minmax(0, 1fr) minmax(20rem, 26%); }
   .details-panel.docked { display: block; position: sticky; inset: var(--bar-h) auto auto; align-self: start; width: auto; height: calc(100dvh - var(--bar-h)); max-height: none; margin: 0; border-left: 1px solid var(--line); box-shadow: none; }
   .details-panel.docked > form { min-height: calc(var(--tap) + var(--s3)); }
@@ -126,15 +126,15 @@ button.starter-tile:hover { border-color: var(--accent); background: var(--accen
   article:hover .show-details, .show-details:focus-visible { opacity: 1; }
   article.selected .show-details:not(:focus-visible) { opacity: 0; pointer-events: none; }
 }
-@media (min-width: 100rem) {
+@container page (min-width: 100rem) {
   /* A very wide window: whole chat names, and more room beside the answer. */
   .chatwrap { grid-template-columns: 18rem minmax(0, 1fr) minmax(24rem, 28%); }
   .chatwrap:has(.panel-none:not([hidden])) { grid-template-columns: 18rem minmax(0, 1fr); }
 }
-@media (max-width: 79.98rem) {
+@container page (max-width: 71.98rem) {
   article:has([data-open=details]:not(.show-details)) .show-details { display: none; }
 }
-@media (max-width: 66rem) {
+@container page (max-width: 66rem) {
   .chatwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .chats { position: static; height: auto; border: 0; border-bottom: 1px solid var(--line); }
   .chats > summary { display: flex; gap: var(--s2); align-items: center; min-height: 2.5rem; font-weight: 600; cursor: pointer; }

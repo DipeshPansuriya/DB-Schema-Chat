@@ -9,15 +9,19 @@ The files are one script, not modules: a name is unique across them, and each en
 
 ## Look
 
-Two styles share one layout and the same words: **Calm** (the default, teal accent) and **Friendly** (berry accent, rounder corners and buttons, heavier headings, slightly larger text). Every colour, space, corner, shadow and font is a CSS variable at the top of `app.css`; screen files use the variables (`web/app.css:4-72`). Spacing is compact, with larger buttons and fields on touch or at 40rem and below (`web/app.css:73-76`). There is no roomy density. Pages use the whole width of the window; running text is held to about 75 characters a line (`web/shell.css:26-28`).
+Two styles share one layout and the same words: **Calm** (the default, teal accent) and **Friendly** (berry accent, rounder corners and buttons, heavier headings, slightly larger text). Every colour, space, corner, shadow and font is a CSS variable at the top of `app.css`; screen files use the variables (`web/app.css:4-72`). Spacing is compact, with larger buttons and fields on touch or at 40rem and below (`web/app.css:73-76`). There is no roomy density. Pages use the whole width of the window; running text is held to about 75 characters a line.
 
-Colours use `light-dark()`: the theme follows the system unless a person chose Light or Dark. **Settings**, card **Appearance**, has "Style" (Calm, Friendly) and "Theme" (Auto, Light, Dark). A choice applies at once, is kept in this browser only (`dbsc-style`, `dbsc-theme`) and is put on before the first paint by `theme.js` (`web/shell.js:4-29`). The sign-in screen has the theme switch only. With no workspace, More > Settings shows only what needs no workspace, Appearance among it. Focus is always visible; motion stops under `prefers-reduced-motion`. Icons are a few line paths drawn in `core.js`; Your tables has its own few (`web/review.js:57-72`).
+Colours use `light-dark()`: the theme follows the system unless a person chose Light or Dark. **Settings**, card **Appearance**, has "Style" (Calm, Friendly) and "Theme" (Auto, Light, Dark). A choice applies at once, is kept in this browser only (`dbsc-style`, `dbsc-theme`) and is put on before the first paint by `theme.js` (`web/shell.js:4-29`). The sign-in screen has the theme switch only. With no workspace, Settings shows only what needs no workspace, Appearance among it. Focus is always visible; motion stops under `prefers-reduced-motion`. Icons are a few line paths drawn in `core.js`; Your tables has its own few (`web/review.js:57-72`).
 
 ## Shell
 
-A top bar: the brand, then **Home**, **Chat**, **Your tables** and **More** (`web/shell.js:133-138`). From 80rem **Database**, **Saved** and **History** also stand in the bar (`web/shell.js:117-123`, `web/shell.css:13-15`). At 52rem and below the four places move to a bar at the bottom of the window and the brand stays at the top (`web/shell.css:57`). More holds Files, AI setup and Settings (of the workspace), Database, Saved and History while the bar has no room for them, then Admin, the signed-in email and Sign out. It closes on Escape, on a press outside, when the focus leaves it and on a change of screen (`web/shell.js:55-81`). Chat and Your tables use the workspace in the address, else the last one visited, else the one Home would ask in or the one that needs its next step; with no workspace they go to Home (`web/guide.js:37-42`). With no workspace chosen, More shows Settings, Admin and Sign out.
+Above 52rem a menu stands at the left, as high as the window, and every place is one press away: **Home**, **Chat**; "Your data": **Your tables**, **Database**, **Files**; "Kept": **Saved**, **History**; at the bottom **AI setup**, **Settings**, **Admin**, then the signed-in email and **Sign out** (`topBar` in `web/shell.js`). Admin is there for every account, since it also holds your own password and deleted workspaces. The button beside the name narrows the menu to icons only (13.5rem or 3.5rem); the names stay for screen readers and show under the pointer. The choice is kept in this browser (`dbsc-menu`, `open` or `rail`); with none, names show from 90rem and icons below it. Opened on a smaller window it pushes the page, and screens arrange themselves by the width of the page (`@container page`), not of the window.
 
-The bar has no workspace box. The workspace is named by the page title, "Workspace: NAME (change)", and "(change)" goes to Home (`web/shell.js:84-86`). While the cloud is on, a line in the bar says where questions go; on a phone it has its own row and is not put into a menu (see "Cloud model screens"). The three steps, **Add your database**, **Check your tables**, **Ask a question**, stand on Home while no workspace is ready, and in the chat of a workspace that has no chat yet.
+At 52rem and below nothing of this changes the phone: the brand stays at the top, and a bar at the bottom holds **Home**, **Chat**, **Your tables** and **More** (Files, Database, Saved, History, AI setup and Settings of the workspace, then Admin, the email and Sign out). More closes on Escape, on a press outside, when the focus leaves it and on a change of screen.
+
+A screen that needs a workspace uses the one in the address, else the last one visited, else the one Home would ask in or the one that needs its next step; with no workspace it goes to Home (`web/guide.js`).
+
+The menu has no workspace box. The workspace is named by the page title, "Workspace: NAME (change)", and "(change)" goes to Home (`web/shell.js:84-86`). While the cloud is on, a line at the top of the page says where questions go; it is outside the menu, so a narrow menu cannot hide it (see "Cloud model screens"). The three steps, **Add your database**, **Check your tables**, **Ask a question**, stand on Home while no workspace is ready, and in the chat of a workspace that has no chat yet.
 
 | Screen | Shows | Main action |
 |---|---|---|
@@ -92,7 +96,7 @@ The delete button on a card of Home, "Delete" on a row of "My workspaces", or "D
 
 ## Chat screen
 
-Three columns from 80rem: earlier chats, the conversation, and "About this answer" (the third is not shown while there is no answer). Below 80rem the third is a drawer (from the bottom at 52rem and below); Escape closes it. At 66rem and below the chats fold out from one line, "Earlier chats" (`web/chat.js:1-4`, `web/chat.css:109-149`).
+Three columns from a page of 72rem (the width beside the menu): earlier chats, the conversation, and "About this answer" (the third is not shown while there is no answer). Below that the third is a drawer (from the bottom at 52rem and below); Escape closes it. On a page of 66rem and below the chats fold out from one line, "Earlier chats" (`web/chat.js:1-4`, `web/chat.css:109-149`).
 
 - **Chat list:** "New chat", then Pinned and Recent. Each row has Rename and Pin (`web/chats.js:19-33`). The title of the conversation is the chat's name, or "New chat", with the workspace line. `#/w/{id}/ask?chat={number}` opens that chat.
 - **Conversation:** once there is something to read it stands at the foot of its column, so the newest answer is by the question box (`web/chat.js:312-316`). A reopened chat says "Earlier chat.", with "!" for why its rows are not there.
@@ -173,7 +177,7 @@ On the card, from top:
 4. The explanation, one line.
 5. A draft that is not run: its SQL, the "Not run" note, "Copy SQL" and "Add my database".
 6. Where the card has no rows and the database can give them: the button "Show the result" (`web/answer.js:330-360`).
-7. "See what was assumed" (drafts with assumptions), "Details and SQL" (below 80rem), and two thumbs.
+7. "See what was assumed" (drafts with assumptions), "Details and SQL" (while there is no side panel), and two thumbs.
 8. For a cloud answer: "Sent to {Provider}, {model}: {in} tokens in, {out} out", with the cost when reported.
 
 "About this answer" says it in words first and folds the SQL:
@@ -295,7 +299,7 @@ Only for a workspace filled from a schema file (in public mode the first account
 
 - The places are named "Your tables", "Files" and "Database".
 - After the first read of a schema: "Start asking" and "Next: add files that explain the data (optional)".
-- In a narrow window the four places of the bar stand at the bottom (see "Shell").
+- On a phone the four places stand at the bottom (see "Shell").
 - Public mode: the sign-in card shows one line of the demo notice with "More", which opens the whole notice; after sign-in one line shows, "Demo for sample data only. Type nothing private. Check dates in answers." with "More" (`web/core.js:24-25`, `web/workspaces.js:31`).
 
 # More help for the user (built)

@@ -126,12 +126,19 @@ dialog.yt-sheet { width: 100%; max-width: 100%; height: 100dvh; max-height: 100d
 .yt-sheet-top { position: sticky; top: 0; z-index: 1; padding: var(--s2) var(--s3); background: var(--surface); border-bottom: 1px solid var(--line); }
 .yt-sheet .yt-scroll { overflow: visible; }
 
-@media (min-width: 85rem) {
+@container page (min-width: 85rem) {
   .yt-split { grid-template-columns: minmax(0, 1.75fr) minmax(30rem, 1fr); }
   .yt-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (min-width: 110rem) {
+@container page (min-width: 110rem) {
   .yt-cards.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* A menu opened on a small window leaves the cards one column. */
+@media (min-width: 60.02rem) {
+  @container page (max-width: 56rem) {
+    .yt-split { grid-template-columns: minmax(0, 1fr) minmax(20rem, 23rem); }
+    .yt-cards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+  }
 }
 @media (max-width: 60rem) {
   .page.yt { height: auto; min-height: 0; }

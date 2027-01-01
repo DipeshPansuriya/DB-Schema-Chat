@@ -19,7 +19,7 @@ button.answer-assumed { display: flex; margin: var(--s1) 0 0 calc(-1 * var(--s3)
 .results-tabslot, .results-tabs { display: contents; }
 .results-tabs button[aria-selected="true"] { background: var(--sunken); color: var(--text); font-weight: 700; }
 /* A row with the Details button alone: from 80rem Details is beside the conversation and the row would be empty. */
-@media (min-width: 80rem) { .links.links-open { display: none; } }
+@container page (min-width: 72rem) { .links.links-open { display: none; } }
 .answer-add { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); font-size: var(--fs-s); }
 
 /* Details. */

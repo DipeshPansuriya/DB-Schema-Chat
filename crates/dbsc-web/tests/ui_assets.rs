@@ -243,10 +243,9 @@ fn the_example_env_file_names_no_provider_key() {
 
 #[test]
 fn a_password_is_kept_nowhere_in_the_browser() {
-    // The browser stores the theme, the style, the number of the last workspace and the sign-in key only.
+    // The browser stores the theme, the style, the width of the menu, the number of the last workspace and the sign-in key only.
     for call in Regex::new(r"localStorage\.setItem\([^;]*;").unwrap().find_iter(APP_JS) {
-        let known =
-            r"'dbsc-theme', value\)|'dbsc-style', value\)|'dbsc-workspace', String\(Number\(id\)\)\)|'dbsc-key', .*\.key\);";
+        let known = r"'dbsc-menu', menuShown\(\) === 'open' \? 'rail' : 'open'\)|'dbsc-theme', value\)|'dbsc-style', value\)|'dbsc-workspace', String\(Number\(id\)\)\)|'dbsc-key', .*\.key\);";
         assert!(matches(known, call.as_str()), "{}", call.as_str());
     }
     assert!(!APP_JS.contains("sessionStorage"));

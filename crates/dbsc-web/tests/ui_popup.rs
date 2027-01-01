@@ -1,4 +1,4 @@
-//! The shared popup parts (web/popup.js, docs/NEW-LOOK.md 9) and the wide top bar. The parts are run with `node` over a
+//! The shared popup parts (web/popup.js, docs/NEW-LOOK.md 9) and the side menu. The parts are run with `node` over a
 //! small stand-in for the page, because what matters is what they do; so these tests need `node` on the PATH.
 
 #[path = "common/screen.rs"]
@@ -7,7 +7,7 @@ mod screen;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use dbsc_web::{APP_CSS, APP_JS};
+use dbsc_web::APP_CSS;
 use screen::{has, matches, part};
 use serde_json::{Value, json};
 
@@ -258,17 +258,37 @@ fn a_message_goes_into_the_open_dialog_and_outlives_it() {
 }
 
 #[test]
-fn a_wide_bar_shows_database_saved_and_history() {
+fn a_wide_window_has_a_side_menu_with_every_place() {
     has(&[
-        "const inBar = ['connect', 'saved', 'history'];",
-        "link.className = 'wide-only';",
-        "className: 'narrow-only'",
-        "matchMedia('(min-width: 80rem)')",
+        "const sideNav = el('nav', { className: 'side-nav', ariaLabel: 'Main' },",
+        "item('#/workspaces', 'Home', 'home', home),",
+        "item(to('ask'), 'Chat', 'chat', tab === 'ask')),",
+        "group('Your data', item(to('review'), 'Your tables', 'schema', tab === 'review'), of('connect'), of('upload')),",
+        "group('Kept', of('saved'), of('history')),",
+        "of('ai'),",
+        "item(settingsAt, 'Settings', 'settings', settingsHere),",
+        "item('#/admin', 'Admin', 'admin', page === 'admin')));",
+        "account(' side-account')",
     ]);
-    assert!(APP_CSS.contains(".nav > a.wide-only { display: none; }"));
+    // The side menu from 52rem up, the bar of four places below it; never both.
     assert!(matches(
-        r"@media \(min-width: 80rem\) \{\s*\.nav > a\.wide-only \{ display: flex; \}\s*\.menu > a\.narrow-only \{ display: none; \}",
+        r"@media \(max-width: 52rem\) \{[\s\S]*?\.side-toggle, \.side-nav, \.side-account \{ display: none; \}",
         APP_CSS
     ));
-    assert!(APP_JS.contains("moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab)"));
+    assert!(matches(r"@media \(min-width: 52\.02rem\) \{[\s\S]*?\.topbar > \.nav \{ display: none; \}", APP_CSS));
+}
+
+/// Labels or icons: remembered in the browser, and only these two words are read back.
+#[test]
+fn the_side_menu_collapses_and_remembers_it() {
+    has(&[
+        "return value === 'open' || value === 'rail' ? value : null;",
+        "matchMedia('(min-width: 90rem)')",
+        "localStorage.setItem('dbsc-menu',",
+        "setAttribute('aria-expanded', String(shown === 'open'))",
+        "ariaLabel = 'Menu names'",
+    ]);
+    // The line about the cloud is outside the menu, so a narrow menu cannot hide it.
+    has(&["cloudSlot.replaceChildren(line)"]);
+    assert!(APP_CSS.contains(":root[data-menu=rail] { --side: 3.5rem; }"));
 }

@@ -1,4 +1,4 @@
-/* The frame around every screen: top bar (bottom bar on a phone), page, the three steps, notices. */
+/* The frame around every screen: menu at the left (top and bottom bar on a phone), page, the three steps, notices. */
 #shell { display: flex; flex-direction: column; min-height: 100dvh; }
 .topbar { position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: 0 var(--s4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); font-weight: 700; color: var(--text); text-decoration: none; }
@@ -9,20 +9,17 @@
 .nav [aria-current]:hover { background: var(--nav-on); color: var(--nav-on-text); }
 .more-button .icon { stroke-width: 3.5; }
 .more { position: relative; }
-.nav > a.wide-only { display: none; }
-@media (min-width: 80rem) {
-  .nav > a.wide-only { display: flex; }
-  .menu > a.narrow-only { display: none; }
-}
 .menu { position: absolute; top: 100%; left: 0; z-index: 10; display: grid; min-width: 12rem; max-height: calc(100dvh - 2 * var(--bar-h)); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s2); box-shadow: var(--shadow); }
 .menu > a { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--text); text-decoration: none; font-weight: 500; white-space: nowrap; }
 .menu > a:hover { background: var(--sunken); }
 .account { display: grid; gap: var(--s1); margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
-.account button { justify-content: flex-start; }
+.account button { justify-content: flex-start; gap: var(--s2); }
+.menu .account .icon { display: none; }
 .email { max-width: 16rem; padding: 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); color: var(--muted); }
 /* Where questions go, while the cloud is on. */
-.cloudline { flex: 1 1 14rem; min-width: 0; margin: 0; padding: var(--s1) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
-#view { flex: 1; min-width: 0; outline: 0; }
+.cloudline { min-width: 0; margin: 0; padding: var(--s1) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
+/* The rules of a screen that depend on its room ask the width of the page ("@container page"), not of the window. */
+#view { flex: 1; min-width: 0; outline: 0; container: page / inline-size; }
 .page { max-width: none; padding: var(--s4) var(--s4) var(--s5); }
 /* Running text stays readable; tables, lists and cards take the width. */
 .page p:not([class]), .page p.muted, .page p.lead { max-width: 75ch; }
@@ -53,6 +50,42 @@ p.small { font-size: var(--fs-s); }
   .short-notice { padding-block: 0; }
   .short-notice > summary { min-height: var(--tap); align-content: center; }
 }
+/* The menu at the left: full height, every place with its name, or icons only (the `rail`, shell.js). */
+@media (min-width: 52.02rem) {
+  :root { --side: 13.5rem; --bar-h: 0rem; }
+  :root[data-menu=rail] { --side: 3.5rem; }
+  /* The line about the cloud holds the top of the page; what sticks below it starts under it. */
+  :root:has(.cloudline:not([hidden])) { --bar-h: 2.25rem; }
+  body:not(.signed-out) #shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .topbar { grid-area: 1 / 1 / -1 / 2; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--s1); height: 100dvh; overflow-y: auto; padding: var(--s3) var(--s2) var(--s2); border-bottom: 0; border-right: 1px solid var(--line); }
+  .topbar > .nav { display: none; }
+  #cloud { grid-area: 1 / 2; position: sticky; top: 0; z-index: 8; }
+  .cloudline { display: flex; align-items: center; min-height: 2.25rem; padding-inline: var(--s4); border-radius: 0; }
+  #view { grid-area: 2 / 2; }
+  body > .toast { left: var(--side); }
+  .side-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); margin-bottom: var(--s2); }
+  .brand { padding-left: var(--s2); white-space: nowrap; }
+  .side-toggle { width: var(--tap); padding: 0; flex: none; color: var(--muted); }
+  .side-nav { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--s4); }
+  .side-group { display: flex; flex-direction: column; gap: 2px; }
+  .side-end { margin-top: auto; }
+  .side-head { margin: 0; padding: 0 var(--s3) var(--s1); font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+  .side-nav a { display: flex; align-items: center; gap: var(--s3); min-height: max(var(--tap), 2.25rem); flex: none; padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .side-nav a:hover { background: var(--sunken); color: var(--text); }
+  .side-nav a[aria-current] { background: var(--nav-on); color: var(--nav-on-text); }
+  .side-account { margin-top: var(--s2); }
+  .side-account button { justify-content: flex-start; min-height: max(var(--tap), 2.25rem); }
+
+  /* Icons only. The names stay for a screen reader, and under the pointer as the title. */
+  :root[data-menu=rail] .topbar { padding-inline: var(--s1); }
+  :root[data-menu=rail] :is(.topbar .brand-name, .side-nav a > span, .side-head, .side-account .email, .side-account button > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-menu=rail] .side-top { flex-direction: column; }
+  :root[data-menu=rail] .brand { justify-content: center; padding: 0; }
+  :root[data-menu=rail] .side-nav { gap: var(--s2); }
+  :root[data-menu=rail] .side-group + .side-group:not(.side-end) { padding-top: var(--s2); border-top: 1px solid var(--line); }
+  :root[data-menu=rail] .side-nav a { justify-content: center; padding: 0; }
+  :root[data-menu=rail] .side-account button { justify-content: center; padding: 0; }
+}
 /* A phone: the four places stand at the bottom, under the thumb. */
 @media (max-width: 52rem) {
   :root { --bottom: 3.75rem; }
@@ -60,11 +93,12 @@ p.small { font-size: var(--fs-s); }
   /* The page and the room under it for the bottom bar are one window, so a short screen does not scroll. */
   body:not(.signed-out) #shell { min-height: calc(100dvh - var(--bottom)); }
   .topbar { position: static; padding-block: var(--s1); }
+  .side-toggle, .side-nav, .side-account { display: none; }
   .nav { position: fixed; inset: auto 0 0 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; background: var(--surface); border-top: 1px solid var(--line); padding: var(--s1); }
   .nav > a, .more-button { flex-direction: column; justify-content: center; gap: 0; width: 100%; min-height: 3.25rem; padding: 0; font-size: var(--fs-s); }
   .menu { left: auto; right: 0; top: auto; bottom: 100%; max-height: calc(100dvh - 8rem); }
   .menu > a { min-height: 2.75rem; font-size: var(--fs-s); }
-  .cloudline { order: 1; flex-basis: 100%; }
+  .cloudline { margin: var(--s1) var(--s4) 0; }
 }
 @media (max-width: 40rem) {
   .page { padding-inline: var(--s3); }

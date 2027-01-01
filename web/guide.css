@@ -92,11 +92,11 @@
 .panel .saved { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 3.25rem; padding-block: var(--s2); }
 .panel .saved .q > span { display: block; }
 .panel .saved a { flex: none; font-size: var(--fs-s); }
-@media (min-width: 64rem) {
+@container page (min-width: 58rem) {
   .cols2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
 /* On a very wide window three larger cards fill the width, so that a few workspaces do not stand in one thin row. */
-@media (min-width: 100rem) {
+@container page (min-width: 100rem) {
   .spaces { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 40rem) {

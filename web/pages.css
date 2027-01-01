@@ -2,7 +2,7 @@
 /* Two columns on a wide screen, as on the samples; one where only one part is shown. */
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s4); align-items: start; }
 .cols > * { min-width: 0; }
-@media (min-width: 64rem) {
+@container page (min-width: 58rem) {
   .cols { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
   .cols:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
 }
@@ -14,7 +14,7 @@
 @media (min-width: 48rem) {
   .board, .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 75rem) {
+@container page (min-width: 75rem) {
   .board, .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .board.unlinked { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -79,7 +79,7 @@ button.choice small { margin-top: var(--s1); font-size: var(--fs-m); }
 .answers { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-l); font-weight: 600; }
 .answers > .icon { color: var(--accent); }
 .rest .card .answers > .badge { font-size: var(--fs-m); }
-@media (min-width: 64rem) {
+@container page (min-width: 58rem) {
   .cols.ai-board { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: stretch; }
   .ai-board .model { padding-block: var(--s4); }
 }

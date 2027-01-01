@@ -12,7 +12,7 @@ async function route() {
   shownHash = location.hash;
   // This only picks the screen: the server checks every call.
   const signedOut = page === 'login';
-  side.hidden = signedOut;
+  side.hidden = cloudSlot.hidden = signedOut;
   document.body.classList.toggle('signed-out', signedOut);
   // Without the key no call can succeed: nothing is asked.
   if (!signedOut && !('dbsc-key' in localStorage)) { location.hash = '#/login'; return; }

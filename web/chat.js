@@ -1,6 +1,6 @@
 // The chat arrangement: earlier chats at the left, the conversation, and "About this answer" at the right. Below 80rem
 // the last is a drawer, and below 66rem the chats fold out from one line.
-const DOCK_WIDE = '(min-width: 80rem)';
+const DOCK_WIDE = '(min-width: 72rem)';
 const CHATS_FOLD = '(max-width: 66rem)';
 
 // For other screens:
@@ -41,9 +41,9 @@ function askInChat(id, question, send = false) {
   else location.hash = address;
 }
 
-// Calls `apply` now and when the window crosses the width; the listener leaves with the screen.
+// Calls `apply` now and when the page crosses the width; the listener leaves with the screen.
 function onWidth(query, node, apply) {
-  const list = matchMedia(query);
+  const list = pageQuery(query);
   const changed = () => (node.isConnected ? apply(list.matches) : list.removeEventListener('change', changed));
   list.addEventListener('change', changed);
   apply(list.matches);
@@ -241,14 +241,14 @@ async function ask(view, id, next) {
   };
   const chats = el('details', { className: 'chats' }, el('summary', {}, icon('chat'), ' Earlier chats'));
   chats.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !matchMedia(CHATS_FOLD).matches) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || !pageQuery(CHATS_FOLD).matches) return;
     chats.open = false;
     chats.querySelector('summary').focus();
   });
   const openChat = number => {
     pick.value = number ? String(number) : '';
     load(true);
-    if (!matchMedia(CHATS_FOLD).matches) return;
+    if (!pageQuery(CHATS_FOLD).matches) return;
     chats.open = false;
     chats.querySelector('summary').focus();
   };

@@ -1,7 +1,7 @@
 'use strict';
 // All database and model text goes in through textContent (createTextNode), never innerHTML.
 const main = document.getElementById('view');
-const side = document.getElementById('side'); // the top bar
+const side = document.getElementById('side'); // the menu (the top bar of a phone)
 
 // Public mode, as the app says: the app runs on a server and is a demo.
 let hosted = false;
