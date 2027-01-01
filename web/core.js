@@ -7,8 +7,8 @@ const side = document.getElementById('side');
 let hosted = false;
 let modeKnown = false;
 // A server takes a schema file from its owner alone.
-let ownerHere = false;
-const takesSchemaFile = () => !hosted || ownerHere;
+const ownerState = { here: false };
+const takesSchemaFile = () => !hosted || ownerState.here;
 async function readMode() {
   const answer = await api('GET', '/auth/registration');
   [hosted, modeKnown] = [answer.public === true, true];

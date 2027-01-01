@@ -27,7 +27,7 @@ const tabs = {
 async function sidebar(id, tab, page) {
   // One after the other: a sign-in that has ended is found by the first call alone.
   const me = await api('GET', '/auth/me');
-  ownerHere = me.isOwner === true;
+  ownerState.here = me.isOwner === true;
   const list = await api('GET', '/workspaces');
   const picker = el('select', { ariaLabel: 'Workspace' },
     el('option', { value: '' }, 'All workspaces'), ...list.map(w => el('option', { value: String(w.id) }, w.name)));
