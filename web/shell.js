@@ -44,15 +44,23 @@ function place(href, title, glyph, current) {
 }
 
 // "More" of the screen that is drawn. It closes on Escape, on a press outside, and with the next screen.
-const menuState = { outside: () => {}, key: () => {} };
+const menuState = { outside: () => {}, key: () => {}, width: () => {} };
 document.addEventListener('pointerdown', event => menuState.outside(event.target));
 document.addEventListener('keydown', event => menuState.key(event));
+// From this width the bar has room for Database, Saved and History; below it they are under "More".
+const wideBar = matchMedia('(min-width: 80rem)');
+wideBar.addEventListener('change', () => menuState.width());
 
-function moreMenu(current, ...entries) {
+// `current` marks "More"; `currentNarrow` marks it only while the bar is narrow.
+function moreMenu(current, currentNarrow, ...entries) {
   const panel = el('div', { id: 'more-menu', className: 'menu' }, ...entries);
   const opener = button('More', 'more-button', 'more', () => setOpen(panel.hidden));
   opener.setAttribute('aria-controls', panel.id);
-  if (current) opener.setAttribute('aria-current', 'true');
+  menuState.width = () => {
+    if (current && !(currentNarrow && wideBar.matches)) opener.setAttribute('aria-current', 'true');
+    else opener.removeAttribute('aria-current');
+  };
+  menuState.width();
   const box = el('div', { className: 'more' }, opener, panel);
   const setOpen = open => {
     panel.hidden = !open;
@@ -106,8 +114,16 @@ async function topBar(id, tab, page) {
   cloudLineState.redraw();
   const to = key => (chosen ? `#/w/${chosen}/${key}` : '#/workspaces');
   const inMore = chosen ? ['upload', 'connect', 'saved', 'history', 'ai', 'settings'] : [];
+  // On a wide window these stand in the bar (shell.css), and "More" keeps the rest.
+  const inBar = ['connect', 'saved', 'history'];
+  const bar = inBar.map(key => {
+    const link = place(to(key), tabs[key][0], tabs[key][1], key === tab);
+    link.className = 'wide-only';
+    return link;
+  });
   const entries = [
-    ...inMore.map(key => place(`#/w/${chosen}/${key}`, tabs[key][0], null, key === tab)),
+    ...inMore.map(key => Object.assign(place(`#/w/${chosen}/${key}`, tabs[key][0], null, key === tab),
+      inBar.includes(key) ? { className: 'narrow-only' } : {})),
     !chosen && place('#/settings', 'Settings', null, page === 'settings'),
     place('#/admin', 'Admin', null, page === 'admin'),
     el('div', { className: 'account' }, el('span', { className: 'email', title: me.email }, me.email), signout),
@@ -118,7 +134,8 @@ async function topBar(id, tab, page) {
       place('#/workspaces', 'Home', 'home', home),
       place(to('ask'), 'Chat', 'chat', tab === 'ask'),
       place(to('review'), 'Your tables', 'schema', tab === 'review'),
-      moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), ...entries)),
+      ...bar,
+      moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), inBar.includes(tab), ...entries)),
     line);
   return me;
 }

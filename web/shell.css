@@ -9,6 +9,11 @@
 .nav [aria-current]:hover { background: var(--nav-on); color: var(--nav-on-text); }
 .more-button .icon { stroke-width: 3.5; }
 .more { position: relative; }
+.nav > a.wide-only { display: none; }
+@media (min-width: 80rem) {
+  .nav > a.wide-only { display: flex; }
+  .menu > a.narrow-only { display: none; }
+}
 .menu { position: absolute; top: 100%; left: 0; z-index: 10; display: grid; min-width: 12rem; max-height: calc(100dvh - 2 * var(--bar-h)); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s2); box-shadow: var(--shadow); }
 .menu > a { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--text); text-decoration: none; font-weight: 500; white-space: nowrap; }
 .menu > a:hover { background: var(--sunken); }
