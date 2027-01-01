@@ -23,7 +23,7 @@ const demoNotice = () => hosted && el('p', { className: 'callout warn notice', r
 
 // Above every screen after sign-in: one line, with the whole notice behind it, so that a phone shows the screen.
 const shortDemoNotice = () => hosted && el('details', { className: 'notice short-notice' },
-  el('summary', {}, 'Demo for sample data only. Type nothing private. ', el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE));
+  el('summary', {}, 'Demo for sample data only. Type nothing private. Check dates in answers. ', el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE));
 
 // The person looking cannot start an engine or add a model: a demo, or an engine on another host.
 const away = ai => hosted || ai.engine.remote === true;

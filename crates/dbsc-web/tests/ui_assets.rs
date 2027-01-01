@@ -894,7 +894,7 @@ fn v10_a_phone_has_a_one_row_menu_and_a_short_demo_notice() {
     has(&[
         "button('Menu', 'small menu', null",
         "menu.setAttribute('aria-expanded', String(open));",
-        "'Demo for sample data only. Type nothing private. '",
+        "'Demo for sample data only. Type nothing private. Check dates in answers. '",
         "el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE)",
     ]);
     // Closed, the side bar of a narrow window is one row; no screen is wider than a small phone.
