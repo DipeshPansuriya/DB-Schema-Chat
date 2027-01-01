@@ -76,7 +76,8 @@ services:
     <<: *common
     image: "${APP_IMAGE:?}"
     user: "10001:10001"
-    depends_on: {db: {condition: service_healthy}, engine: {condition: service_healthy}}
+    # Not on engine: a missing or broken engine must not keep the demo down.
+    depends_on: {db: {condition: service_healthy}}
     environment:
       EngineHost: engine
       EnginePort: "11434"
@@ -88,7 +89,7 @@ services:
       OwnerPassword: "${OwnerPassword:-}"
     volumes: [{type: volume, source: data, target: /data/app, volume: {subpath: app}}]
     tmpfs: ["/tmp:size=64m"]
-    networks: [front, backend]
+    networks: [front, backend, model]
     pids_limit: 200
     mem_limit: 256m
     memswap_limit: 256m
@@ -99,6 +100,8 @@ services:
     <<: *common
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     user: "10002:10002"
+    # Started last: when it cannot start at all, the rest of the demo is already running.
+    depends_on: {relay: {condition: service_healthy}}
     # First to be stopped when the server runs short of memory, and last in line for the processor.
     oom_score_adj: 1000
     cpu_shares: 128
@@ -119,7 +122,7 @@ services:
     tmpfs: ["/tmp:size=8m"]
     # Lists the stored models; it does not load one.
     healthcheck: {test: ["CMD", "ollama", "list"], interval: 30s, timeout: 10s, retries: 5, start_period: 30s}
-    networks: [backend]
+    networks: [model]
     pids_limit: 128
     mem_limit: 1900m
     memswap_limit: 1900m
@@ -165,10 +168,11 @@ services:
       - traefik.http.middlewares.dbchat-authbody.buffering.maxRequestBodyBytes=16384
       - traefik.http.middlewares.dbchat-body.buffering.maxRequestBodyBytes=1310720
 
-# edge: relay and server proxy. front: relay and app. backend: app, db and engine.
+# edge: relay and server proxy. front: relay and app. backend: app and db. model: app and engine.
 networks:
   edge: {name: dbchat_edge, internal: true}
   front: *closed
   backend: *closed
+  model: *closed
 volumes:
   data: {name: dbchat-data}

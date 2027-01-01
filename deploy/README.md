@@ -7,8 +7,8 @@ The text sent to the server is one compose file, at most 8192 characters:
 | File | What | Characters |
 |---|---|---|
 | `compose.phase-a.yml` | the demo without a model | 5,929 |
-| `compose.phase-b-model.yml` | one-time project that downloads the model file | 2,497 |
-| `compose.phase-b.yml` | the demo with the model | 7,278 |
+| `compose.phase-b-model.yml` | one-time project that downloads the model file | 3,208 |
+| `compose.phase-b.yml` | the demo with the model | 7,498 |
 
 Variable names: `env.prod.example` (phase B adds none). The server needs Docker Engine 28 or later and Compose 2.26 or
 later.
@@ -29,6 +29,7 @@ later.
 | `edge` | relay, the server's proxy | internal: no route out |
 | `front` | relay, app | internal, and no host address on the bridge |
 | `backend` | app, db | internal, and no host address on the bridge |
+| `model` (phase B) | app, engine | internal, and no host address on the bridge |
 
 The app has no route to the internet, to the host or to metadata addresses. It needs none in phase A. An internal
 network alone still lets a container reach the host through the bridge's own address, so the app is only on
@@ -144,7 +145,10 @@ Before each deploy, save the project's current compose text and env text.
 ## Phase B: the model
 
 Adds the service `engine` (Ollama, pinned by digest) with the model `qwen2.5-coder:1.5b`. The
-app gets `EngineHost=engine` (port 11434); `engine` is only on `backend`, with no published port. For an engine on
+app gets `EngineHost=engine` (port 11434). `engine` shares the network `model` with the app and with nothing else, so it and
+the sample database cannot reach each other; it has no published port. The app does not wait for it: without a working
+engine the demo runs as in phase A, and a new question says that the model is not available. `engine` is started after
+the rest, so a start that fails outright does not hold the others back. For an engine on
 another host the app downloads nothing and offers only the Light model.
 
 | Service | Limit | Notes |
@@ -166,9 +170,11 @@ another host the app downloads nothing and offers only the Light model.
 2. Read the server's memory and disk. The limits of phase B must fit beside what is already running, and the model file
    needs about 1 GB of disk. Do not go on if the deploy tool's memory check fails.
 3. Deploy `compose.phase-b-model.yml` as a project of its own, `dbchat-model`. It makes the folder `ollama` in the
-   volume and downloads the model (986 MB), then `fetch` exits with 0. It refuses a download that is not the tested
-   version. Run again, it finds the model and downloads nothing. Remove the project once `fetch` has exited with 0; the
-   volume stays.
+   volume and downloads the model (986 MB, at most 30 minutes). `fetch` exits with 0 only when the stored model is the
+   tested version: the full digest of its manifest, and every file matching its own checksum. Run again, it finds the
+   model and downloads nothing. **Do not go on until `fetch` has exited with 0**; then remove the project (the volume
+   stays), and only then start step 4. When it says that the stored model is not the tested version, it leaves the files
+   where they are: do not deploy step 4, and have the folder `ollama` of the volume emptied before another try.
 4. Deploy `compose.phase-b.yml` as the demo's project, with the same env text. Wait until `engine` is healthy.
 5. Sign in as the owner. In AI setup choose the Light model. In Settings, Advanced, set **Processor threads** to 1 and
    **Keep the model loaded** to `5m`, and leave **Context size** at 8192. These are saved in the app; no setting of the
@@ -176,21 +182,33 @@ another host the app downloads nothing and offers only the Light model.
 
 ### Check
 
+Right after the deploy:
+
 - `engine` is healthy, was not restarted, and has no out-of-memory stop after several different questions.
 - A new question gets an answer. Note how long the first and the later ones take.
-- `engine` reaches nothing outside.
+- `engine` reaches nothing outside, and it and `db` cannot reach each other.
 - A few idle minutes after the last question the memory of `engine` is low again.
 - Saved questions still work, also while a question is being answered.
 
+### When an answer takes too long
+
+The demo gives the model at most 120 seconds. After that a visitor reads "The AI did not finish in time. Ask a shorter
+question, or try again later." and the owner reads which limit was passed. A question may be 2,000 characters; with the
+sample schema the longest one tried took about 22 seconds locally. The first question after an idle time also loads the
+model. If ordinary questions pass the limit on the server, keep the model loaded longer (up to 30 minutes); if that is
+not enough, go back to phase A.
+
 ### Back to phase A
 
-Deploy `compose.phase-a.yml` again with the same env text, then check that no `engine` container is left. Accounts,
+Deploy `compose.phase-a.yml` again with the same env text, then check that no `engine` container is left: Compose
+keeps a container of a service that is no longer in the file unless orphans are removed. Accounts,
 history and saved questions are kept. The model file stays in the volume, unused.
 
 ## Not yet proven
 
-Phase B was tried on a local Docker on ARM only as far as the engine and the one-time project with the model already
-there. Still to be seen on the server: the download itself, memory and speed on x86, and the app with the engine.
+Phase B was tried on a local Docker on ARM, with the app image for x86 under emulation and the engine image for ARM.
+The model file was copied in, not downloaded. Still to be seen on the server: the download itself, memory and speed on
+x86, and that `engine` reaches nothing outside.
 
 Phase A was tried on a local Docker (Engine 29) with a local proxy before its deploy:
 
