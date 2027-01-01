@@ -80,7 +80,7 @@
 .yt-columns { list-style: none; margin: 0; padding: 0; }
 .yt-columns li { display: grid; grid-template-columns: 1.25rem minmax(0, 9rem) minmax(0, 1fr) var(--tap); gap: var(--s2); align-items: center; padding: var(--s1) 0; border-top: 1px solid var(--line); }
 .yt-column-name { min-width: 0; overflow-wrap: anywhere; }
-.yt-column-name small { margin: 0; }
+.yt-column-name small { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yt-column-text { min-width: 0; overflow-wrap: anywhere; }
 
 /* The popups. */

@@ -210,17 +210,17 @@ fn a_recent_question_says_when_in_words() {
 }
 
 #[test]
-fn a_workspace_row_of_home_is_one_line_with_the_full_words_in_its_title() {
-    has(&["el('h3', { title: w.name }, w.name)", "last.title = last.textContent;"]);
+fn a_workspace_card_of_home_keeps_the_full_words_of_what_it_clips() {
+    has(&[
+        "el('h3', { title: w.name }, w.name)",
+        "el('span', { className: 'q', title: asked }, asked)",
+        "el('span', { className: 'q', title: c.title }, c.title)",
+        "el('span', { className: 'q', title: q.question }, q.question, ",
+    ]);
+    // A long name wraps inside its card, and the last question takes two lines at most.
     let css = include_str!("../../../web/guide.css");
-    assert!(
-        css.contains(".space h3, .space .last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }")
-    );
-    // The columns of the sample, although the delete button takes a part of the row.
-    assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 7.5rem 11rem;"));
-    // The next step is one line too, also the longest one: "Next: add the database".
-    assert!(css.contains(".space .go { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;"));
-    has(&["el('span', { className: 'go', title: next }, next)"]);
+    assert!(css.contains(".space > * { max-width: 100%; overflow-wrap: anywhere; }"));
+    assert!(css.contains("-webkit-line-clamp: 2; overflow: hidden;"));
 }
 
 #[test]
@@ -238,12 +238,9 @@ fn no_starter_chip_is_cut() {
 }
 
 #[test]
-fn on_a_phone_the_kept_folds_of_your_tables_stand_behind_one_and_a_type_keeps_one_line() {
-    has(&[
-        "el('details', { className: 'morefolds' }, el('summary', {}, 'Connections, words and about this database'), ...folds)",
-        "more.open = !phone.matches;",
-    ]);
+fn on_a_phone_your_tables_keeps_the_columns_near_and_a_type_keeps_one_line() {
+    // Words and what the database is about are buttons in the bar, not folds above the tables.
+    has(&["wordsButton.dataset.f = 'words';", "aboutButton.dataset.f = 'about';", "el('small', { title: c.type }, c.type)"]);
     let css = include_str!("../../../web/tables.css");
-    assert!(css.contains(".yt .morefolds > summary { display: none; }"));
-    assert!(css.contains(".yt .colpanel td:nth-child(2) { white-space: nowrap; }"));
+    assert!(css.contains(".yt-column-name small { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"));
 }

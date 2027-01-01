@@ -235,7 +235,7 @@ async function aiSetup(view, id) {
     gate(ai);
   });
   view.append(el('div', { className: 'page-head' }, el('div', {}, el('div', { className: 'title' }, title, workspaceLine(workspace)), lead)),
-    el('div', { className: 'cols ai-board' }, card('AI on this computer', models), cloud), el('div', { className: 'actions end' }, next));
+    el('div', { className: 'cols ai-board' }, card(here('AI on this computer'), models), cloud), el('div', { className: 'actions end' }, next));
   await Promise.all([draw(), drawCloud()]);
 }
 

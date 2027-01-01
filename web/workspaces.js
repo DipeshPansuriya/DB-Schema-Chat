@@ -164,7 +164,7 @@ async function workspaces(view) {
     }
     fillRecent(recent.slice(0, 5).map(c => {
       const w = c.workspace;
-      const words = [el('span', { className: 'q' }, c.title),
+      const words = [el('span', { className: 'q', title: c.title }, c.title),
         el('span', { className: 'muted small' }, [w.name, timeWords(c.lastAt, new Date())].filter(Boolean).join(', '))];
       // The chat itself when its number is known, else its question in the box of Chat.
       if (!c.id) return el('li', {}, askLink(w.id, {}, () => askInChat(w.id, c.title), ...words));
@@ -173,7 +173,7 @@ async function workspaces(view) {
       return el('li', {}, link);
     }));
     fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
-      el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, q.workspace.name)),
+      el('span', { className: 'q', title: q.question }, q.question, el('span', { className: 'muted small' }, q.workspace.name)),
       askLink(q.workspace.id, { className: 'btn', ariaLabel: `Run again: ${q.question}` }, () => askInChat(q.workspace.id, q.question, true), 'Run again'))));
   }).catch(() => {});
 }

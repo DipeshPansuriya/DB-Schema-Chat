@@ -403,7 +403,7 @@ async function review(view, id) {
           const values = Object.entries(c.values ?? {});
           return el('li', { className: c.excluded ? 'off' : '' },
             columnIcon(c, linked),
-            el('span', { className: 'yt-column-name' }, el('code', {}, c.name), el('small', {}, c.type),
+            el('span', { className: 'yt-column-name' }, el('code', {}, c.name), el('small', { title: c.type }, c.type),
               c.excluded && el('span', { className: 'yt-chip guess' }, 'Not used')),
             c.meaning
               ? el('span', { className: 'yt-column-text' }, c.meaning + (values.length ? ` (${values.map(([k, v]) => `${k} = ${v}`).join(', ')})` : ''),
