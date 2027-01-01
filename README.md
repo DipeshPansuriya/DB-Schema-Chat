@@ -105,7 +105,9 @@ Setting `PublicHost` serves the app under that one host name, behind a proxy tha
 http and must be reachable through the proxy only. In this mode nobody can register (the first account adds people),
 a sign-in ends after 24 hours, and each account has small limits on workspaces, files, storage, chat turns and query
 time. It is meant for a demo with sample data and invited people, **not** for real data. The files in
-[deploy/](deploy/README.md) describe such a demo without a model: saved questions work, new questions cannot be asked.
+[deploy/](deploy/README.md) describe such a demo in two steps: first without a model (saved questions only), then with a small
+model (`qwen2.5-coder:1.5b`) on the processor, in an engine container of the demo's own. The hosted demo runs with the model.
+New questions get drafts, as above.
 Details: [docs/API.md](docs/API.md) and [ADR 0005](docs/adr/0005-hosted-demo.md).
 
 ## Limits on requests
@@ -192,7 +194,7 @@ Run setup (or `cargo fetch --locked`) once before these.
 |---|---|
 | `crates/` | `dbsc-app`, `dbsc-web`, `dbsc-ai`, `dbsc-db`, `dbsc-guard`, `dbsc-knowledge`, `dbsc-core` |
 | `web/` | the pages (static HTML and JavaScript) |
-| `deploy/` | compose file and notes for the hosted demo |
+| `deploy/` | compose files and notes for the hosted demo |
 | `samples/` | sample databases, questions and the model test |
 | `tests/` | gate mapping |
 | `docs/` | design, API, decisions and test reports |

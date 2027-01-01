@@ -67,7 +67,7 @@ Read from the code: at commit `936a1ab`, and for the cloud part and FR-20 at `0b
 | FR-16 | part: views can be saved and checked through the API and are added before the guard. No suggestions, no screen, and no model is offered a view |
 | FR-18 | built without a queue place: the screen says the AI is answering another question |
 | FR-20 | built in code; the run with the network off is still to do. No cloud model is offered yet |
-| FR-21 | built (2027-01-01); its quality is not measured yet and the browser check is open. Public mode takes no schema file |
+| FR-21 | built (2027-01-01) and measured on the PostgreSQL samples: no right answer lost without a connection, but drafts are weak (each built-in model about 10 of 34 simple questions right, none of 36 complex ones; [results](analysis/local-models-no-connection.md)). SQL Server is not measured. The browser check is open. In public mode only the first account may give a schema file (at most 128 KB) |
 
 **The admin part is built** (PLAN.md 12), beyond the table of section 4:
 
@@ -81,4 +81,4 @@ Read from the code: at commit `936a1ab`, and for the cloud part and FR-20 at `0b
 
 The admin part is closed. Security review: no Critical or High (PLAN.md 12.7), one new Low (R-1), fixed (`a337d01`) with one accepted limit, not read again. Screen checks in a real browser: 26 pass, 2 fail, 1 not run; the fails are fixed (`0a4af0e`) and pass in a browser at `b1433ed`. The model measurement after it is unchanged: 20 of 68. Still open: the cancel of a long statement on a live server (UNVERIFIED) and the items of PLAN.md 11.10.
 
-**Cloud models (ADR 0002):** the server, the screens and the measuring harness are built, for OpenRouter and Ollama Cloud, with the local model as the default. Security review and second reading (by reading only): no Critical or High, the one Medium is closed, nothing blocks offering a model. The screens were checked in a browser against a fake cloud (re-check 3432). The local model measures the same as before: 20 of 68. **No model is offered:** none is measured (ADR 0002, T5 and T6; T5 needs the owner's capped key). No real https exchange and no real provider answer (UNVERIFIED).
+**Cloud models (ADR 0002):** the server, the screens and the measuring harness are built, for OpenRouter and Ollama Cloud, with the local model as the default. Security review and second reading (by reading only): no Critical or High, the one Medium is closed, nothing blocks offering a model. The screens were checked in a browser against a fake cloud. The local model measures the same as before: 20 of 68. **No model is offered:** none is measured (ADR 0002, T5 and T6; T5 needs the owner's capped key). No real https exchange and no real provider answer (UNVERIFIED).

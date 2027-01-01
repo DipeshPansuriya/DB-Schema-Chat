@@ -1,8 +1,8 @@
 # ADR 0005: A hosted demo on the Hostinger server
 
-Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Phase A is live at the demo address (2027-01-01). Phase B now uses a small model by the owner's choice, without waiting for a bigger server (confirmed again 2027-01-01: the demo's own model in its own engine container, not the server's shared one). The app code and the engine compose are built; it is not deployed (dated notes in sections 4 and 8). Progress is in PLAN.md 13.
+Status: accepted, answered in section 11. Date: 2027-01-01. Designed from the code at `baebadc`, when nothing was built; sections 3, 5 to 9 now follow what is built (`e07cfe9`). Phase A is live at the demo address (2027-01-01). Phase B now uses a small model by the owner's choice, without waiting for a bigger server (confirmed again 2027-01-01: the demo's own model in its own engine container, not the server's shared one). Phase B was deployed on 2027-01-01 (dated notes in sections 4 and 8). Progress is in PLAN.md 13.
 
-**Answer first:** run the demo as its own small stack (app, sample PostgreSQL, later its own Ollama from the image the server already has). Do not use the Ollama container already on the server, used by another app. A live model does **not** fit the deployment rules' memory rule on the chosen server: the smallest model needs about 2 GB (measured peak 1555 MiB) on top of the app and database, which is more than the rule leaves. So release in two phases: **A**, saved questions with no model (fits); **B**, the model, after the server is bigger.
+**Answer first:** run the demo as its own small stack (app, sample PostgreSQL, later its own Ollama from the image the server already has). Do not use the Ollama container already on the server, used by another app. A live model does **not** fit the deployment rules' memory rule on the chosen server: the smallest model needs about 2 GB (measured peak 1555 MiB) on top of the app and database, which is more than the rule leaves. So release in two phases: **A**, saved questions with no model (fits); **B**, the model, after the server is bigger. **Changed 2027-01-01:** B runs on the same server, with a 1900 MB limit for the engine, and is deployed (section 8).
 
 ## 1. Context
 
@@ -124,7 +124,7 @@ Load and unload stay: the engine is our own.
 
 **Risk to the server.** Limits stop one container from growing, not the host from running out. So every demo container gets `oom_score_adj: 800` or higher (dies first) and the engine gets a low `cpu_shares`. Answers will be slow on 1 CPU: about 6 to 13 seconds each (estimate from not measured on x86).
 
-**Status note, 2027-01-01: built, not deployed.**
+**Status note, 2027-01-01: built, then deployed the same day (section 8).**
 
 - App (`70d0b52`, `c8e5c69`, `902721b`, `7d06faa`): the setting `EngineHost`. For an engine on another host the app downloads nothing, offers only the Light model and refuses model download and stop. In public mode the stored AI options are bounded (context 8192, threads 2, answer 2048, time limit 120 s, kept loaded 30 minutes), one account asks at most 30 new questions an hour, and visitors see no engine version or machine facts ([API.md](../API.md)).
 - Server files (`d6f9496`): [compose.phase-b.yml](../../deploy/compose.phase-b.yml) and a one-time project [compose.phase-b-model.yml](../../deploy/compose.phase-b-model.yml) that downloads the model, in place of the temporary network above. The order and the checks are in [deploy/README.md](../../deploy/README.md), Phase B.
@@ -156,7 +156,7 @@ The README's six conditions for PostgreSQL were written for real data. Here 1, 3
 
 ## 7. Decision 5: data
 
-One named volume (docker standard: one volume), mounted by subpath. `app` sees only `/data/app` (user 10001, folder 0700, `app.db` mode 0600). `db` sees only `/data/seed`, read-only. Only the one-shot `seed` service sees both. The image holds the two folders with these owners, and phase A creates the volume from it. Phase B adds `/data/ollama` (`OLLAMA_MODELS`, user 10002), which is not in the image yet; running the Ollama image as non-root is UNVERIFIED. `app.db` on this volume is a recorded exception to "no database files on the shared volume" (one writer, little traffic).
+One named volume (docker standard: one volume), mounted by subpath. `app` sees only `/data/app` (user 10001, folder 0700, `app.db` mode 0600). `db` sees only `/data/seed`, read-only. Only the one-shot `seed` service sees both. The image holds the two folders with these owners, and phase A creates the volume from it. Phase B adds `/data/ollama` (`OLLAMA_MODELS`, user 10002), which is not in the image yet; running the Ollama image as non-root is UNVERIFIED. As built: the one-time project [compose.phase-b-model.yml](../../deploy/compose.phase-b-model.yml) makes the folder `ollama` and downloads the model, and the engine runs as user 10002. `app.db` on this volume is a recorded exception to "no database files on the shared volume" (one writer, little traffic).
 
 `APP_MASTER_KEY` is generated once and never changed: with another key the saved database password cannot be opened. **Backups are out of scope.** Losing the volume means setting the demo up again.
 
@@ -168,8 +168,8 @@ One named volume (docker standard: one volume), mounted by subpath. `app` sees o
 | `db` (its memory areas count inside this) | 256 MB | 0.5 | 100 | A |
 | `app` (non-root, read-only root, `tmpfs /tmp`) | 256 MB | 0.5 | 200 | A |
 | `relay` | 64 MB | 0.25 | 64 | A |
-| `engine` | **E** | 1.0 | | B |
-| `model-pull` (one-shot, ends) | 128 MB | 0.5 | | B, stage 1 |
+| `engine` | 1900 MB (designed as **E**, below) | 1.0 | 128 | B |
+| `fetch` (one-time project, downloads the model; the engine is not running then) | 1 GB | 0.5 | 128 | B, before the engine |
 
 Phase A runs with 576 MB of limits (`db`, `app`, `relay`). `memswap_limit` equals `mem_limit` everywhere. App memory on Linux is UNVERIFIED (not measured).
 
@@ -199,7 +199,8 @@ Read the server's memory again at deploy time; the budget here comes from one re
 - The engine alone was run locally on arm64 with that limit: 1,528 MiB after the model loaded, 1,790 MiB at the peak, 48 MiB after the idle unload. It ran as user 10002.
 - The earlier measurement (1555 MiB) repeated one schema and did not cover different questions. With the runner's default cache of earlier prompts, the engine ran out of memory on the fourth different question. The cache is now off.
 - Changed after that run (`573c229`): the engine shares a network with the app only, not with the database; the app does not wait for it. [deploy/README.md](../../deploy/README.md) records a local trial of phase B on ARM, with the app image for x86 under emulation.
-- Not done: publishing the image from the new code, the deploy, and memory and speed on the server's processor type.
+- Deployed on 2027-01-01: the image from the new code, the model download, then the stack with the engine. New questions were answered over https. Five short ones took 1.6 to 15.9 seconds (the first loads the model). Not all were right: one failed on a column that does not exist, and one added a filter nobody asked for.
+- Not yet measured on the server: the engine's memory, and a long question against the time limit.
 - Open: one long question took 127 s on one thread locally, above the 120 s limit of public mode. The deploy notes give about 22 seconds for the longest question tried with the sample schema. To be settled on the server.
 
 ## 9. Decision 7: security review before the address is public
@@ -212,7 +213,7 @@ The conditions that must all be true before the address is public are:
 - the server's Docker Engine is 28 or later and its Compose 2.26 or later, for the closed networks and the split mounts;
 - the proxy passes the real client address (the condition in section 3).
 
-Status, 2027-01-01: the image is published, the stack runs on the server, and it was checked over https and in a browser (8 checks passed, 3 failed; fixes are in build). Still not proven on the server: that the app sees each visitor's own address when several clients connect (one client was used), and that outbound traffic is refused from inside the app container (proven only locally).
+Status, 2027-01-01: the image is published, the stack runs on the server, and it was checked over https and in a browser (8 checks passed, 3 failed; fixes were built and went out with the later deploy). Still not proven on the server: that the app sees each visitor's own address when several clients connect (one client was used), and that outbound traffic is refused from inside the app container (proven only locally).
 
 **Out of scope for a demo:** open sign-up, mail, password recovery by mail, two-factor sign-in, backups, high availability, real customer data, cloud models (parked, ADR 0002 section 12).
 

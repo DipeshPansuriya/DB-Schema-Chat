@@ -72,7 +72,7 @@ A workspace can start from one SQL schema file ([ADR 0006](adr/0006-workspace-wi
 
 ## Cloud models
 
-[ADR 0002](adr/0002-model-sources-local-default-cloud-opt-in.md), sections 5, 11 and 12. Built; the screens were checked in a browser against a fake cloud (re-check 3432). No real https exchange was made (UNVERIFIED).
+[ADR 0002](adr/0002-model-sources-local-default-cloud-opt-in.md), sections 5, 11 and 12. Built; the screens were checked in a browser against a fake cloud. No real https exchange was made (UNVERIFIED).
 
 - **Off unless both say so:** the first account has turned the cloud on, and the workspace's owner has set `localOnly` to `false`. Sample values need a further tick.
 - **One gate for every question call** (first, retry, repair), `send` in `crates/dbsc-web/src/cloud.rs`: in one write it checks the sign-in, the switch, the workspace, `localOnly` and the daily limit, then writes the `cloud_calls` line. Anything unclear sends nothing. The engine is private to that module.
@@ -116,7 +116,9 @@ PLAN.md 12, built. The exact routes and codes are in [API.md](API.md). The secur
 - Uploads: 10 MB cap, extension and content check, stored as extracted text or bytes in SQLite, never executed, never served.
 
 ## Deployment
-`run.command` starts `cargo run --release` on 127.0.0.1:5080 (`DBSC_PORT` changes the port); `docker compose` only for the sample databases. The front end, `schema.sql`, `models.json` and `cloud_models.json` are inside the binary. Packaging the binary with its own engine (`llama-server`) is not built. Hosting on a server is not compatible with "this computer only" and is off the plan until asked for.
+`run.command` starts `cargo run --release` on 127.0.0.1:5080 (`DBSC_PORT` changes the port); `docker compose` only for the sample databases. The front end, `schema.sql`, `models.json` and `cloud_models.json` are inside the binary. Packaging the binary with its own engine (`llama-server`) is not built.
+
+A hosted demo is the one exception to "this computer only" ([ADR 0005](adr/0005-hosted-demo.md), [deploy/](../deploy/README.md)): the app in public mode behind a proxy, with a sample PostgreSQL. Its model (`qwen2.5-coder:1.5b`, CPU only) runs in the demo's own engine container, with a 1900 MB memory limit, on a closed network shared with the app only. There, "this computer" means the server.
 
 ## Notes for the builder
 - PostgreSQL: one connection per request, no `~/.pgpass`. In one transaction: `READ ONLY`, `statement_timeout`, `search_path TO public`, the computer's time zone (`sqlx` asks for UTC). **Prepare the statement first** (the server refuses two statements), then run the same text with `raw_sql` to get text values; always roll back.

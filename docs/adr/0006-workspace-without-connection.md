@@ -1,6 +1,6 @@
 # ADR 0006: a workspace without a database connection
 
-Date: 2027-01-01. Status: accepted and **built**; its quality is **not measured yet** (section 8). The question of section 4 is answered. What was built, and where it differs from the design, is in section 11. Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-built-not-yet-measured).
+Date: 2027-01-01. Status: accepted and **built**; its quality is **measured** on the PostgreSQL samples (section 8). The question of section 4 is answered. What was built, and where it differs from the design, is in section 11. Task list: [PLAN.md 14](../PLAN.md#14-a-workspace-without-a-connection-built-not-yet-measured).
 
 ## Answer first
 
@@ -159,7 +159,7 @@ Owner: database. Status, 2027-01-01: the harness mode is built (`f5c7f01`: `--no
 
 ## 9. The hosted demo
 
-This mode needs a model. Phase A of the [demo](0005-hosted-demo.md) has none, so the mode is **not available there** until phase B. In public mode `PUT schema` is for the owner alone; nothing else of the demo changes. Before it is opened to other accounts, the stored catalog is counted in the limits of an account.
+This mode needs a model. Phase A of the [demo](0005-hosted-demo.md) had none; phase B, with a small model, was deployed on 2027-01-01. The owner-only rule below was built after the image of that deploy, so it reaches the demo with a later release. In public mode `PUT schema` is for the owner alone; nothing else of the demo changes. Before it is opened to other accounts, the stored catalog is counted in the limits of an account.
 
 **Decision record, 2027-01-01: the owner only on the hosted demo.** The owner may start a workspace from a schema file there and gets drafts that are not run; invited visitors get 422 `DEMO_LIMIT` before their file is read. The file is at most 128 KB, as an uploaded SQL file of the demo (the worst file of that size takes about 32 MB to read, one of 512 KB about 127 MB), and the stored knowledge at most 768 KB. The stored catalog is not counted: one account with at most 5 workspaces bounds it.
 
