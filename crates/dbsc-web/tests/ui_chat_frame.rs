@@ -92,7 +92,7 @@ fn the_details_of_the_selected_answer_are_placed_in_one_panel() {
     ] {
         assert!(body.contains(words), "{words}");
     }
-    has(&["const { turn, details } = answerCard(context, userText, answer);", "panel.add(turn, details);"]);
+    has(&["const { turn, details, rerun } = answerCard(context, userText, answer);", "panel.add(turn, details);"]);
 }
 
 #[test]
