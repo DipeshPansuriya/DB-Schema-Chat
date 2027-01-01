@@ -42,6 +42,12 @@ p.small { font-size: var(--fs-s); }
 .dot .icon { width: .875rem; height: .875rem; stroke-width: 2.4; }
 [aria-current] > .dot { background: var(--accent); color: var(--accent-text); }
 
+/* Fingers: the links of a title line, a link that stands alone and the demo notice are as high as a button. */
+@media (max-width: 40rem), (pointer: coarse) {
+  .title > p > a, .page > p > a:only-child { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .short-notice { padding-block: 0; }
+  .short-notice > summary { min-height: var(--tap); align-content: center; }
+}
 /* A phone: the four places stand at the bottom, under the thumb. */
 @media (max-width: 52rem) {
   :root { --bottom: 3.75rem; }
