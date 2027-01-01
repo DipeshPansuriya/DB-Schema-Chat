@@ -298,7 +298,7 @@ function themeSwitch() {
 const brand = () => el('a', { className: 'brand', href: '#/workspaces' }, el('span', { className: 'mark' }, icon('logo')), 'DB Schema Chat');
 
 const tabs = {
-  ask: ['Chat', 'chat', ask], review: ['Schema knowledge', 'schema', review], upload: ['Files', 'upload', upload],
+  ask: ['Chat', 'chat', ask], review: ['Your tables', 'schema', review], upload: ['Files', 'upload', upload],
   connect: ['Connection', 'plug', connect], history: ['History', 'history', history], settings: ['Settings', 'settings', settings],
   ai: ['AI setup', 'chip', aiSetup], saved: ['Saved', 'check', savedQuestions],
 };
@@ -344,7 +344,7 @@ const hasSchema = workspace => workspace.hasConnection || !!workspace.schemaSour
 
 // First-time setup only: where you are on the way to the first question.
 function steps(id, current, done, file) {
-  const all = [['ai', 'AI'], ['connect', file ? 'Schema' : 'Connect'], ['upload', 'Upload'], ['review', 'Review'], ['ask', 'Ask']];
+  const all = [['ai', 'AI'], ['connect', file ? 'Schema' : 'Connection'], ['upload', 'Files'], ['review', 'Check'], ['ask', 'Ask']];
   return el('ol', { className: 'steps', ariaLabel: 'Setup steps' }, ...all.map(([key, title], i) => {
     const link = el('a', { href: `#/w/${id}/${key}` },
       el('span', { className: 'dot' }, done[key] && key !== current ? icon('check') : String(i + 1)), title);
@@ -396,7 +396,8 @@ async function workspaces(view) {
       el('a', { className: 'tile', href: `#/w/${w.id}/${hasSchema(w) && !w.unread ? 'ask' : 'connect'}` },
         el('strong', {}, w.name),
         el('span', { className: 'muted' }, `${w.tableCount} tables`),
-        state(w)),
+        state(w),
+        el('span', {}, !hasSchema(w) ? 'Next: connect the database' : w.unread ? 'Next: read the schema' : 'Ready to ask')),
       remove);
   };
   view.append(
@@ -452,13 +453,21 @@ const fileAdvice = {
   DEMO_LIMIT: 'Use a file with fewer tables, or connect the sample database instead.',
 };
 
+// What to do after a schema was read. Files help and are not needed; the first time, asking is offered at once.
+function nextSteps(id, first) {
+  return el('div', { className: 'actions' }, ...[
+    first && button('Start asking', 'primary', null, () => { location.hash = `#/w/${id}/ask`; }),
+    el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data (optional)'),
+  ].filter(Boolean));
+}
+
 // The form for a schema file; `done` redraws what depends on the stored schema.
 function schemaFile(id, workspace, ai, done) {
   const again = !!workspace.schemaSource;
   const [kindRow, dialect] = select('Database the SQL is for',
     [['', 'Choose one'], ['postgres', 'PostgreSQL'], ['sqlserver', 'SQL Server']], workspace.dialect ?? '');
   dialect.required = true;
-  const [file, drop] = dropArea({ accept: '.sql' }, 'Drop one SQL file here or click to choose', `Tables, keys and comments (DDL), up to ${hosted ? '128 KB' : '2 MB'}. Nothing in it is run.`);
+  const [file, drop] = dropArea({ accept: '.sql' }, 'Drop one SQL file here or click to choose', `SQL table definitions (CREATE TABLE) with keys and comments, up to ${hosted ? '128 KB' : '2 MB'}. Nothing in it is run.`);
   // The measured numbers are of a model that answers on this computer.
   const measured = !away(ai) && !cloudOf(ai).on && el('p', { className: 'muted' });
   const say = () => {
@@ -490,7 +499,7 @@ function schemaFile(id, workspace, ai, done) {
           listed('Tables left out', report.leftOut), listed('Statements not understood', report.skipped),
           listed('Keys or comments for something the file does not give', report.unknown),
           report.ignored > 0 && el('p', {}, `Other statements, such as data, rights and settings, ignored: ${report.ignored}.`),
-          el('p', {}, el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data'))].filter(Boolean));
+          nextSteps(id, !again)].filter(Boolean));
     }, kindRow, drop));
 }
 
@@ -514,11 +523,12 @@ async function connect(view, id) {
   draw();
   const unread = saved && !saved.schemaRead && badge('Schema not read', 'warn');
   const read = async () => {
+    const first = !workspace.schemaReadAt;
     const summary = await api('POST', `/workspaces/${id}/introspect`);
     if (unread) unread.remove();
     await refresh();
     return callout('good', `Read-only confirmed. ${summary.tables} tables and ${summary.joins} joins read.`,
-      ...[changes(summary.differences), el('p', {}, el('a', { href: `#/w/${id}/upload` }, 'Next: add files that explain the data'))].filter(Boolean));
+      ...[changes(summary.differences), nextSteps(id, first)].filter(Boolean));
   };
   const status = el('div', { role: 'status' });
   const remove = offerRemove && button('Remove the connection', 'small', null, async () => {
@@ -590,9 +600,12 @@ async function connect(view, id) {
 
 async function upload(view, id) {
   const files = el('ul', { className: 'files' });
-  const describe = r => `${r.added} added, ${r.updated} updated` +
-    (r.unknown.length ? `. Not in the database: ${r.unknown.join(', ')}` : '') +
-    (r.skipped.length ? `. Skipped: ${r.skipped.join('; ')}` : '') + (r.note ? `. ${r.note}` : '');
+  const count = n => `${n} ${n === 1 ? 'description' : 'descriptions'}`;
+  const added = r => [r.added > 0 && `Added ${count(r.added)}.`, r.updated > 0 && `Updated ${count(r.updated)}.`].filter(Boolean).join(' ')
+    || 'Nothing new in this file.';
+  const describe = r => added(r) +
+    (r.unknown.length ? ` Not in the database: ${r.unknown.join(', ')}.` : '') +
+    (r.skipped.length ? ` Skipped: ${r.skipped.join('; ')}.` : '') + (r.note ? ` ${r.note}` : '');
   const refresh = async () => {
     const list = await api('GET', `/workspaces/${id}/sources`);
     files.replaceChildren(...(list.length
@@ -600,20 +613,20 @@ async function upload(view, id) {
       : [el('li', { className: 'muted' }, 'No files yet.')]));
   };
   const [file, drop] = dropArea({ accept: '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql,.png,.jpg,.jpeg,.pdf' }, 'Drop a file here or click to choose',
-    hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL (DDL). SQL files up to 128 KB, others up to 512 KB.'
-      : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL (DDL), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.');
+    hosted ? 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML or SQL table definitions (CREATE TABLE). SQL files up to 128 KB, others up to 512 KB.'
+      : 'CSV or JSON dictionary, MD, TXT, DOCX, Mermaid, DBML, SQL table definitions (CREATE TABLE), ER picture or PDF. SQL files up to 2 MB, others up to 10 MB.');
   // A demo stores no file that it does not read.
   if (hosted) file.accept = '.csv,.json,.md,.txt,.docx,.mmd,.mermaid,.dbml,.sql';
   const [saved, workspace, ai] = await Promise.all([connectionOf(id), api('GET', `/workspaces/${id}`), api('GET', '/ai')]);
   const where = whereOf(ai, workspace.settings);
   const { to } = where.cloud;
   const read = !where.here && away(ai)
-    ? `What you upload is kept ${hosted ? 'on this server' : 'by this app'}. For a new question the AI model, when it is available, reads what your uploads say about the tables, together with the question. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`
+    ? `What you upload is kept ${hosted ? 'on this server' : 'by this app'}. For a new question the AI model, when it is available, reads what your uploads say about the tables, together with the question. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
     : !where.here
-    ? here('What you upload is read by the AI on this computer, together with your questions. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.')
+    ? here('What you upload is read by the AI on this computer, together with your questions. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.')
     : where.values
-      ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`
-      : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`;
+      ? `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`
+      : `With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`;
   await setupSteps(view, id, 'upload');
   view.append(
     head('Files', 'Add a data dictionary, ER diagram or description so answers use your words.'),
@@ -625,10 +638,10 @@ async function upload(view, id) {
         data.append('file', file.files[0]);
         const report = await api('POST', `/workspaces/${id}/sources`, data);
         await refresh();
-        return describe(report);
+        return callout('good', describe(report), el('p', {}, el('a', { href: `#/w/${id}/review` }, 'See them in Your tables')));
       }, drop)),
     card('Uploaded', files),
-    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: review what the app knows')));
+    el('p', {}, el('a', { href: `#/w/${id}/review` }, 'Next: check what the app knows')));
   await refresh();
 }
 
@@ -675,7 +688,7 @@ async function review(view, id) {
   let current = version;
   let dirty = false;
   await setupSteps(view, id, 'review');
-  view.append(head('Schema knowledge', 'What the app knows about your tables. Correct anything that is wrong, then save.'));
+  view.append(head('What the app knows', 'Correct anything that is wrong, then save.'));
   view.append(el('p', { className: 'muted' }, '"Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.'));
   view.append(notRead(saved) || '');
   if (saved && workspace.hasConnection) view.append(readDatabaseAgain(id));
@@ -828,7 +841,7 @@ async function review(view, id) {
     doc.joins = doc.joins.filter(j => kept.includes(j));
     dirty = false;
     shows.forEach(show => show());
-    return 'Saved.';
+    return 'Saved. The next question uses it.';
   }, card(null, descriptionRow),
   el('div', { className: 'section-head' }, el('h2', {}, `Tables (${doc.tables.length})`), find), el('div', { className: 'chips' }, bareOnly), ...tables,
   card('Joins', joins.length ? el('ul', { className: 'joins' }, ...joins) : noJoins()),
@@ -1769,7 +1782,9 @@ async function ask(view, id) {
     : chosen ? (where.cloud.far ? `${chosen.name} AI, on another computer` : here(`${chosen.name} AI, on this computer`))
     : away(ai) ? 'AI model not available right now' : ai.engine.state === 'running' ? 'AI not set up' : 'AI engine not running';
   const send = el('form', { className: 'composer' }, status, el('div', { className: 'box' }, question, action),
-    el('p', { className: 'muted meta' }, `${source} - Enter to ask, Shift+Enter for a new line`));
+    el('p', { className: 'muted meta' }, `${source} - Enter to ask, Shift+Enter for a new line`),
+    ...[!where.here && (!chosen || ai.engine.state !== 'running')
+      && el('p', { className: 'muted meta' }, 'New questions cannot be answered now. Saved questions still work.')].filter(Boolean));
   send.addEventListener('submit', async event => {
     event.preventDefault();
     const text = question.value.trim();
@@ -1808,7 +1823,7 @@ async function ask(view, id) {
   });
 
   const pick = el('select', { ariaLabel: 'Conversation' },
-    el('option', { value: '' }, 'New conversation'), ...past.map(c => el('option', { value: String(c.id) }, c.title)));
+    el('option', { value: '' }, 'Earlier chats'), ...past.map(c => el('option', { value: String(c.id) }, c.title)));
   const load = async () => {
     log.replaceChildren();
     status.replaceChildren();
@@ -1895,7 +1910,7 @@ async function savedQuestions(view, id) {
       el('p', { className: 'muted' }, q.period ? `Saved ${day}. Only the dates of the ${q.period} change.`
         : `Saved ${day}. Runs the query exactly as saved.`),
       q.problem && callout('warn', `No longer works: ${q.problem}`,
-        el('p', {}, 'If you hid this table or column in Schema knowledge, show it again. Else delete this question and ask again.'),
+        el('p', {}, 'If you hid this table or column in Your tables, show it again. Else delete this question and ask again.'),
         readAgain(q.problem)),
       el('details', { className: 'sql' }, el('summary', {}, 'Show SQL'), el('pre', {}, highlight(q.sql)),
         q.period && el('p', { className: 'muted' }, '{from}, {to} and {next} are filled with the dates of the period you ask about.')),

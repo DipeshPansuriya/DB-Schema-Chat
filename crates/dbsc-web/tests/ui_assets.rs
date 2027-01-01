@@ -154,7 +154,7 @@ fn the_saved_and_history_screens_say_what_happened() {
     for text in [
         "`Saved ${day}. Runs the query exactly as saved.`",
         "`Saved ${day}. Only the dates of the ${q.period} change.`",
-        "'If you hid this table or column in Schema knowledge, show it again. Else delete this question and ask again.'",
+        "'If you hid this table or column in Your tables, show it again. Else delete this question and ask again.'",
         "'{from}, {to} and {next} are filled with the dates of the period you ask about.'",
         "remove.ariaLabel = `Delete saved question: ${q.question}`;",
         "To change one, delete it and ask again in a new chat.",
@@ -478,9 +478,9 @@ fn cloud_every_place_of_section_2_says_where_a_question_goes() {
         "`The AI is ${model} at ${to}. Your questions and details of your schema are sent over the internet. Result rows are not sent.`",
         "`The AI is ${model} at ${to}. Your questions, details of your schema and sample values are sent over the internet. Result rows are not sent.`",
         // Upload.
-        "'What you upload is read by the AI on this computer, together with your questions. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.'",
-        "`With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`",
-        "`With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL (DDL) files only foreign keys and comments are taken; nothing in them is run.`",
+        "'What you upload is read by the AI on this computer, together with your questions. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.'",
+        "`With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description and glossary. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`",
+        "`With each question ${to} is sent what your uploads say about the tables it needs: names, meanings, description, glossary and value lists. From SQL files of table definitions (CREATE TABLE) only foreign keys and comments are taken; nothing in them is run.`",
         // Settings.
         "'The AI, and how far a query may go.'",
         "'Runs on this computer. Choosing a model applies at once, from the next question.'",
@@ -852,4 +852,36 @@ fn v4_a_description_is_edited_in_the_answer_and_the_question_asked_again() {
     for text in ["api('GET', `/workspaces/${id}/knowledge`)", "target.origin = 'user';", "{ version, doc }"] {
         assert!(save.contains(text), "{text}");
     }
+}
+
+#[test]
+fn v9_plain_words_and_the_next_step() {
+    has(&[
+        // 1. A card says the next step.
+        "'Next: connect the database'",
+        "'Next: read the schema'",
+        "'Ready to ask'",
+        // 2. The same names everywhere.
+        "review: ['Your tables', 'schema', review]",
+        "head('What the app knows', 'Correct anything that is wrong, then save.')",
+        "['connect', file ? 'Schema' : 'Connection'], ['upload', 'Files'], ['review', 'Check'], ['ask', 'Ask']",
+        "'Next: check what the app knows'",
+        // 3. What a file changed.
+        "'Nothing new in this file.'",
+        "`Added ${count(r.added)}.`",
+        "'See them in Your tables'",
+        // 4. No "DDL".
+        "table definitions (CREATE TABLE)",
+        // 5. The list of chats.
+        "el('option', { value: '' }, 'Earlier chats')",
+        // 6. No model.
+        "'New questions cannot be answered now. Saved questions still work.'",
+        // 7. After the first read, and files are optional.
+        "button('Start asking', 'primary', null",
+        "'Next: add files that explain the data (optional)'",
+    ]);
+    assert!(!APP_JS.contains("DDL"));
+    assert!(!APP_JS.contains("Schema knowledge'"));
+    // 8. The save says what it means; Settings keeps its own word.
+    assert!(part("async function review(", "// ---- AI on this computer ----").contains("return 'Saved. The next question uses it.';"));
 }
