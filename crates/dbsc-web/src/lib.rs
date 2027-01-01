@@ -39,6 +39,7 @@ pub const INDEX_HTML: &str = include_str!("../../../web/index.html");
 // One script from several files, joined in this order. tests/ui_assets.rs holds that none is left out.
 pub const APP_JS: &str = concat!(
     include_str!("../../../web/core.js"),
+    include_str!("../../../web/popup.js"),
     include_str!("../../../web/cloud.js"),
     include_str!("../../../web/shell.js"),
     include_str!("../../../web/workspaces.js"),

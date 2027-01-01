@@ -205,6 +205,39 @@ dialog { width: min(32rem, calc(100% - 2rem)); padding: var(--s5); box-shadow: v
 dialog::backdrop { background: #0008; }
 dialog ul { margin: 0 0 var(--s3); padding-left: var(--s5); }
 dialog h3 { margin-top: var(--s3); }
+
+/* The shared popup parts (popup.js). The "!" button and the short explanation behind it. */
+.info-tip { display: inline-flex; vertical-align: middle; margin-inline: var(--s1); }
+button.info-button { position: relative; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; flex: none; border-radius: 50%; color: var(--muted); font-size: var(--fs-s); font-weight: 700; line-height: 1; }
+button.info-button:hover, button.info-button[aria-expanded=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.info-pop { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(20rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: var(--s3) var(--s4); background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r2); box-shadow: var(--shadow); font: 400 var(--fs-m)/var(--lh) var(--font); letter-spacing: normal; text-align: left; text-transform: none; white-space: normal; overflow-wrap: anywhere; }
+.info-pop > span { display: block; }
+.info-pop > span + span { margin-top: var(--s2); }
+/* The dialog to add or change something. */
+.edit-popup { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; }
+.edit-popup[open] { display: flex; flex-direction: column; }
+.edit-popup > form { display: flex; flex-direction: column; min-height: 0; }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); }
+.popup-head h2 { min-width: 0; }
+button.popup-x { width: var(--tap); padding: 0; flex: none; }
+.popup-body { min-height: 0; overflow: auto; padding: var(--s4) var(--s5); }
+.popup-body > :last-child { margin-bottom: 0; }
+.popup-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s3); padding: var(--s4) var(--s5); border-top: 1px solid var(--line); }
+.popup-foot > .status { flex-basis: 100%; }
+.popup-foot > .status > .callout { margin: 0; }
+/* A short message at the bottom. */
+.toast { position: fixed; inset: auto 0 calc(var(--bottom) + var(--s5)) 0; z-index: 12; width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto; display: flex; align-items: center; gap: var(--s4); padding: var(--s3) var(--s4); background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r2); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+@media (max-width: 40rem), (pointer: coarse) {
+  /* The button looks small; a finger gets the full target around it. */
+  button.info-button::after { content: ''; position: absolute; inset: calc((1.5rem - var(--tap)) / 2 - 1px); }
+}
+@media (max-width: 40rem) {
+  /* A sheet from the bottom. */
+  .edit-popup { width: 100%; max-width: 100%; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--r3) var(--r3) 0 0; }
+  .popup-foot > button { flex: 1 1 auto; }
+  /* Over the sheet the message would cover Save. */
+  dialog .toast { inset: var(--s4) 0 auto 0; }
+}
 @media (max-width: 48rem) {
   /* A smaller text in a field makes a phone zoom into it. */
   input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea { font-size: 1rem; }

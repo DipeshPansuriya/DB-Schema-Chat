@@ -411,11 +411,11 @@ The target is the approved sample pages, Calm and compact, not something like th
 
 ### File order
 
-Script: `core`, `cloud`, `shell`, `workspaces`, `schema`, `review`, `models`, `superset`, `settings`, `answer`, `names`, `chat`, `saved`, `admin`, `starters`, `clarify`, `chats`, `results`, `guide`, `explain`, `feedback`, `map`, `tablemap`, `diagram`, `answermap`, `example`, `main`.
+Script: `core`, `popup`, `cloud`, `shell`, `workspaces`, `schema`, `review`, `models`, `superset`, `settings`, `answer`, `names`, `chat`, `saved`, `admin`, `starters`, `clarify`, `chats`, `results`, `guide`, `explain`, `feedback`, `map`, `tablemap`, `diagram`, `answermap`, `example`, `main`.
 
 Style sheet: `app` (shared, frozen), `shell` (frozen), `results`, `chat`, `guide`, `tables`, `pages`, `map`, `answermap`.
 
-Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `index.html`, `theme.js`, `ui_assets.rs`, `tests/common/screen.rs`.
+Frozen: `lib.rs`, `core.js`, `popup.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `index.html`, `theme.js`, `ui_assets.rs`, `tests/common/screen.rs`.
 
 ### The answer card
 
@@ -475,6 +475,27 @@ Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `ind
 | `ui_answer.rs`, `ui_results.rs`, `ui_superset.rs`, `ui_answermap.rs` | lane C |
 | `ui_tables.rs`, `ui_map.rs`, `ui_map_helpers.rs`, `ui_diagram.rs` | lane D |
 | `ui_rest.rs` | lane E |
+| `ui_popup.rs` | the shared popup parts, the wide bar |
+
+### Shared popup parts
+
+In `web/popup.js`, for every screen. Help goes behind `info`, adding and changing go through `editPopup`.
+
+| Call | Gives |
+|---|---|
+| `info(text)` | a `span` with a round "!" button. `text` is a string or a list of paragraphs |
+| `editPopup({ title, body, save, changed, saveLabel, extra, opener })` | a promise: the label of the button that saved, or `null` when closed without saving |
+| `toast(text, undo)` | the message element; `undo` is optional and may be async |
+
+Rules:
+- Words go in as text, never as HTML. No `style` is written on an element (the security header refuses it).
+- `info`: accessible name "More about this". Escape or a press outside closes it. Do not put it inside a `label`.
+- `editPopup`: `body` is a node or a list of nodes. `save` may be async; throw to keep the popup open, the error is shown in it. `changed()` true makes Escape, the cross, Cancel and leaving the screen ask first. `extra` is `[{ label, save }]`. Draw the screen again after the promise, not inside `save`. The focus goes to the first field and back to `opener`. On a phone it is a sheet from the bottom.
+- `toast`: one at a time, gone after 8 seconds, shown inside an open dialog when there is one.
+
+### Wide top bar
+
+From 80rem the bar shows Database, Saved and History after Your tables, and "More" keeps Files, AI setup, Settings, Admin, the address and Sign out. Below 80rem they are all under "More" as before.
 
 ## 10. As built
 

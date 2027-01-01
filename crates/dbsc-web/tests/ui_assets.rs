@@ -270,6 +270,7 @@ fn v9_the_same_names_everywhere() {
 // once, and in this order: the files are one script, so a value must be defined before the code that runs it.
 const SCRIPTS: &[&str] = &[
     "core.js",
+    "popup.js",
     "cloud.js",
     "shell.js",
     "workspaces.js",
