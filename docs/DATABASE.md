@@ -26,11 +26,13 @@ Result rows are **not stored**; reopening a conversation shows SQL and a "Run ag
 
 ## settings_json
 
-A workspace keeps five values (defaults for a new workspace; an absent one reads as its default, so `localOnly` as true):
+A workspace keeps five values, and up to three more for "Open in Superset" (defaults for a new workspace; an absent one reads as its default, so `localOnly` as true):
 
 ```json
 { "maxRows": 500, "timeoutSeconds": 30, "shareDataValues": true, "shareDataValuesCloud": false, "localOnly": true }
 ```
+
+`supersetUrl`, `supersetDatabaseId` and `supersetSchema` are stored only when filled (rules: API.md, "Workspace settings"). None of them is a secret.
 
 The AI options (model, longest answer, context size and the rest) are app-wide, not in `settings_json`.
 

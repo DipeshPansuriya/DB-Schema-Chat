@@ -28,11 +28,27 @@ pub(crate) struct WorkspaceSettings {
     /// Questions are answered on this computer only. Only a stored `false` lets them out, so absent is `true`
     /// (ADR 0002, section 11).
     pub local_only: bool,
+    /// "Open in Superset" (PLAN.md 16.9): address and database number both set, or it is off. Not secrets.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub superset_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub superset_database_id: Option<i64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub superset_schema: String,
 }
 
 impl Default for WorkspaceSettings {
     fn default() -> Self {
-        Self { max_rows: 500, timeout_seconds: 30, share_data_values: true, share_data_values_cloud: false, local_only: true }
+        Self {
+            max_rows: 500,
+            timeout_seconds: 30,
+            share_data_values: true,
+            share_data_values_cloud: false,
+            local_only: true,
+            superset_url: String::new(),
+            superset_database_id: None,
+            superset_schema: String::new(),
+        }
     }
 }
 
@@ -42,15 +58,52 @@ impl WorkspaceSettings {
             Some("Max rows is 1 to 5000.")
         } else if !(1..=300).contains(&self.timeout_seconds) {
             Some("Timeout is 1 to 300 seconds.")
+        } else if self.superset_url.is_empty() != self.superset_database_id.is_none() {
+            Some("Fill in both the Superset address and the database number, or neither.")
+        } else if !self.superset_url.is_empty() && !superset_address(&self.superset_url) {
+            Some("Superset address: https://, or http:// for localhost only, with no user name, ? or #.")
+        } else if self.superset_database_id.is_some_and(|id| !(1..=i64::from(i32::MAX)).contains(&id)) {
+            Some("Database number in Superset is 1 to 2147483647.")
+        } else if self.superset_schema.chars().count() > 128 || self.superset_schema.chars().any(char::is_control) {
+            Some("Superset schema is 128 characters at most, on one line.")
         } else {
             None
         }
+    }
+
+    fn links_to_superset(&self) -> bool {
+        !self.superset_url.is_empty() || self.superset_database_id.is_some() || !self.superset_schema.is_empty()
+    }
+
+    fn without_superset(self) -> Self {
+        Self { superset_url: String::new(), superset_database_id: None, superset_schema: String::new(), ..self }
     }
 
     pub fn load(db: &Connection, wid: i64) -> Result<Self, Fail> {
         let json: String = db.query_row("SELECT settings_json FROM workspaces WHERE id=?1", [wid], |r| r.get(0))?;
         Ok(serde_json::from_str(&json)?)
     }
+}
+
+/// `https://`, or `http://` for this computer, then a host, an optional port and a plain path. So no user name, password,
+/// query or fragment can be in it. `web/superset.js` checks a stored address again before it makes a link.
+fn superset_address(address: &str) -> bool {
+    let (rest, plain) = match (address.strip_prefix("https://"), address.strip_prefix("http://")) {
+        (Some(rest), _) => (rest, false),
+        (None, Some(rest)) => (rest, true),
+        (None, None) => return false,
+    };
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    let mut parts = rest.split('/');
+    let authority = parts.next().unwrap_or_default();
+    let (host, port) = authority.split_once(':').map_or((authority, None), |(host, port)| (host, Some(port)));
+    let made_of =
+        |text: &str, more: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || more.contains(c));
+    address.len() <= 200
+        && made_of(host, ".-")
+        && port.is_none_or(|port| made_of(port, "") && port.parse::<u16>().is_ok_and(|port| port > 0))
+        && (!plain || host == "localhost" || host == "127.0.0.1")
+        && parts.all(|part| made_of(part, "._~-") && part != "." && part != "..")
 }
 
 /// The row of `app_settings` with the highest workspace number ever given out.
@@ -188,7 +241,11 @@ pub(crate) async fn read(State(app): State<Shared>, Owned { user, wid, .. }: Own
     let db = app.store.connect()?;
     let (name, prepared): (String, bool) =
         db.query_row("SELECT name, prepared FROM workspaces WHERE id=?1", [wid], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let settings = WorkspaceSettings::load(&db, wid)?;
+    let mut settings = WorkspaceSettings::load(&db, wid)?;
+    // A demo has no link to Superset: an address a visitor typed would put outward links on it.
+    if app.public_host.is_some() {
+        settings = settings.without_superset();
+    }
     let has_connection: bool = db.query_row("SELECT COUNT(*) FROM connections WHERE workspace_id=?1", [wid], |r| r.get(0))?;
     let doc = db.query_row("SELECT doc_json FROM knowledge WHERE workspace_id=?1", [wid], |r| r.get(0)).optional()?;
     type Schema = (Option<String>, Option<String>, Option<String>, Option<String>);
@@ -270,10 +327,17 @@ pub(crate) struct SettingsInput {
 pub(crate) async fn save_settings(
     State(app): State<Shared>,
     Owned { user, wid, .. }: Owned,
-    Body(SettingsInput { settings, notice, shown }): Body<SettingsInput>,
+    Body(SettingsInput { mut settings, notice, shown }): Body<SettingsInput>,
 ) -> Reply {
+    if app.public_host.is_some() && settings.links_to_superset() {
+        return Err(caps::reached("This demo does not link to Superset."));
+    }
     if let Some(problem) = settings.problem() {
         return Err(Fail::invalid(problem));
+    }
+    // Stored without a last "/".
+    if settings.superset_url.ends_with('/') {
+        settings.superset_url.pop();
     }
     caps::chosen_timeout(&app, settings.timeout_seconds)?;
     let mut db = app.store.connect()?;
