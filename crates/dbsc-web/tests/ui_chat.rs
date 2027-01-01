@@ -96,17 +96,17 @@ fn the_open_chat_can_be_renamed_in_place() {
 fn a_pinned_chat_is_listed_first_and_the_list_stays_in_step() {
     let body = function("chatTools");
     assert!(body.contains("api('PUT', `/workspaces/${id}/conversations/${cid}`, { pinned: !"));
-    assert!(body.contains("label: 'Pinned'"));
+    assert!(body.contains("group('Pinned', pinned), ...group('Recent'"));
     assert!(body.contains("'Unpin'"));
-    // Off without an open chat.
-    assert!(body.contains("rename.disabled = pin.disabled = !cid"));
+    // Rename and pin belong to a row of the list, so there is none to press without a chat.
+    assert!(body.contains("const row = c =>") && body.contains("'No earlier chats.'"));
     // The list is read again after a change and after an answer, and shows the open chat.
     assert!(body.contains("api('GET', `/workspaces/${id}/conversations`)"));
-    assert!(body.contains("pick.value = "));
+    assert!(body.contains("setAttribute('aria-current', 'true')"));
     // What the server refuses (an 11th pin) is shown in its words.
     assert!(body.contains("error.message"));
     assert!(body.contains("return changed;"));
-    assert!(matches(r"\.chat-head \{ flex-wrap: wrap", APP_CSS));
+    assert!(matches(r"\.chat-name \{[^}]*flex-wrap: wrap", APP_CSS));
 }
 
 #[test]

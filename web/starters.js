@@ -42,10 +42,11 @@ function starterMade(doc) {
 function starters({ box, heading, saved, doc, pick }) {
   const mine = saved.filter(q => !q.problem).slice(0, STARTER_SAVED).map(q => q.question);
   const made = starterMade(doc).filter(text => !mine.includes(text)).slice(0, STARTER_MOST - mine.length);
-  const chip = (text, mark) => button(text, 'chip', mark, () => pick(text));
+  // The row above the question box has no room for headings: a checked one says so by its mark and its title.
+  const chip = (text, mark) => Object.assign(button(text, 'chip', mark, () => pick(text)), { title: mark ? `Checked question: ${text}` : text });
   heading.textContent = mine.length ? 'Checked questions' : 'Try these';
   heading.hidden = !mine.length && !made.length;
   box.replaceChildren(...mine.map(text => chip(text, 'check')),
-    ...(mine.length && made.length ? [el('h3', { className: 'try-heading' }, 'Try these')] : []),
+    ...(mine.length && made.length ? [el('h3', { className: 'try-heading sr' }, 'Try these')] : []),
     ...made.map(text => chip(text)));
 }

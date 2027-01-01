@@ -1,54 +1,124 @@
-/* The chat screen: head, messages, question box. */
+/* The chat screen: earlier chats, the conversation with its question box, and "About this answer". Sizes with no
+   variable are those of the approved sample. */
+.page.chat { display: flex; flex-direction: column; max-width: none; min-height: calc(100dvh - var(--bar-h) - var(--bottom)); padding: 0; }
+.page.chat > .notice, .page.chat > .callout { margin: var(--s2) var(--s4) 0; }
+.chatwrap { flex: 1; display: grid; grid-template-columns: 13.75rem minmax(0, 1fr); min-width: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Earlier chats */
+.chats { position: sticky; top: var(--bar-h); align-self: start; height: calc(100dvh - var(--bar-h)); overflow-y: auto; padding: var(--s2) var(--s4); background: var(--chats-bg); border-right: 1px solid var(--line); }
+.chats > summary { display: none; }
+.chats .new { width: 100%; }
+.chats h2 { font-size: var(--fs-s); color: var(--muted); margin: var(--s3) 0 var(--s1); padding-inline: var(--s2); }
+.chats ul { list-style: none; margin: 0; padding: 0; }
+.chats li { display: flex; align-items: center; border-radius: var(--r-btn); }
+.chats li:hover, .chats li:focus-within { background: var(--sunken); }
+.chats li.now { background: var(--accent-soft); }
+.chats .chat-open { flex: 1; min-width: 0; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; border: 0; background: transparent; padding: var(--s1) var(--s2); line-height: 1.5rem; font-size: var(--fs-s); font-weight: 400; }
+/* Rename and pin take room only when they are in use, so the chat name gets the whole row. */
+.chats li .iconbtn { width: 0; min-height: 1.75rem; flex: none; overflow: hidden; border: 0; padding: 0; }
+.chats li:hover .iconbtn, .chats li:focus-within .iconbtn, .chats li.now .iconbtn { width: 1.75rem; }
+.chats .iconbtn[aria-pressed=true] { color: var(--accent); }
+.chat-name { display: flex; flex: 1; flex-wrap: wrap; gap: var(--s1); min-width: 0; padding: var(--s1); }
+.chat-name input:not([type=checkbox]) { flex: 1 1 100%; min-width: 0; padding-block: 0; font-size: var(--fs-s); }
+.chat-note { margin: var(--s2) 0 0; font-size: var(--fs-s); }
+.chat-note:empty { display: none; }
+
+/* The conversation */
+.talk { display: flex; flex-direction: column; min-width: 0; }
+.log { flex: 1; min-width: 0; padding: var(--s3) var(--s4); }
+.log .title > h1 { overflow-wrap: anywhere; }
+.welcome { text-align: left; margin-bottom: var(--s4); }
+.welcome h2 { margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.welcome button { margin-top: var(--s2); }
+#log > article { margin-bottom: var(--s4); }
+.you { width: fit-content; max-width: 85%; margin: 0 0 var(--s3) auto; padding: var(--s1) var(--s4); background: var(--you); color: var(--you-text); border-radius: var(--r-you); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The question box, with the starter questions in one row above it */
+.composer { position: sticky; bottom: var(--bottom); z-index: 3; background: var(--bg); padding: var(--s2) var(--s4); }
 .composer .setup-link { margin-bottom: var(--s2); }
-/* Chat */
-.page.chat { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h)); max-width: 56rem; padding-bottom: 0; }
-.chat-head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s5); }
-.chat-head h1 { margin-right: auto; }
-.chat-head select { width: auto; max-width: 20rem; min-width: 0; min-height: var(--tap); padding-block: 0; font-size: var(--fs-s); border-color: var(--line); text-overflow: ellipsis; }
-.chat .steps { margin-bottom: var(--s5); }
-.welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s3); margin: auto; padding: var(--s6) 0; }
-.welcome p { margin: 0; }
-.welcome .chips { justify-content: center; margin-top: var(--s3); }
-#log { flex: 1; }
-.welcome:not([hidden]) + #log { flex: 0; }
-#log article { margin-bottom: var(--s6); }
-.you { width: fit-content; max-width: 80%; margin: 0 0 var(--s4) auto; padding: var(--s2) var(--s4); background: var(--you); color: var(--you-text); border-radius: var(--r-you); white-space: pre-wrap; overflow-wrap: anywhere; }
-.composer { position: sticky; bottom: var(--bottom); padding: var(--s3) 0 var(--s3); background: var(--bg); }
-.box { display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); box-shadow: var(--shadow); }
-.box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.box textarea:not([hidden]) { border: 0; background: transparent; resize: none; }
-.box textarea:focus-visible { outline: 2px solid transparent; }
+/* The padding keeps the focus outline of a chip inside the row that scrolls. */
+.composer .chips { flex-wrap: nowrap; overflow-x: auto; padding: calc(2 * var(--focus)); margin: calc(-2 * var(--focus)) calc(-2 * var(--focus)) calc(var(--s2) - 2 * var(--focus)); }
+/* One line each, as in the sample; a long question is cut and its title holds the whole of it. */
+.composer .chips button { flex: 0 0 auto; max-width: min(22rem, 85%); line-height: 1.25; }
+.composer .chips button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ask { display: flex; gap: var(--s2); align-items: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); padding: var(--s1) var(--s1) var(--s1) var(--s3); box-shadow: var(--shadow); }
+.ask:focus-within { outline: var(--focus) solid var(--accent); outline-offset: 1px; }
+.ask textarea:not([hidden]) { border: 0; outline: 0; resize: none; background: transparent; padding-inline: var(--s1); }
 .send { width: var(--tap); padding: 0; flex: none; }
-.meta { font-size: .75rem; text-align: center; margin: var(--s2) 0 0; }
-/* Starter questions, table choice, thumbs, rename and pin. */
+.meta { font-size: .8125rem; margin: var(--s1) 0 0; }
+
+/* About this answer: a drawer, and from 80rem a column of the screen */
+.details-panel { margin: 0 0 0 auto; padding: 0; width: min(28rem, 100%); max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; overflow: auto; }
+.details-panel > form { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; background: var(--surface); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.details-panel > form .iconbtn { width: var(--tap); padding: 0; }
+.panel-none { padding: var(--s3) var(--s4); }
+.show-details { margin-top: var(--s2); }
+
+/* The setup steps make room for the first answer. */
+.log:has(article) > .steps { display: none; }
+
+/* The marked example answer (example.js) */
+.example { margin-top: var(--s4); }
+.example-chart { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); }
+.example-chart li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 2.5rem; gap: var(--s3); align-items: center; min-height: 1.75rem; font-size: var(--fs-s); }
+.example-chart svg { height: var(--bar); }
+.example-chart rect { fill: var(--accent); rx: min(var(--bar-end), calc(var(--bar) / 2)); ry: min(var(--bar-end), calc(var(--bar) / 2)); }
+.example-chart b { text-align: right; font-variant-numeric: tabular-nums; }
+.example-result .scroll { border: 0; margin-top: var(--s2); }
+.example-result[data-view=Chart] .scroll, .example-result[data-view=Table] .example-chart { display: none; }
+.example .links button[aria-pressed=true] { background: var(--sunken); color: var(--text); font-weight: 700; }
+
+@media (min-width: 64rem) {
+  /* A chart and its table side by side: no switching between them. */
+  .example-result { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s5); align-items: start; }
+  .example-result[data-view] > .example-chart { display: grid; }
+  .example-result[data-view] > .scroll { display: block; }
+  .example .links [role=group] { display: none; }
+}
+@media (min-width: 80rem) {
+  .chatwrap { grid-template-columns: 13.75rem minmax(0, 1fr) minmax(20rem, 26%); }
+  .details-panel.docked { display: block; position: sticky; inset: var(--bar-h) auto auto; align-self: start; width: auto; height: calc(100dvh - var(--bar-h)); max-height: none; margin: 0; border-left: 1px solid var(--line); box-shadow: none; }
+  .details-panel.docked > form { min-height: calc(var(--tap) + var(--s3)); }
+  .details-panel.docked > form button { display: none; }
+  /* Both ways of looking at the example are on the screen. */
+  .example .links { display: none; }
+  [data-open=details]:not(.show-details) { display: none; }
+  /* The selected answer is marked; an older one offers its details on focus and under the mouse. */
+  #log > article.selected .bubble, .example.selected .bubble { border-color: var(--accent); }
+  .has-details { position: relative; }
+  .show-details { position: absolute; top: var(--s2); right: var(--s2); margin: 0; background: var(--surface); opacity: 0; }
+  button.ghost.show-details { background: var(--surface); }
+  article:hover .show-details, .show-details:focus-visible { opacity: 1; }
+  article.selected .show-details:not(:focus-visible) { opacity: 0; pointer-events: none; }
+}
+@media (max-width: 79.98rem) {
+  article:has([data-open=details]:not(.show-details)) .show-details { display: none; }
+}
+@media (max-width: 66rem) {
+  .chatwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .chats { position: static; height: auto; border: 0; border-bottom: 1px solid var(--line); }
+  .chats > summary { display: flex; gap: var(--s2); align-items: center; min-height: 2.5rem; font-weight: 600; cursor: pointer; }
+  .chats .chat-open { min-height: var(--tap); }
+  .chats li .iconbtn, .chats li:hover .iconbtn, .chats li:focus-within .iconbtn, .chats li.now .iconbtn { width: var(--tap); min-height: var(--tap); }
+}
+@media (max-width: 52rem) {
+  .details-panel { margin: auto auto 0; width: 100%; height: auto; max-height: 85dvh; border-radius: var(--r3) var(--r3) 0 0; }
+}
+@media (max-width: 40rem) {
+  .log, .composer { padding-inline: var(--s3); }
+  .composer .chips button:nth-of-type(n+3), .composer .meta.local { display: none; }
+  .composer .chips button { flex: 1 1 0; min-width: 0; max-width: none; }
+  .composer .chips button > span { white-space: normal; }
+}
 
 /* Starter questions: the second heading takes its own line among the buttons. */
-.try-heading { flex-basis: 100%; margin: var(--s2) 0 0; }
+.try-heading { margin: 0; }
 
 /* Table choice: the list scrolls in its own box, and a long name or description wraps. */
 .choose { margin-top: var(--s3); }
-.choose > summary { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.choose > summary { font-size: var(--fs-s); font-weight: 600; color: var(--muted); min-height: var(--tap); line-height: var(--tap); }
 .choose > .field { margin: var(--s2) 0; }
 .choice-list { list-style: none; margin: 0 0 var(--s2); padding: var(--s2) var(--s3); max-height: 50dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r2); text-align: left; }
 .choice-list .check > span { min-width: 0; overflow-wrap: anywhere; }
 .choose button:disabled { cursor: default; }
-
-
-/* Rename and pin. */
-.chat-head { flex-wrap: wrap; }
-.chat-tools { display: inline-flex; gap: var(--s2); }
-.chat-name { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
-.chat-name input:not([type=checkbox]) { width: 16rem; flex: 1 1 10rem; min-height: var(--tap); padding-block: 0; }
-.chat-note { flex-basis: 100%; order: 2; margin: 0; font-size: var(--fs-s); }
-.chat-note:empty { display: none; }
-@media (max-width: 48rem) {
-  /* The list or the name field takes the full width, the buttons stand under it. */
-  .chat-name { order: 1; width: 100%; }
-  .chat-tools { order: 1; }
-}
-@media (max-width: 48rem) {
-  .page.chat { min-height: 70dvh; padding-bottom: 0; }
-  .chat-head { flex-wrap: wrap; }
-  .chat-head select { order: 1; width: 100%; max-width: none; }
-  .you { max-width: 92%; }
-}

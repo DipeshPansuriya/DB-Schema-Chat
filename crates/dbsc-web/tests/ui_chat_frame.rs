@@ -3,8 +3,8 @@
 #[path = "common/screen.rs"]
 mod screen;
 
-use dbsc_web::APP_JS;
-use screen::has;
+use dbsc_web::{APP_CSS, APP_JS};
+use screen::{has, matches, part};
 
 /// The example chips, PLAN.md step 6 task 2.
 #[test]
@@ -23,9 +23,10 @@ fn saved_questions_come_first_as_chips() {
 fn the_empty_chat_puts_checked_questions_first() {
     has(&[
         "'Saved questions give checked answers. A new question gets a draft that you must check.'",
-        "el('h3', { hidden: true }, 'Checked questions')",
+        "el('h3', { hidden: true, className: 'sr' }, 'Checked questions')",
         "checked.hidden = !mine.length;",
-        "checked, examples].filter(Boolean)",
+        // Above the question box, in one row, the checked ones first and marked.
+        "status, checked, examples, el('div', { className: 'ask' }",
     ]);
     assert!(!APP_JS.contains("Ask in your own words."));
 }
@@ -59,5 +60,72 @@ fn v4_asking_again_starts_a_new_chat() {
 
 #[test]
 fn v9_the_chat_lists_earlier_chats_and_says_when_nothing_can_be_asked() {
-    has(&["el('option', { value: '' }, 'Earlier chats')", "'New questions cannot be answered now. Saved questions still work.'"]);
+    has(&[
+        "el('summary', {}, icon('chat'), ' Earlier chats')",
+        "'New questions cannot be answered now. Saved questions still work.'",
+    ]);
+}
+
+/// docs/NEW-LOOK.md, 3.6 and 3.3: chats, conversation and "About this answer", over the whole width.
+#[test]
+fn the_chat_has_three_columns_and_the_whole_width() {
+    assert!(matches(r"\.page\.chat \{[^}]*max-width: none", APP_CSS));
+    assert!(!APP_CSS.contains("max-width: 56rem; padding-bottom: 0"));
+    assert!(matches(r"\.chatwrap \{ grid-template-columns: 13\.75rem minmax\(0, 1fr\) minmax\(20rem, 26%\)", APP_CSS));
+    assert!(matches(r"@media \(max-width: 66rem\) \{\s*\.chatwrap \{ grid-template-columns: minmax\(0, 1fr\)", APP_CSS));
+    has(&["const DOCK_WIDE = '(min-width: 80rem)';", "const CHATS_FOLD = '(max-width: 66rem)';"]);
+}
+
+/// 3.5: one panel; a drawer below 80rem that gives the focus back, and a keyboard way to an older answer.
+#[test]
+fn the_details_of_the_selected_answer_are_placed_in_one_panel() {
+    let body = part("function answerPanel(", "async function ask(");
+    for words in [
+        "'About this answer'",
+        "'Ask a question to see how it was worked out.'",
+        "'Show details'",
+        "method: 'dialog'",
+        "node.showModal()",
+        // Docked without show(), which would take the focus.
+        "node.toggleAttribute('open', wide)",
+        "if (details?.childElementCount) turn.classList.add('selected');",
+    ] {
+        assert!(body.contains(words), "{words}");
+    }
+    has(&["const { turn, details } = answerCard(context, userText, answer);", "panel.add(turn, details);"]);
+}
+
+#[test]
+fn the_folded_chat_list_closes_on_escape_and_gives_the_focus_back() {
+    let body = part("async function ask(", "async function askAgain(");
+    assert!(body.contains("event.key !== 'Escape'"));
+    assert!(body.contains("chats.querySelector('summary').focus()"));
+}
+
+/// 4, option A: made-up rows, clearly marked, nothing sent or stored, no Run, no thumbs, not in a demo.
+#[test]
+fn the_example_answer_is_marked_and_asks_the_server_nothing() {
+    let body = part("// ---- example answer ----", "function route(");
+    let body = &body[..body.find("async function").unwrap_or(body.len())];
+    assert!(body.contains("'Example, not from your data'"));
+    assert!(body.contains("!hosted && !workspace.hasConnection"));
+    for never in ["api(", "fetch(", "localStorage", "'Run", "thumbs(", "innerHTML", "style:"] {
+        assert!(!body.contains(never), "{never}");
+    }
+    // It stands outside the conversation, so a first real answer is still the first.
+    has(&["sample.replaceChildren(example.turn);"]);
+    assert!(!APP_JS.contains("log.append(example"));
+}
+
+/// Another screen opens Chat with a question ready, or a chat by its number. The text is not put in the address.
+#[test]
+fn another_screen_can_open_chat_with_a_question_or_a_chat() {
+    has(&[
+        "function askInChat(id, question, send = false) {",
+        "const address = `#/w/${id}/ask`;",
+        "if (next?.id === String(id) && next.question) {",
+        "if (next.send) send.requestSubmit();",
+        "new URLSearchParams(location.hash.split('?')[1]).get('chat')",
+        "function starterMade(doc) {",
+    ]);
 }

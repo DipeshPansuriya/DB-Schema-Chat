@@ -1,28 +1,46 @@
-// Rename and pin: ask() in chat.js calls chatTools() once the chat head is drawn, and what it returns after each change of the open chat.
-function chatTools({ id, head, pick, fresh, past, current }) {
+// The chat list, with rename and pin on each row: ask() in chat.js calls chatTools() once the screen is drawn, and what
+// it returns after each change of the open chat. `open(number)` opens a chat, `heading` is the title of the conversation.
+function chatTools({ id, side, fresh, heading, past, current, open }) {
   let chats = past;
   let naming = null; // the chat whose name is being typed
   let busy = false;
   let reads = 0;
+  const box = el('div', {});
   const note = el('p', { className: 'muted chat-note', role: 'status' });
-  const rename = button('Rename', 'small', null, () => open());
-  const pin = button('Pin', 'small', null, () => togglePin());
   const name = el('input', { maxLength: 80, ariaLabel: 'Chat name', autocomplete: 'off' });
-  const nameForm = el('form', { className: 'chat-name', hidden: true, noValidate: true }, name,
+  const nameForm = el('form', { className: 'chat-name', noValidate: true }, name,
     el('button', { className: 'primary small' }, 'Save'), button('Cancel', 'small', null, () => close(true)));
-  const openChat = () => chats.find(c => c.id === current());
+  const find = (cid, kind) => box.querySelector(`[data-key="${cid} ${kind}"]`);
 
-  // Draws the list and the two buttons from what is known.
+  const keyed = (node, cid, kind) => {
+    node.dataset.key = `${cid} ${kind}`;
+    return node;
+  };
+  const row = c => {
+    const now = c.id === current();
+    if (c.id === naming) return el('li', { className: 'naming' }, nameForm);
+    const link = keyed(el('button', { type: 'button', className: 'chat-open', title: c.title }, c.title), c.id, 'open');
+    if (now) link.setAttribute('aria-current', 'true');
+    link.addEventListener('click', () => open(c.id));
+    const rename = keyed(button('', 'ghost iconbtn', 'edit', () => openName(c.id)), c.id, 'rename');
+    rename.title = 'Rename';
+    rename.setAttribute('aria-label', `Rename chat: ${c.title}`);
+    const pin = keyed(button('', 'ghost iconbtn', 'pin', () => togglePin(c.id)), c.id, 'pin');
+    pin.title = c.pinned ? 'Unpin' : 'Pin';
+    pin.setAttribute('aria-label', `Pin chat: ${c.title}`);
+    pin.setAttribute('aria-pressed', String(!!c.pinned));
+    return el('li', { className: now ? 'now' : '' }, link, rename, pin);
+  };
+  const group = (label, list) => (list.length ? [el('h2', {}, label), el('ul', {}, ...list.map(row))] : []);
+
+  // Draws the list and the title from what is known. The keyboard stays where it was.
   const draw = () => {
-    const cid = current();
-    const option = c => el('option', { value: String(c.id) }, c.title);
+    const at = box.contains(document.activeElement) ? document.activeElement : null;
     const pinned = chats.filter(c => c.pinned);
-    pick.replaceChildren(el('option', { value: '' }, 'Earlier chats'),
-      ...(pinned.length ? [el('optgroup', { label: 'Pinned' }, ...pinned.map(option))] : []),
-      ...chats.filter(c => !c.pinned).map(option));
-    pick.value = openChat() ? String(cid) : '';
-    rename.disabled = pin.disabled = !cid;
-    pin.textContent = openChat()?.pinned ? 'Unpin' : 'Pin';
+    box.replaceChildren(...group('Pinned', pinned), ...group('Recent', chats.filter(c => !c.pinned)),
+      ...(chats.length ? [] : [el('p', { className: 'muted small' }, 'No earlier chats.')]));
+    if (at) (nameForm.contains(at) ? at : box.querySelector(`[data-key="${at.dataset.key}"]`))?.focus();
+    heading.textContent = chats.find(c => c.id === current())?.title ?? 'New chat';
   };
   // A slower, older answer does not replace a newer one.
   const read = async () => {
@@ -35,18 +53,18 @@ function chatTools({ id, head, pick, fresh, past, current }) {
   };
 
   function close(back) {
+    const cid = naming;
     naming = null;
-    nameForm.hidden = true;
-    pick.hidden = false;
     note.textContent = '';
-    if (back) rename.focus();
+    draw();
+    const rename = find(cid, 'rename');
+    if (back && rename) rename.focus();
   }
-  function open() {
-    naming = current();
-    name.value = openChat()?.title ?? '';
+  function openName(cid) {
+    naming = cid;
+    name.value = chats.find(c => c.id === cid)?.title ?? '';
     note.textContent = '';
-    pick.hidden = true;
-    nameForm.hidden = false;
+    draw();
     name.focus();
     name.select();
   }
@@ -76,17 +94,15 @@ function chatTools({ id, head, pick, fresh, past, current }) {
       const saved = await api('PUT', `/workspaces/${id}/conversations/${cid}`, { title });
       chats = chats.map(c => (c.id === cid ? saved : c));
       close(true);
-      draw();
       await read();
     });
   });
   nameForm.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); close(true); }
   });
-  function togglePin() {
-    const cid = current();
+  function togglePin(cid) {
     change(async () => {
-      const saved = await api('PUT', `/workspaces/${id}/conversations/${cid}`, { pinned: !openChat()?.pinned });
+      const saved = await api('PUT', `/workspaces/${id}/conversations/${cid}`, { pinned: !chats.find(c => c.id === cid)?.pinned });
       chats = chats.map(c => (c.id === cid ? saved : c));
       draw();
       // The server knows the order.
@@ -94,16 +110,14 @@ function chatTools({ id, head, pick, fresh, past, current }) {
     });
   }
 
-  pick.after(nameForm);
-  head.insertBefore(el('span', { className: 'chat-tools' }, rename, pin), fresh);
-  head.append(note);
+  side.append(fresh, box, note);
   function changed() {
     // Another chat is open now: what was being typed or said was about the one before.
-    if (naming !== null && naming !== current()) close(false);
-    if (naming === null) note.textContent = '';
+    naming = null;
+    note.textContent = '';
     draw();
     // A new chat is not in the list yet.
-    if (current() && !openChat()) read();
+    if (current() && !chats.some(c => c.id === current())) read();
   }
   draw();
   return changed;
