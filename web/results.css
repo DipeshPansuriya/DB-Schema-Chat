@@ -1,3 +1,15 @@
 /* Download, copy and chart (results.js). */
 .result figcaption { flex-wrap: wrap; }
 .results-tools { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-left: auto; }
+.result { position: relative; }
+.results-views { display: inline-grid; margin-bottom: var(--s2); }
+/* Behind the chart the table is still read out. */
+.result .results-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
+.results-title { font-size: var(--fs-s); font-weight: 600; margin-bottom: var(--s2); }
+.results-canvas svg { display: block; max-width: 100%; }
+.results-chart .field { max-width: 16rem; margin-bottom: var(--s2); }
+/* The edge round each letter keeps a value readable where the line passes under it. */
+.results-chart text { fill: var(--text); font-size: var(--fs-s); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.results-chart rect, .results-chart circle { fill: var(--accent); }
+.results-chart line { stroke: var(--line-strong); }
+.results-chart path { fill: none; stroke: var(--accent); stroke-width: 2; }

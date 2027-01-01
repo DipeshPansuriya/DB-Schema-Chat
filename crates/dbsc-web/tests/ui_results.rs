@@ -31,3 +31,23 @@ fn the_csv_is_read_by_a_spreadsheet_and_holds_no_formula() {
     assert!(js.contains("resultsFormula.test(") && js.contains("!resultsNumber.test("));
     assert!(APP_CSS.contains(".results-tools"));
 }
+
+#[test]
+fn a_chart_is_offered_by_rule_and_drawn_without_a_library() {
+    let js = script();
+    // 2 to 50 rows, one label column, at least one number column.
+    assert!(js.contains("answer.rows.length < 2 || answer.rows.length > 50"));
+    assert!(js.contains("labels.length !== 1 || !numbers.length"));
+    // The table is the default, and stays for a screen reader while the chart shows.
+    for text in ["'Table'", "'Chart'", "'Show'", "ariaPressed", "results-unseen", "'No numbers to draw.'"] {
+        assert!(js.contains(text), "{text}");
+    }
+    assert!(js.contains("`The chart shows the first ${answer.rows.length} rows only.`"));
+    assert!(js.contains("createElementNS") && !js.contains("innerHTML") && !js.contains(".style."));
+    // Flat on a narrow screen, and drawn again when the width changes.
+    assert!(js.contains("matchMedia('(max-width: 48rem)')") && js.contains("ResizeObserver"));
+    // Colours come from the tokens, so the chart follows the light and the dark theme.
+    for token in [".results-chart rect", "fill: var(--accent)", "fill: var(--text)", "stroke: var(--line-strong)"] {
+        assert!(APP_CSS.contains(token), "{token}");
+    }
+}
