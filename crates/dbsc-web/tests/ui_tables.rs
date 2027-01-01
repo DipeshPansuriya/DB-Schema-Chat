@@ -6,8 +6,8 @@ mod screen;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use dbsc_web::APP_JS;
-use screen::{has, part};
+use dbsc_web::{APP_CSS, APP_JS};
+use screen::{has, matches, part};
 
 #[test]
 fn saving_schema_knowledge_removes_only_the_ticked_joins() {
@@ -206,4 +206,25 @@ fn all_links_on_a_phone_starts_with_the_search_and_a_short_list() {
         "button(`Show all ${list.length}`, 'small yt-more', null,",
         "if (phone.matches) map.node.addEventListener('input',",
     ]);
+}
+
+/// The buttons of the bar move as one group, and on a narrow page the three quiet ones show their icon alone.
+#[test]
+fn the_buttons_of_the_bar_stay_together_and_turn_into_icons_on_a_narrow_page() {
+    has(&[
+        "el('div', { className: 'yt-acts' }, allButton, wordsButton, aboutButton,",
+        "allButton.title = 'See all links';",
+        "aboutButton.title = 'About this database';",
+        "wordsButton.title = `Team words (${doc.glossary.length})`;",
+    ]);
+    assert!(APP_CSS.contains(".yt-bar > input { flex: 1 1 10rem; max-width: 16rem; }"));
+    assert!(APP_CSS.contains(".yt-acts { display: flex;"));
+    // A phone: the buttons wrap one by one, as before, and the search takes a whole row.
+    assert!(APP_CSS.contains(".yt-acts { display: contents; }"));
+    assert!(APP_CSS.contains(".yt-bar > input { order: 1; flex: 1 1 100%; max-width: none; }"));
+    // Icons only follows the room of the page, and the words stay for a screen reader.
+    assert!(matches(
+        r"@container page \(max-width: [\d.]+rem\) \{\s*\.yt-acts button > span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);",
+        APP_CSS
+    ));
 }

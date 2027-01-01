@@ -7,7 +7,7 @@ mod screen;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use dbsc_web::APP_CSS;
+use dbsc_web::{APP_CSS, APP_JS};
 use screen::{has, matches, part};
 use serde_json::{Value, json};
 
@@ -291,4 +291,38 @@ fn the_side_menu_collapses_and_remembers_it() {
     // The line about the cloud is outside the menu, so a narrow menu cannot hide it.
     has(&["cloudSlot.replaceChildren(line)"]);
     assert!(APP_CSS.contains(":root[data-menu=rail] { --side: 3.5rem; }"));
+}
+
+/// Icons only: the address is cut from sight, so its first letter stands there and carries it.
+#[test]
+fn the_icon_strip_keeps_the_address_under_the_pointer() {
+    has(&[
+        "el('span', { className: 'email-mark', role: 'img', title: me.email, ariaLabel: me.email }, me.email.slice(0, 1).toUpperCase())",
+    ]);
+    assert!(APP_CSS.contains(".email-mark { display: none;"));
+    assert!(APP_CSS.contains(":root[data-menu=rail] .side-account .email { display: none; }"));
+    assert!(APP_CSS.contains(":root[data-menu=rail] .side-account .email-mark { display: grid;"));
+}
+
+/// The line about the cloud may take two rows: what sticks under it starts under its real height.
+#[test]
+fn the_room_under_the_cloud_line_follows_its_height() {
+    let from = APP_JS.find("// ---- cloud height ----").expect("the measuring part");
+    let to = APP_JS.find("// ---- end of cloud height ----").unwrap();
+    let script = format!(
+        "let seen, wide = true; const got = [], set = {{}};\n\
+         const cloudSlot = {{ offsetHeight: 0 }};\n\
+         const document = {{ documentElement: {{ style: {{ setProperty: (k, v) => {{ set[k] = v; }}, removeProperty: k => {{ delete set[k]; }} }} }} }};\n\
+         const matchMedia = () => ({{ get matches() {{ return wide; }} }});\n\
+         class ResizeObserver {{ constructor(run) {{ seen = run; }} observe() {{}} }}\n\
+         {}\n\
+         for (const [height, isWide] of [[36, true], [49, true], [49, false], [49, true], [0, true]]) {{\n\
+         cloudSlot.offsetHeight = height; wide = isWide; seen(); got.push(set['--bar-h'] ?? null); }}\n\
+         process.stdout.write(JSON.stringify(got));",
+        &APP_JS[from..to]
+    );
+    let mut node = Command::new("node").arg("-").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("node is needed");
+    node.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+    let out = node.wait_with_output().unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&out.stdout).unwrap(), json!(["36px", "49px", null, "49px", null]));
 }

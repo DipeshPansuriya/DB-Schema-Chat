@@ -454,6 +454,9 @@ async function review(view, id) {
   const aboutButton = button('About this database', '', 'info', editAbout);
   wordsButton.dataset.f = 'words';
   aboutButton.dataset.f = 'about';
+  // On a narrow page these show their icon alone (tables.css): the title says the name under the pointer.
+  allButton.title = 'See all links';
+  aboutButton.title = 'About this database';
 
   function filter() {
     const wanted = find.value.trim().toLowerCase();
@@ -517,6 +520,7 @@ async function review(view, id) {
     cardList.replaceChildren(...cards);
     cardList.scrollTop = scrolled;
     wordsButton.replaceChildren(yourTablesIcon('words'), el('span', {}, `Team words (${doc.glossary.length})`));
+    wordsButton.title = `Team words (${doc.glossary.length})`;
     mark();
     filter();
     drawSide();
@@ -617,8 +621,9 @@ async function review(view, id) {
     if (view.isConnected) drawSide();
   });
   view.append(
-    el('div', { className: 'yt-bar' }, titleRow('Your tables', workspace), find, bare, el('span', { className: 'grow' }),
-      allButton, wordsButton, aboutButton, el('a', { className: 'yt-go', href: `#/w/${id}/ask` }, icon('chat'), 'Go to Chat')),
+    el('div', { className: 'yt-bar' }, titleRow('Your tables', workspace), find, bare,
+      el('div', { className: 'yt-acts' }, allButton, wordsButton, aboutButton,
+        el('a', { className: 'yt-go', href: `#/w/${id}/ask` }, icon('chat'), 'Go to Chat'))),
     notRead(saved) || '', nothing,
     el('div', { className: 'yt-split' }, cardList, side), sheet);
   draw();

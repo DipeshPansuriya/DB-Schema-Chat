@@ -498,6 +498,8 @@ Rules:
 
 ### Wide top bar
 
+Replaced by the side menu (section 11): there is no top bar on a wide window.
+
 From 80rem the bar shows Database, Saved and History after Your tables, and "More" keeps Files, AI setup, Settings, Admin, the address and Sign out. Below 80rem they are all under "More" as before.
 
 ## 10. As built
@@ -541,7 +543,7 @@ The project owner looked at the released new look on a wide window (about 1915 x
 | The sign-in screen is not good | One centred block with a card of a fixed width; the demo notice is one line, which says the owner of the server can see what is entered, with "More" |
 | Put help behind an info icon; add and change in a popup | Shared parts in `web/popup.js`: a "!" help button, a dialog to add or change, a short message with "Undo". Used on Your tables, Database, Settings and the help lines of other screens |
 | Tables and columns with their link types, in a different view | Your tables as cards with column icons and link chips ("many to one"), a panel for the picked table with a picture from column to column and a sentence for each link, "See all links" in a dialog, a sheet on a phone |
-| Think differently, make it friendlier | Home starts with one big ask box and tiles that ask at once; workspaces as cards. Chat asks under its heading in a new chat, with large starter tiles, and keeps the newest answer by the question box; "Show the result", and words before SQL. Database, Saved, History, Settings, AI setup and Admin as cards. Database, Saved and History stand in the top bar on a wide window |
+| Think differently, make it friendlier | Home starts with one big ask box and tiles that ask at once; workspaces as cards. Chat asks under its heading in a new chat, with large starter tiles, and keeps the newest answer by the question box; "Show the result", and words before SQL. Database, Saved, History, Settings, AI setup and Admin as cards. Database, Saved and History stand in the top bar on a wide window (replaced by the side menu) |
 
 What differs now from sections 2, 3.4 to 3.8 and 3.12:
 

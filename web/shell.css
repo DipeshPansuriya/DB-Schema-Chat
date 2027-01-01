@@ -16,6 +16,7 @@
 .account button { justify-content: flex-start; gap: var(--s2); }
 .menu .account .icon { display: none; }
 .email { max-width: 16rem; padding: 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); color: var(--muted); }
+.email-mark { display: none; }
 /* Where questions go, while the cloud is on. */
 .cloudline { min-width: 0; margin: 0; padding: var(--s1) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
 /* The rules of a screen that depend on its room ask the width of the page ("@container page"), not of the window. */
@@ -54,7 +55,8 @@ p.small { font-size: var(--fs-s); }
 @media (min-width: 52.02rem) {
   :root { --side: 13.5rem; --bar-h: 0rem; }
   :root[data-menu=rail] { --side: 3.5rem; }
-  /* The line about the cloud holds the top of the page; what sticks below it starts under it. */
+  /* The line about the cloud holds the top of the page; what sticks below it starts under it. One row, until shell.js has
+     measured the line. */
   :root:has(.cloudline:not([hidden])) { --bar-h: 2.25rem; }
   body:not(.signed-out) #shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .topbar { grid-area: 1 / 1 / -1 / 2; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--s1); height: 100dvh; overflow-y: auto; padding: var(--s3) var(--s2) var(--s2); border-bottom: 0; border-right: 1px solid var(--line); }
@@ -78,7 +80,9 @@ p.small { font-size: var(--fs-s); }
 
   /* Icons only. The names stay for a screen reader, and under the pointer as the title. */
   :root[data-menu=rail] .topbar { padding-inline: var(--s1); }
-  :root[data-menu=rail] :is(.topbar .brand-name, .side-nav a > span, .side-head, .side-account .email, .side-account button > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-menu=rail] :is(.topbar .brand-name, .side-nav a > span, .side-head, .side-account button > span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-menu=rail] .side-account .email { display: none; }
+  :root[data-menu=rail] .side-account .email-mark { display: grid; place-items: center; justify-self: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--avatar-bg); color: var(--avatar-text); font-weight: 700; }
   :root[data-menu=rail] .side-top { flex-direction: column; }
   :root[data-menu=rail] .brand { justify-content: center; padding: 0; }
   :root[data-menu=rail] .side-nav { gap: var(--s2); }

@@ -101,6 +101,17 @@ function pageQuery(query) {
 // Where the line about the cloud stands: outside the menu, so that a narrow menu cannot hide it.
 const cloudSlot = document.getElementById('cloud');
 
+// ---- cloud height ----
+// On a wide window the line holds the top of the page, and it may take two rows: what sticks under it starts under its
+// real height. On a phone the line does not stick, and --bar-h stays the one of the style sheet.
+new ResizeObserver(() => {
+  const style = document.documentElement.style;
+  const height = cloudSlot.offsetHeight;
+  if (height && matchMedia('(min-width: 52.02rem)').matches) style.setProperty('--bar-h', `${height}px`);
+  else style.removeProperty('--bar-h');
+}).observe(cloudSlot);
+// ---- end of cloud height ----
+
 // `current` marks "More".
 function moreMenu(current, ...entries) {
   const panel = el('div', { id: 'more-menu', className: 'menu' }, ...entries);
@@ -158,7 +169,9 @@ async function topBar(id, tab, page) {
     });
     signout.append(el('span', {}, 'Sign out'));
     signout.title = 'Sign out';
-    return el('div', { className: `account${extra}` }, el('span', { className: 'email', title: me.email }, me.email), signout);
+    // Icons only: the address is cut from sight there, and its first letter carries it.
+    const letter = el('span', { className: 'email-mark', role: 'img', title: me.email, ariaLabel: me.email }, me.email.slice(0, 1).toUpperCase());
+    return el('div', { className: `account${extra}` }, el('span', { className: 'email', title: me.email }, me.email), letter, signout);
   };
   const line = el('p', { className: 'cloudline', role: 'status', hidden: true });
   // Not waited for: the menu is drawn at once, and a screen says for itself when the app does not answer.
