@@ -39,11 +39,12 @@
 .composer .setup-link { margin-bottom: var(--s2); }
 /* The padding keeps the focus outline of a chip inside the row that scrolls. */
 .composer .chips { flex-wrap: nowrap; overflow-x: auto; padding: calc(2 * var(--focus)); margin: calc(-2 * var(--focus)) calc(-2 * var(--focus)) calc(var(--s2) - 2 * var(--focus)); }
-/* One line each, as in the sample; a long question is cut and its title holds the whole of it. */
+/* One line each, as in the sample; starters.js shows only those that fit whole. */
 .composer .chips button { flex: 0 0 auto; max-width: min(22rem, 85%); line-height: 1.25; }
 .composer .chips button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Only whole chips (starters.js); "More" shows the others, in a box that scrolls when they are many. */
 .composer .chips button.shrink { flex-shrink: 1; min-width: 0; }
+.composer .chips button.shrink > span, .composer .chips.open button > span { display: block; white-space: normal; -webkit-line-clamp: none; }
 .composer .chips button.more-chip { flex: 0 0 auto; color: var(--muted); }
 .composer .chips.open { flex-wrap: wrap; max-height: 40dvh; overflow-y: auto; }
 .ask { display: flex; gap: var(--s2); align-items: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); padding: var(--s1) var(--s1) var(--s1) var(--s3); box-shadow: var(--shadow); }
@@ -116,7 +117,7 @@
   /* Two lines at most, as on the sample. */
   .composer .chips button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .composer .chips.open button { flex: 1 1 100%; }
-  .composer .chips.open button.more-chip { flex: 0 0 auto; }
+  .composer .chips.open button.more-chip { flex: 0 0 auto; position: sticky; bottom: 0; background: var(--surface); }
 }
 
 /* Starter questions: the second heading takes its own line among the buttons. */

@@ -132,3 +132,15 @@ fn a_workspace_row_of_home_is_one_line_with_the_full_words_in_its_title() {
     // The columns of the sample, although the delete button takes a part of the row.
     assert!(css.contains("grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 9.75rem;"));
 }
+
+#[test]
+fn no_starter_chip_is_cut() {
+    let fit = part("function starterRow(", "function starters(");
+    // A chip whose words do not fit whole waits behind "More"; the first wraps inside the chip instead.
+    assert!(fit.contains("text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth"), "{fit}");
+    assert!(fit.contains("if (cut(chips[0]) || over()) chips[0].classList.add('shrink');"), "{fit}");
+    let css = include_str!("../../../web/chat.css");
+    assert!(css.contains(".composer .chips button.shrink > span, .composer .chips.open button > span { display: block; white-space: normal; -webkit-line-clamp: none; }"));
+    // "Fewer" stays in sight over a long list.
+    assert!(css.contains(".composer .chips.open button.more-chip { flex: 0 0 auto; position: sticky; bottom: 0; background: var(--surface); }"));
+}

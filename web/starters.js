@@ -57,14 +57,20 @@ function starterRow(box) {
     if (open || !box.clientWidth) return;
     // A phone shows two at most (chat.css), so "More" is needed for a third even when the row has room.
     const over = () => box.scrollWidth > box.clientWidth;
+    // Words that do not fit whole in their chip: cut with dots, or past the two lines of a phone.
+    const cut = chip => {
+      const text = chip.querySelector('span');
+      return text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth;
+    };
+    const tooMuch = () => over() || chips.some(chip => !chip.hidden && cut(chip));
     const narrow = matchMedia('(max-width: 40rem)').matches;
     if (narrow) chips.slice(2).forEach(chip => { chip.hidden = true; });
     more.hidden = !chips.some(chip => chip.hidden);
-    if (!over() && more.hidden) return;
+    if (!tooMuch() && more.hidden) return;
     more.hidden = false;
-    for (let last = chips.length - 1; last > 0 && over(); last--) chips[last].hidden = true;
-    // A single question longer than the row is cut with its dots.
-    if (over()) chips[0].classList.add('shrink');
+    for (let last = chips.length - 1; last > 0 && tooMuch(); last--) chips[last].hidden = true;
+    // A single question longer than the row wraps inside its chip.
+    if (cut(chips[0]) || over()) chips[0].classList.add('shrink');
   };
   // A question was picked: the row closes again.
   for (const chip of chips) {
