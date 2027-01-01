@@ -19,11 +19,10 @@ async function readMode() {
 const here = text => (hosted ? text.replaceAll('this computer', 'this server').replaceAll('This computer', 'This server') : text);
 
 const DEMO_NOTICE = 'This is a demo for sample data only. Type nothing private. Your uploads, questions and SQL are kept on this server. The owner can reset your password and then see your workspaces. On a saved answer only the dates it names are counted from today, other dates in its SQL stay as saved, and a query that mixes dates, timestamps and written text can return wrong rows.';
-const demoNotice = () => hosted && el('p', { className: 'callout warn notice', role: 'note' }, DEMO_NOTICE);
-
-// Above every screen after sign-in: one line, with the whole notice behind it, so that a phone shows the screen.
-const shortDemoNotice = () => hosted && el('details', { className: 'notice short-notice' },
-  el('summary', {}, 'Demo for sample data only. Type nothing private. Check dates in answers. ', el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE));
+// On every screen: one line, with the whole notice behind it, so that a phone shows the screen. Sign-in has no answers
+// yet, so it passes a shorter line.
+const shortDemoNotice = (line = 'Demo for sample data only. Type nothing private. Check dates in answers. ') => hosted && el('details', { className: 'notice short-notice' },
+  el('summary', {}, line, el('span', { className: 'more' }, 'More')), el('p', {}, DEMO_NOTICE));
 
 // The person looking cannot start an engine or add a model: a demo, or an engine on another host.
 const away = ai => hosted || ai.engine.remote === true;

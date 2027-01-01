@@ -17,6 +17,33 @@ fn a_narrow_window_shows_the_demo_notice_first() {
 }
 
 #[test]
+fn the_sign_in_block_stays_one_centred_block_on_a_wide_window() {
+    // The block has a largest width and the card a width of its own: nothing grows with the window.
+    assert!(matches(
+        r"\.signin \{[^}]*grid-template-columns: minmax\(0, 1fr\) 26rem;[^}]*max-width: 58rem;[^}]*margin-inline: auto;",
+        APP_CSS
+    ));
+    assert!(matches(r"\.signin \{[^}]*align-content: center;", APP_CSS));
+    // In one column the card keeps that width too, in the middle.
+    assert!(matches(
+        r"@media \(max-width: 48rem\) \{\s*\.signin \{ grid-template-columns: minmax\(0, 26rem\); justify-content: center;",
+        APP_CSS
+    ));
+    assert!(matches(r"\.signin \.segmented \{[^}]*width: max-content;", APP_CSS));
+}
+
+#[test]
+fn the_sign_in_card_has_the_demo_notice_in_one_line_with_the_whole_behind_more() {
+    has(&["shortDemoNotice('Demo for sample data only. Type nothing private. '), themeSwitch()"]);
+}
+
+#[test]
+fn the_sample_picture_is_decoration_and_leaves_a_phone_to_the_card() {
+    has(&["peek.setAttribute('aria-hidden', 'true');"]);
+    assert!(matches(r"@media \(max-width: 48rem\)[\s\S]*\.peek[^{]*\{ display: none; \}", APP_CSS));
+}
+
+#[test]
 fn the_sign_in_screen_says_that_rows_stay_here() {
     has(&["'Result rows are never sent to the model'"]);
 }

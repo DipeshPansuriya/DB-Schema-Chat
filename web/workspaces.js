@@ -1,5 +1,14 @@
 // ---- screens ----
 
+// A small picture of an answer beside the sign-in card. Decoration only, so a screen reader passes over it.
+function samplePeek() {
+  const bar = name => el('li', {}, el('span', {}, name), el('i', {}));
+  const peek = el('div', { className: 'peek' }, el('p', {}, 'Which city has the most customers?'),
+    el('ul', {}, bar('Pune'), bar('Delhi'), bar('Surat')));
+  peek.setAttribute('aria-hidden', 'true');
+  return peek;
+}
+
 async function login(view) {
   // A new account is offered only when the app can make one.
   const { open } = await readMode().catch(() => ({ open: false }));
@@ -11,14 +20,15 @@ async function login(view) {
     el('div', { className: 'pitch' }, brand(),
       el('h1', {}, 'Ask your database in plain language.'),
       el('p', { className: 'muted' }, 'Get the answer, the SQL behind it and a short explanation.'),
-      el('ul', {}, point('Accepts read-only database accounts only'), point('Every query is safety-checked before it runs'),
-        point('Result rows are never sent to the model'))),
+      el('ul', { className: 'points' }, point('Accepts read-only database accounts only'), point('Every query is safety-checked before it runs'),
+        point('Result rows are never sent to the model')),
+      samplePeek()),
     el('div', { className: 'card' }, el('h2', {}, 'Sign in'), form('Continue', async () => {
       const body = { email: email.value, password: password.value };
       if (open && register.checked) await api('POST', '/auth/register', body);
       localStorage.setItem('dbsc-key', (await api('POST', '/auth/login', body)).key);
       location.hash = '#/workspaces';
-    }, emailRow, passwordRow, open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), demoNotice(), themeSwitch())));
+    }, emailRow, passwordRow, open ? registerRow : el('p', { className: 'muted' }, here('New accounts are closed on this computer.'))), shortDemoNotice('Demo for sample data only. Type nothing private. '), themeSwitch())));
 }
 
 // `canDelete: false`: the demo made this workspace ready for the account, and the server refuses both removals.
