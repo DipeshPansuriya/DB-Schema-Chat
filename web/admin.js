@@ -93,16 +93,28 @@ async function deletedQueries(view, wid) {
     queryList(entries));
 }
 
-function myPassword() {
+// The one request that changes a password, for Admin and Settings. The answer brings a new sign-in key; the old one has
+// ended.
+async function changePassword(current, next) {
+  const made = await api('POST', '/auth/password', { current, next });
+  localStorage.setItem('dbsc-key', made.key);
+  return 'Password changed. Your other sign-ins have ended.';
+}
+
+// The two password boxes and their rules.
+function passwordFields() {
   const [currentRow, current] = field('Current password', { type: 'password', required: true, autocomplete: 'current-password' });
   const [nextRow, next] = field('New password (10 characters or more)', { type: 'password', required: true, autocomplete: 'new-password' });
+  return { rows: [currentRow, nextRow], current, next };
+}
+
+function myPassword() {
+  const { rows, current, next } = passwordFields();
   const password = form('Change', async () => {
-    // The answer brings a new sign-in key; the old one has ended.
-    const made = await api('POST', '/auth/password', { current: current.value, next: next.value });
-    localStorage.setItem('dbsc-key', made.key);
+    const said = await changePassword(current.value, next.value);
     current.value = next.value = '';
-    return 'Password changed. Your other sign-ins have ended.';
-  }, currentRow, nextRow);
+    return said;
+  }, ...rows);
   password.querySelector('button').className = '';
   return card('My password', password);
 }
@@ -176,11 +188,13 @@ async function people() {
   }, emailRow);
 
   await refresh();
-  return card('People who can sign in',
+  const table = card('People who can sign in',
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'People who can sign in' }, el('table', { className: 'people' },
       el('thead', {}, el('tr', {}, ...['Email', 'Since', 'Workspaces', 'State', 'Action'].map(t => el('th', {}, t)))),
       rows)),
     status, el('div', { className: 'cols' }, el('div', {}, el('h3', {}, 'Add a person'), add), reset));
+  table.classList.add('wide-card');
+  return table;
 }
 
 async function serverSettings() {
@@ -194,10 +208,16 @@ async function serverSettings() {
 async function admin(view, me) {
   const [mine, deleted] = await Promise.all([api('GET', '/workspaces'), api('GET', '/deleted-workspaces')]);
   const own = el('div', {}, myPassword());
-  view.append(head('Admin', here('Workspaces and accounts on this computer.')),
-    el('div', { className: 'cols' }, el('div', {}, myWorkspaces(mine), deletedWorkspaces(deleted)), own));
+  view.classList.add('rest');
+  const board = el('div', { className: 'board admin-board' }, myWorkspaces(mine), deletedWorkspaces(deleted), own);
+  view.append(head('Admin', here('Workspaces and accounts on this computer.')), board);
   if (me.isOwner) view.append(...await Promise.all([people(), serverSettings()]));
-  // The card of the server is short: it stands in the second column, and the table of people takes the width.
-  if (me.isOwner) own.append(view.lastChild);
+  // Into the board: the short card of the server beside the others, the table of people across the width.
+  if (me.isOwner) {
+    const server = view.lastChild;
+    const everyone = server.previousSibling;
+    board.append(server, everyone);
+  }
 }
+// ---- end of admin ----
 
