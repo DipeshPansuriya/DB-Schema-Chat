@@ -5,19 +5,11 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use common::{Client, Model, project, stub};
+use common::{Client, Model, RoomyMachine, project, stub};
 use dbsc_ai::{AiSettings, CloudClient, OllamaEngine};
 use dbsc_core::*;
 use dbsc_db::{PostgresDatabase, SqlServerDatabase};
 use serde_json::{Value, json};
-
-struct TestMachine;
-
-impl Machine for TestMachine {
-    fn read(&self) -> MachineInfo {
-        MachineInfo { memory_gb: 16.0, cores: 8, free_disk_bytes: 100_000_000_000 }
-    }
-}
 
 /// The real guard of one dialect and nothing else of it.
 struct GuardOnly(Arc<dyn TargetDatabase>);
@@ -65,7 +57,7 @@ async fn the_sample_schema_files_answer_as_not_run_in_both_dialects() {
         limits,
         databases: vec![only(Arc::new(PostgresDatabase::new(limits))), only(Arc::new(SqlServerDatabase::new(limits)))],
         engine: Arc::new(OllamaEngine::new(engine_port, Arc::new(move || ai.options().unwrap_or_default()))),
-        machine: Arc::new(TestMachine),
+        machine: Arc::new(RoomyMachine),
         cloud: Arc::new(CloudClient::new()),
         cloud_models: Vec::new(),
         cloud_daily_limit: 0,

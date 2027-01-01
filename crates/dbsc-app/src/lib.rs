@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use dbsc_ai::{AiSettings, CloudClient, OllamaEngine, SystemMachine, cloud_catalog};
-use dbsc_core::{GuardLimits, Store};
+use dbsc_core::{GuardLimits, Machine, Store};
 use dbsc_db::{PostgresDatabase, SqlServerDatabase};
 use dbsc_web::{DEFAULT_PORT, Parts, Settings};
 use tracing::level_filters::LevelFilter;
@@ -14,6 +14,11 @@ use tracing_subscriber::filter::Targets;
 
 /// The app for these settings. The data folder is `DataDir`, else `data` under `root`. `Err` is a reason not to start.
 pub fn router(settings: &Settings, root: &Path) -> Result<Router, String> {
+    router_on(settings, root, Arc::new(SystemMachine))
+}
+
+/// [`router`] on a computer that is described instead of read, so that a test says which one it runs on.
+pub fn router_on(settings: &Settings, root: &Path, machine: Arc<dyn Machine>) -> Result<Router, String> {
     let limits = GuardLimits::from_lookup(|name| settings.get(name))?;
     let (engine_host, engine_port) = (settings.engine_host()?, settings.engine_port()?);
     let network = settings.network()?;
@@ -31,7 +36,7 @@ pub fn router(settings: &Settings, root: &Path) -> Result<Router, String> {
         limits,
         databases: vec![Arc::new(PostgresDatabase::new(limits)), Arc::new(SqlServerDatabase::new(limits))],
         engine: Arc::new(OllamaEngine::at(&engine_host, engine_port, Arc::new(move || ai.options().unwrap_or_default()))),
-        machine: Arc::new(SystemMachine),
+        machine,
         cloud: Arc::new(CloudClient::new()),
         cloud_models: cloud_catalog::models().to_vec(),
         cloud_daily_limit: settings.cloud_daily_limit()?,

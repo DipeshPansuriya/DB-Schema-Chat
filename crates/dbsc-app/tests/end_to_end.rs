@@ -7,7 +7,7 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{Client, Model, project, stub};
+use common::{Client, Model, RoomyMachine, project, stub};
 use dbsc_web::Settings;
 use serde_json::{Value, json};
 
@@ -40,7 +40,7 @@ async fn gate_7(kind: &str) {
         ),
     )
     .unwrap();
-    let router = dbsc_app::router(&Settings::load(Some(folder.path())), folder.path()).unwrap();
+    let router = dbsc_app::router_on(&Settings::load(Some(folder.path())), folder.path(), Arc::new(RoomyMachine)).unwrap();
     let mut client = Client { router, cookie: String::new(), key: String::new() };
 
     let user = json!({ "email": "gate7@example.com", "password": "correct-horse-battery" });

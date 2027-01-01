@@ -7,7 +7,7 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{Client, Model, project, stub};
+use common::{Client, Model, RoomyMachine, project, stub};
 use dbsc_web::Settings;
 use serde_json::{Value, json};
 
@@ -42,7 +42,7 @@ async fn h1_repros_of_the_review_are_refused_by_the_app() {
         folder.path().join("data").display()
     );
     std::fs::write(folder.path().join(".env"), settings).unwrap();
-    let router = dbsc_app::router(&Settings::load(Some(folder.path())), folder.path()).unwrap();
+    let router = dbsc_app::router_on(&Settings::load(Some(folder.path())), folder.path(), Arc::new(RoomyMachine)).unwrap();
     let mut client = Client { router, cookie: String::new(), key: String::new() };
 
     let user = json!({ "email": "h1@example.com", "password": "correct-horse-battery" });
@@ -91,7 +91,7 @@ async fn app_with_engine(engine_port: u16) -> (tempfile::TempDir, Client) {
         folder.path().join("data").display()
     );
     std::fs::write(folder.path().join(".env"), settings).unwrap();
-    let router = dbsc_app::router(&Settings::load(Some(folder.path())), folder.path()).unwrap();
+    let router = dbsc_app::router_on(&Settings::load(Some(folder.path())), folder.path(), Arc::new(RoomyMachine)).unwrap();
     let mut client = Client { router, cookie: String::new(), key: String::new() };
     let user = json!({ "email": "n1@example.com", "password": "correct-horse-battery" });
     client.call("POST", "/api/auth/register", user.clone()).await;

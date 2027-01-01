@@ -6,7 +6,7 @@ mod common;
 
 use std::sync::{Arc, Mutex};
 
-use common::{Client, Model, stub};
+use common::{Client, Model, RoomyMachine, stub};
 use dbsc_ai::{AiSettings, CloudClient, OllamaEngine};
 use dbsc_core::rusqlite::params;
 use dbsc_core::*;
@@ -19,14 +19,6 @@ const MODEL_SQL: &str = "SELECT COUNT(*) AS n FROM ord_ln";
 const NO_LONGER: &str = "A saved query for this question no longer works.";
 
 /// A fixed computer: which models fit must not depend on the memory of the computer the tests run on.
-struct TestMachine;
-
-impl Machine for TestMachine {
-    fn read(&self) -> MachineInfo {
-        MachineInfo { memory_gb: 16.0, cores: 8, free_disk_bytes: 100_000_000_000 }
-    }
-}
-
 /// The real guard of one dialect; `execute` only notes the text it got.
 struct Guarded {
     real: Arc<dyn TargetDatabase>,
@@ -139,7 +131,7 @@ async fn app(kind: &str) -> App {
         limits,
         databases: vec![guarded(Arc::new(PostgresDatabase::new(limits))), guarded(Arc::new(SqlServerDatabase::new(limits)))],
         engine: Arc::new(OllamaEngine::new(engine_port, Arc::new(move || ai.options().unwrap_or_default()))),
-        machine: Arc::new(TestMachine),
+        machine: Arc::new(RoomyMachine),
         cloud: Arc::new(CloudClient::new()),
         cloud_models: Vec::new(),
         cloud_daily_limit: 0,

@@ -8,8 +8,18 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use dbsc_core::{Machine, MachineInfo};
 use serde_json::{Value, json};
 use tower::ServiceExt;
+
+/// A computer that every built-in model fits, in place of the one the test runs on.
+pub struct RoomyMachine;
+
+impl Machine for RoomyMachine {
+    fn read(&self) -> MachineInfo {
+        MachineInfo { memory_gb: 16.0, cores: 8, free_disk_bytes: 100_000_000_000 }
+    }
+}
 
 /// The model's next answer, and every chat request it got.
 #[derive(Default)]

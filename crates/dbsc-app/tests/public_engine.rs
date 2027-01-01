@@ -7,7 +7,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
-use dbsc_core::AiOptions;
+use dbsc_core::{AiOptions, Machine, MachineInfo};
 use dbsc_web::Settings;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -44,8 +44,18 @@ async fn engine(loads: Loads) -> u16 {
     port
 }
 
-#[tokio::test]
-async fn a_load_in_public_mode_keeps_the_bounds() {
+/// A computer with this much memory, in place of the one the test runs on.
+struct Computer(f64);
+
+impl Machine for Computer {
+    fn read(&self) -> MachineInfo {
+        MachineInfo { memory_gb: self.0, cores: 3, free_disk_bytes: 100_000_000_000 }
+    }
+}
+
+/// The status of `POST /api/ai/load` by the owner of a public installation on such a computer, and what the engine
+/// was then asked to load.
+async fn owner_loads(memory_gb: f64) -> (u16, Loads) {
     let loads = Loads::default();
     let port = engine(loads.clone()).await;
     let root = tempfile::tempdir().unwrap();
@@ -56,7 +66,8 @@ async fn a_load_in_public_mode_keeps_the_bounds() {
         "A".repeat(43)
     );
     std::fs::write(root.path().join(".env"), env).unwrap();
-    let router = dbsc_app::router(&Settings::load(Some(root.path())), root.path()).unwrap();
+    let settings = Settings::load(Some(root.path()));
+    let router = dbsc_app::router_on(&settings, root.path(), Arc::new(Computer(memory_gb))).unwrap();
 
     let stored = AiOptions { context_tokens: 131_072, keep_alive: "24h".into(), threads: Some(64), ..Default::default() };
     let store = dbsc_core::Store::open(&root.path().join("data")).unwrap();
@@ -78,15 +89,30 @@ async fn a_load_in_public_mode_keeps_the_bounds() {
     let cookie = signed.headers()["set-cookie"].to_str().unwrap().split(';').next().unwrap().to_string();
     let body = axum::body::to_bytes(signed.into_body(), usize::MAX).await.unwrap();
     let key = serde_json::from_slice::<Value>(&body).unwrap()["key"].as_str().unwrap().to_string();
-    assert_eq!(send("/api/ai/load", &cookie, &key, Value::Null).await.unwrap().status(), 202);
+    let status = send("/api/ai/load", &cookie, &key, Value::Null).await.unwrap().status().as_u16();
 
+    // The load goes on after the reply; a refused one never starts.
     for _ in 0..200 {
-        if !loads.lock().unwrap().is_empty() {
+        if status != 202 || !loads.lock().unwrap().is_empty() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
+    (status, loads)
+}
+
+#[tokio::test]
+async fn a_load_in_public_mode_keeps_the_bounds() {
+    let (status, loads) = owner_loads(16.0).await;
+    assert_eq!(status, 202);
     let load = loads.lock().unwrap()[0].clone();
     assert_eq!(load["keep_alive"], "30m", "{load}");
     assert_eq!((&load["options"]["num_ctx"], &load["options"]["num_thread"]), (&json!(8192), &json!(2)), "{load}");
+}
+
+#[tokio::test]
+async fn a_computer_with_too_little_memory_loads_nothing() {
+    let (status, loads) = owner_loads(7.0).await;
+    assert_eq!(status, 422);
+    assert!(loads.lock().unwrap().is_empty());
 }
