@@ -1,6 +1,12 @@
 //! DDL uploads, statement by statement with the parser of the database's dialect. Columns and types come from the
 //! live database, so DDL only adds foreign keys and comments. Nothing in the file is ever run. Unread statements are
 //! listed.
+//!
+//! Without a database, [`read_schema`] builds the tables themselves from the file.
+
+mod schema;
+
+pub use schema::{SchemaReport, read_schema};
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -36,6 +42,8 @@ enum Found {
 /// The text and the tokens of one statement.
 struct Chunk<'a> {
     text: &'a str,
+    /// How many `GO` stand before it (SQL Server).
+    batch: usize,
     tokens: Vec<TokenWithSpan>,
 }
 
@@ -118,7 +126,8 @@ fn statements<'a>(text: &'a str, kind: DbKind, dialect: &dyn Dialect) -> Result<
     let mut current: Vec<TokenWithSpan> = Vec::new();
     let mut start = 0;
     let mut depth = 0i32;
-    let mut end_chunk = |from: usize, to: usize, tokens: Vec<TokenWithSpan>| {
+    let mut batch = 0;
+    let mut end_chunk = |from: usize, to: usize, batch: usize, tokens: Vec<TokenWithSpan>| {
         let text = &text[from..to];
         let meaningful = tokens.iter().any(|t| !matches!(t.token, Token::Whitespace(_)));
         let wanted = match kind {
@@ -126,7 +135,7 @@ fn statements<'a>(text: &'a str, kind: DbKind, dialect: &dyn Dialect) -> Result<
             DbKind::SqlServer => meaningful,
         };
         if wanted {
-            chunks.push(Chunk { text, tokens });
+            chunks.push(Chunk { text, batch, tokens });
         }
     };
     let mut tokens = tokens.into_iter();
@@ -144,7 +153,7 @@ fn statements<'a>(text: &'a str, kind: DbKind, dialect: &dyn Dialect) -> Result<
                 let after = bare_word(tokens.as_slice().iter().find(solid));
                 if starts_statement(&before, &word, &after) {
                     let at = offset(token.span.start.line, token.span.start.column);
-                    end_chunk(start, at, std::mem::take(&mut current));
+                    end_chunk(start, at, batch, std::mem::take(&mut current));
                     start = at;
                 }
             }
@@ -154,11 +163,12 @@ fn statements<'a>(text: &'a str, kind: DbKind, dialect: &dyn Dialect) -> Result<
         }
         let from = offset(token.span.start.line, token.span.start.column);
         let to = offset(token.span.end.line, token.span.end.column);
-        end_chunk(start, from, std::mem::take(&mut current));
+        end_chunk(start, from, batch, std::mem::take(&mut current));
+        batch += usize::from(token.token != Token::SemiColon);
         start = to;
         depth = 0;
     }
-    end_chunk(start, text.len(), current);
+    end_chunk(start, text.len(), batch, current);
     Ok(chunks)
 }
 

@@ -13,6 +13,7 @@ pub mod views;
 
 use dbsc_core::{DbKind, TargetDbError};
 
+pub use ddl::{SchemaReport, read_schema};
 pub use import::{ImportError, ImportReport, import};
 pub use merge::{MergeSummary, merge};
 

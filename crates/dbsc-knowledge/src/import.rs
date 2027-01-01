@@ -12,7 +12,7 @@ use crate::{ddl, diagram, docx};
 
 const MAX_BYTES: usize = 10 * 1024 * 1024;
 /// SQL is smaller: the tokenizer holds every token of the file, hundreds of bytes of memory for each byte read.
-const MAX_SQL_BYTES: usize = 2 * 1024 * 1024;
+pub(crate) const MAX_SQL_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TEXT: usize = 50_000;
 /// Per column: the values are searched one by one, and all of them go into the prompt.
 const MAX_VALUES: usize = 10_000;
