@@ -32,7 +32,7 @@ fn v1_a_workspace_is_deleted_from_its_card() {
 
 #[test]
 fn a_card_says_the_next_step() {
-    has(&["'Next: connect the database'", "'Next: read the schema'", "'Ready to ask'", "'Schema file, not connected'"]);
+    has(&["'Next: add the database'", "'Next: read the tables'", "'Ask a question'", "'From a file, no database'"]);
 }
 
 #[test]
@@ -41,4 +41,37 @@ fn a_prepared_demo_card_offers_no_delete_and_says_why() {
         "const keptForDemo = 'This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again.';",
         "w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove",
     ]);
+}
+
+#[test]
+fn home_uses_only_what_the_api_already_gives() {
+    has(&["api('GET', `/workspaces/${open.id}/knowledge`)", "starterMade(doc)"]);
+    assert!(APP_JS.contains("guideRead(list, path => api('GET', path))"));
+}
+
+#[test]
+fn a_question_picked_on_home_goes_to_the_question_box_and_only_run_again_sends_it() {
+    has(&[
+        "askIn(w.id, c.title, false)",
+        "askIn(q.workspace.id, q.question, true)",
+        "askIn(open.id, text, false)",
+        "if (send) box.form.requestSubmit();",
+    ]);
+}
+
+#[test]
+fn a_new_database_is_named_in_place_and_goes_to_the_next_screen() {
+    has(&[
+        "'Add my own database'",
+        "api('POST', '/workspaces', { name: name.value })",
+        "location.hash = `#/w/${created.id}/${ai.selected || cloudOf(ai).on ? 'connect' : 'ai'}`;",
+        "'A workspace is one database.'",
+    ]);
+}
+
+// Names of a database, a model or a person are text, and every size on Home is a variable or a sample size.
+#[test]
+fn home_takes_its_colours_from_the_variables() {
+    let css = include_str!("../../../web/guide.css");
+    assert!(!css.contains('#') && !css.contains("rgb(") && !css.contains("px;"), "a value outside the variables");
 }

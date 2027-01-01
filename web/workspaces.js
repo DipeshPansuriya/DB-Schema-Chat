@@ -24,34 +24,126 @@ async function login(view) {
 // `canDelete: false`: the demo made this workspace ready for the account, and the server refuses both removals.
 const keptForDemo = 'This workspace was prepared for the demo and cannot be deleted, because the sample could not be connected again.';
 
+// A workspace made by "Try the sample shop" is known by the name the server gives it.
+const isSample = w => fromFile(w) && /^Sample shop \(no database\)( \d+)?$/.test(w.name);
+
+// One compact row of a workspace: name, tables, last question, state, next step, and Delete as a quiet button.
+function spaceRow(w, last) {
+  const usable = hasSchema(w) && !w.unread;
+  const state = isSample(w) ? badge('Sample')
+    : fromFile(w) ? badge('From a file, no database')
+    : !w.hasConnection ? badge('Not connected', 'warn')
+    : w.unread ? badge('Connected, tables not read yet', 'warn') : badge('Ready', 'good');
+  const count = w.tableCount ? `${w.tableCount} ${w.tableCount === 1 ? 'table' : 'tables'}${isSample(w) ? ', no rows' : ''}` : 'No tables yet';
+  const remove = button('', 'ghost', 'trash', () => deleteBox(w, remove, () => afterDelete(w.name)));
+  remove.ariaLabel = `Delete workspace ${w.name}`;
+  remove.title = remove.ariaLabel;
+  return el('li', {},
+    el('a', { className: 'space', href: `#/w/${w.id}/${usable ? 'ask' : 'connect'}` },
+      el('h3', {}, w.name),
+      el('span', { className: 'muted small' }, count),
+      last,
+      state,
+      el('span', { className: 'go' }, !hasSchema(w) ? 'Next: add the database' : w.unread ? 'Next: read the tables' : 'Ask a question')),
+    w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove);
+}
+
+// A box of the right column: its rows come when they are read, `none` when there are none.
+function sideList(id, title, none) {
+  const items = el('ul', {});
+  const empty = el('p', { className: 'muted small', hidden: true }, none);
+  const node = el('section', { className: 'panel' }, el('h2', { id }, title), items, empty);
+  node.setAttribute('aria-labelledby', id);
+  const fill = rows => {
+    items.replaceChildren(...rows);
+    empty.hidden = rows.length > 0;
+  };
+  return [node, fill];
+}
+
+// A link to the Chat of a workspace that takes a question with it.
+function askLink(id, props, ask, ...children) {
+  const link = el('a', { href: `#/w/${id}/ask`, ...props }, ...children);
+  link.addEventListener('click', event => { event.preventDefault(); ask(); });
+  return link;
+}
+
 async function workspaces(view) {
   const list = await api('GET', '/workspaces');
   await Promise.all(list.filter(w => w.hasConnection).map(async w => { w.unread = (await connectionOf(w.id, w))?.schemaRead === false; }));
-  const state = w => fromFile(w) ? badge('Schema file, not connected')
-    : !w.hasConnection ? badge('Not connected')
-    : w.unread ? badge('Connected, schema not read', 'warn') : badge('Connected', 'good');
-  const [nameRow, name] = field('New workspace name', { required: true, maxLength: 100, placeholder: 'Shop, Finance, ...' });
-  const tile = w => {
-    const remove = button('Delete', 'ghost small', null, () => deleteBox(w, remove, () => afterDelete(w.name)));
-    remove.ariaLabel = `Delete workspace ${w.name}`;
-    return el('li', {},
-      el('a', { className: 'tile', href: `#/w/${w.id}/${hasSchema(w) && !w.unread ? 'ask' : 'connect'}` },
-        el('strong', {}, w.name),
-        el('span', { className: 'muted' }, `${w.tableCount} tables`),
-        state(w),
-        el('span', {}, !hasSchema(w) ? 'Next: connect the database' : w.unread ? 'Next: read the schema' : 'Ready to ask')),
-      w.canDelete === false ? el('p', { className: 'muted' }, keptForDemo) : remove);
-  };
+
+  // "Add my own database": the name field opens in place.
+  const [nameRow, name] = field('New workspace name', { required: true, maxLength: 100, placeholder: 'Shop, Finance, ...' },
+    'A workspace is one database.');
+  const making = form('Create workspace', async () => {
+    const created = await api('POST', '/workspaces', { name: name.value });
+    const ai = await api('GET', '/ai');
+    location.hash = `#/w/${created.id}/${ai.selected || cloudOf(ai).on ? 'connect' : 'ai'}`;
+  }, nameRow);
+  // The one filled button of Home is above.
+  making.querySelector('button').className = '';
+  const box = el('section', { id: 'new-workspace', className: 'card new-workspace', hidden: true }, making);
+  const own = button('Add my own database', '', null, () => {
+    box.hidden = !box.hidden;
+    own.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) name.focus();
+  });
+  own.setAttribute('aria-controls', box.id);
+  own.setAttribute('aria-expanded', 'false');
+
+  view.classList.add('home');
   view.append(
-    head('Workspaces', 'One workspace per database.'),
-    firstSteps({ list }) ?? '',
-    list.length ? el('ul', { className: 'tiles' }, ...list.map(tile))
-      : el('p', { className: 'empty' }, 'No workspaces yet. Create the first one below.'),
-    card('New workspace', form('Create workspace', async () => {
-      const created = await api('POST', '/workspaces', { name: name.value });
-      const ai = await api('GET', '/ai');
-      location.hash = `#/w/${created.id}/${ai.selected || cloudOf(ai).on ? 'connect' : 'ai'}`;
-    }, nameRow)));
+    el('div', { className: 'hero' }, el('h1', {}, 'Ask your data a question'),
+      el('p', { className: 'muted' }, 'Type it in plain words. You get the answer, and you can see how it was worked out.')),
+    firstSteps({ list, own }), box);
+  if (!list.length) {
+    view.append(el('p', { className: 'empty' }, hosted ? 'You have no workspaces yet.'
+      : 'You have no workspaces yet. Press "Try the sample shop" to see one.'));
+    return;
+  }
+
+  const { open } = homeState(list, localStorage.getItem('dbsc-workspace'), hosted);
+  const lasts = new Map(list.map(w => [w.id, el('span', { className: 'last muted small' }, hasSchema(w) ? '' : 'No questions yet')]));
+  const noAi = el('p', { className: 'muted', hidden: true });
+  const chips = el('div', { className: 'chips' });
+  const trying = el('section', { hidden: true }, el('h2', { id: 'h-try' }, open ? `Try asking in ${open.name}` : ''), chips);
+  trying.setAttribute('aria-labelledby', 'h-try');
+  const [recentBox, fillRecent] = sideList('h-recent', 'Recent questions', 'No questions yet.');
+  const [savedBox, fillSaved] = sideList('h-saved', 'Saved questions', 'Nothing saved yet.');
+  const spaces = el('section', {}, el('h2', { id: 'h-spaces' }, 'Your workspaces'),
+    el('ul', { className: 'spaces' }, ...list.map(w => spaceRow(w, lasts.get(w.id)))));
+  spaces.setAttribute('aria-labelledby', 'h-spaces');
+  view.append(noAi, el('div', { className: 'cols2' }, el('div', {}, spaces, trying), el('div', {}, recentBox, savedBox)));
+
+  // The rest is read after the screen is drawn; what cannot be read is left out.
+  if (!hosted) {
+    api('GET', '/ai').then(ai => {
+      if (ai.selected || cloudOf(ai).on) return;
+      noAi.replaceChildren('No AI model is ready. ', aiLink((open ?? list[0]).id));
+      noAi.hidden = false;
+    }).catch(() => {});
+  }
+  guideRead(list, path => api('GET', path)).then(async ({ recent, saved }) => {
+    for (const [id, last] of lasts) {
+      const chat = recent.find(c => c.workspace.id === id);
+      last.textContent = chat ? `Last question: ${chat.title}` : 'No questions yet';
+    }
+    fillRecent(recent.slice(0, 5).map(c => {
+      const w = c.workspace;
+      return el('li', {}, askLink(w.id, {}, () => askIn(w.id, c.title, false),
+        el('span', { className: 'q' }, c.title), el('span', { className: 'muted small' }, w.name)));
+    }));
+    fillSaved(saved.slice(0, 4).map(q => el('li', { className: 'saved' },
+      el('span', { className: 'q' }, q.question, el('span', { className: 'muted small' }, ` ${q.workspace.name}`)),
+      askLink(q.workspace.id, { ariaLabel: `Run again: ${q.question}` }, () => askIn(q.workspace.id, q.question, true), 'Run again'))));
+    if (!open) return;
+    // Checked questions first, then ones made from the tables, as in an empty chat.
+    const { doc } = await api('GET', `/workspaces/${open.id}/knowledge`);
+    const mine = saved.filter(q => q.workspace.id === open.id).map(q => q.question);
+    const texts = [...new Set([...mine, ...starterMade(doc)])].slice(0, 4);
+    chips.replaceChildren(...texts.map(text => button(text, 'chip', null, () => askIn(open.id, text, false))));
+    trying.hidden = !texts.length;
+  }).catch(() => {});
 }
 
 // A file input with its drop area.

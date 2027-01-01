@@ -208,61 +208,84 @@ fn a_shape_that_is_not_fully_read_says_nothing() {
     }
 }
 
-/// Which first steps are done for these workspaces, and what was asked of the server to tell.
-fn steps(list: Value, chats: &[u32], saved: &[u32]) -> (Value, Value) {
+/// What Home offers for these workspaces: the one to ask in, else the one that needs the database.
+fn state(list: &Value, last: &str, demo: bool) -> Value {
     let script = format!(
-        "const hasSchema = w => w.hasConnection || !!w.schemaSource;\n{}\nconst asked = [];\n\
-         const get = async path => {{ asked.push(path); const [, , id, what] = path.split('/'); \
-         return (what === 'conversations' ? {} : {}).includes(Number(id)) ? [{{}}] : []; }};\n\
-         guideDone({list}, get).then(done => process.stdout.write(JSON.stringify([done, asked])));\n",
+        "const hasSchema = w => w.hasConnection || !!w.schemaSource;\n{}\n\
+         const {{ open, next }} = homeState({list}, '{last}', {demo});\n\
+         process.stdout.write(JSON.stringify([open?.id ?? null, next?.id ?? null]));\n",
         part("first steps state"),
-        json!(chats),
-        json!(saved),
     );
-    let out = node(&script);
-    (out[0].clone(), out[1].clone())
+    node(&script)
 }
 
 #[test]
 fn the_first_steps_follow_what_the_workspaces_hold() {
-    let empty = json!({ "id": 1, "hasConnection": false });
-    let unread = json!({ "id": 2, "hasConnection": true, "unread": true });
-    let file = json!({ "id": 3, "hasConnection": false, "schemaSource": "file" });
-    let read = json!({ "id": 4, "hasConnection": true, "schemaSource": "database" });
-    assert_eq!(steps(json!([]), &[], &[]), (json!([false, false, false, false]), json!([])));
-    assert_eq!(steps(json!([empty]), &[], &[]), (json!([true, false, false, false]), json!([])));
-    assert_eq!(steps(json!([unread]), &[], &[]).0, json!([true, false, false, false]));
-    assert_eq!(steps(json!([empty, file]), &[], &[]).0, json!([true, true, false, false]));
-    assert_eq!(steps(json!([file]), &[3], &[]).0, json!([true, true, true, false]));
-    let (done, asked) = steps(json!([file, read]), &[3], &[3]);
-    assert_eq!(done, json!([true, true, true, true]));
-    // Nothing more is asked once both are known.
-    assert_eq!(asked, json!(["/workspaces/3/conversations", "/workspaces/3/examples"]));
+    let empty = json!({ "id": 1, "name": "a", "hasConnection": false });
+    let unread = json!({ "id": 2, "name": "b", "hasConnection": true, "unread": true });
+    let file = json!({ "id": 3, "name": "c", "hasConnection": false, "schemaSource": "file" });
+    let live = json!({ "id": 4, "name": "d", "hasConnection": true, "schemaSource": "database" });
+    let demo = json!({ "id": 5, "name": "Shop demo", "hasConnection": true, "schemaSource": "database" });
+    assert_eq!(state(&json!([]), "", false), json!([null, null]));
+    assert_eq!(state(&json!([empty]), "", false), json!([null, 1]));
+    // A connected database that is not read yet is the nearer next step.
+    assert_eq!(state(&json!([empty, unread]), "", false), json!([null, 2]));
+    // Ready: the one visited last, else one with a database, else one from a file.
+    assert_eq!(state(&json!([empty, file, live]), "3", false), json!([3, null]));
+    assert_eq!(state(&json!([empty, file, live]), "1", false), json!([4, null]));
+    assert_eq!(state(&json!([empty, file]), "", false), json!([3, null]));
+    // A demo points to its prepared shop.
+    assert_eq!(state(&json!([live, demo]), "4", true), json!([5, null]));
+    assert_eq!(state(&json!([live, demo]), "4", false), json!([4, null]));
 }
 
 #[test]
-fn the_first_steps_card_hides_when_done_and_points_a_demo_to_its_shop() {
-    assert!(APP_JS.contains("if (done.every(Boolean)) return;"));
+fn home_reads_the_chats_and_saved_questions_of_workspaces_with_tables_one_at_a_time() {
+    let list = json!([
+        { "id": 1, "hasConnection": false },
+        { "id": 3, "hasConnection": false, "schemaSource": "file" },
+        { "id": 4, "hasConnection": true },
+    ]);
+    let script = format!(
+        "const hasSchema = w => w.hasConnection || !!w.schemaSource;\n{}\nconst asked = [];\nlet open = 0, most = 0;\n\
+         const get = async path => {{ asked.push(path); most = Math.max(most, ++open); await null; open--;\n\
+           if (path === '/workspaces/3/conversations') return [{{ id: 9, title: 'pinned old' }}, {{ id: 12, title: 'newest' }}];\n\
+           if (path === '/workspaces/4/conversations') return [{{ id: 11, title: 'middle' }}];\n\
+           if (path === '/workspaces/3/examples') return [{{ question: 'old', createdAt: '2026-01-01' }}, {{ question: 'broken', createdAt: '2026-03-01', problem: 'gone' }}];\n\
+           throw new Error('refused'); }};\n\
+         guideRead({list}, get).then(({{ recent, saved }}) => process.stdout.write(JSON.stringify(\n\
+           [recent.map(c => [c.title, c.workspace.id]), saved.map(q => q.question), asked, most])));\n",
+        part("first steps state"),
+    );
+    assert_eq!(
+        node(&script),
+        json!([
+            [["newest", 3], ["middle", 4], ["pinned old", 3]],
+            ["old"],
+            ["/workspaces/3/conversations", "/workspaces/3/examples", "/workspaces/4/conversations", "/workspaces/4/examples"],
+            1,
+        ])
+    );
+}
+
+#[test]
+fn the_three_steps_give_way_to_one_line_when_a_workspace_is_ready() {
     for text in [
-        "First steps",
-        "Make a workspace",
-        "Open Shop demo",
-        "Connect a database or add a schema file",
-        "Ask a question",
-        "Check an answer and press This is correct",
+        "stepList([null, null, null], 0, [false, false, false])",
+        "'All set: ask a question.'",
+        "`Ask a question in ${open.name}`",
+        "homeState(list, localStorage.getItem('dbsc-workspace'), hosted)",
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
-    assert!(APP_JS.contains("'Done: ' : 'To do: '"));
-    assert!(APP_CSS.contains(".first-steps"));
+    assert!(APP_CSS.contains(".allset"));
 }
 
 #[test]
 fn one_press_makes_the_sample_and_opens_its_chat_except_in_a_demo() {
     assert!(APP_JS.contains("api('POST', '/workspaces/sample')"));
     assert!(APP_JS.contains("location.hash = `#/w/${id}/ask`;"));
-    assert!(APP_JS.contains("hosted ? null : guideSample()"));
+    assert!(APP_JS.contains("hosted ? null : guideSample("));
     assert!(APP_JS.contains("'Try the sample shop'"));
-    assert!(APP_JS.contains("'Tables and descriptions only, no rows. The SQL is written but not run.'"));
-    assert!(APP_JS.contains("'Make a workspace, or try the sample shop'"));
+    assert!(APP_JS.contains("'The sample shop has made-up tables and no rows, so you see the SQL but no numbers.'"));
 }

@@ -9,21 +9,60 @@
 .signin .actions { flex-direction: column; align-items: stretch; }
 .signin .status { flex: none; }
 .signin .segmented { margin-top: var(--s5); }
-/* Workspaces */
-.tiles { list-style: none; padding: 0; margin: 0 0 var(--s5); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: var(--s4); }
-.tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); height: 100%; padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: var(--shadow); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
-.tile:hover { border-color: var(--accent); }
-.tile strong { font-size: var(--fs-l); }
-.tiles li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
-.tiles .tile { flex: 1; align-self: stretch; height: auto; }
-/* First steps. */
-.first-steps summary { font-weight: 650; }
-.first-steps ol { list-style: none; padding: 0; margin: var(--s4) 0 0; display: grid; gap: var(--s3); }
-.first-steps li { display: flex; align-items: center; gap: var(--s3); }
-.first-steps .tick { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line-strong); border-radius: 50%; }
-.first-steps .done .tick { border-color: var(--good); background: var(--good-soft); color: var(--good); }
-.guide-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.guide-sample { margin-top: var(--s4); }
+/* Home, sizes and spacing of the approved sample. */
+.home .hero { margin-bottom: var(--s4); }
+.home .hero h1 { font-size: var(--fs-xxl); margin-bottom: var(--s1); }
+.home h2 { margin-bottom: var(--s2); }
+.home .small { font-size: var(--fs-s); }
+.home a.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--tap); padding: var(--s1) var(--s4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; text-align: center; overflow-wrap: anywhere;
+}
+.home a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.home a.btn.primary:hover { filter: brightness(1.1); }
+.start { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.start button.big { padding-inline: var(--s5); }
+.start p { flex: 1 1 16rem; margin: 0; }
+.start + [role=status]:empty, .allset + [role=status]:empty { display: none; }
+.home > .empty { margin-top: var(--s4); }
+.allset { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s4); margin-bottom: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
+.allset p { flex: 1 1 16rem; margin: 0; }
+.new-workspace { margin: 0 0 var(--s4); }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.cols2 section + section { margin-top: var(--s4); }
+.spaces { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.spaces li { display: flex; flex-wrap: wrap; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); }
+.spaces li:hover { border-color: var(--accent); }
+.space { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); min-height: var(--tap); padding: var(--s2) var(--s4); color: var(--text); text-decoration: none; }
+.space > * { max-width: 100%; overflow-wrap: anywhere; }
+.space h3 { margin: 0; }
+.space .last { flex: 1 1 100%; }
+.space .go { color: var(--accent); font-weight: 600; }
+.spaces li > button { flex: none; width: var(--tap); padding: 0; margin-right: var(--s2); }
+.home .spaces li > p.muted { flex: 1 1 100%; max-width: none; margin: 0; padding: 0 var(--s4) var(--s2); font-size: var(--fs-s); }
+.home .chips { margin-bottom: 0; }
+.home > p a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s3) var(--s4); }
+.panel ul { list-style: none; margin: 0; padding: 0; }
+.panel li { border-top: 1px solid var(--line); }
+.panel li > a:only-child { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 2.75rem; padding: var(--s1) 0; color: var(--text); text-decoration: none; }
+.panel li > a:only-child:hover .q { color: var(--accent); }
+.panel .q { min-width: 0; overflow-wrap: anywhere; }
+.panel .saved { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.panel .saved a { flex: none; display: inline-flex; align-items: center; min-height: 2.5rem; font-size: var(--fs-s); }
+@media (min-width: 64rem) {
+  .cols2 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .space { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 8rem) minmax(0, 1fr) 8rem 11rem; }
+  .space > * { justify-self: start; }
+}
+@media (max-width: 40rem) {
+  .start button, .allset button, .allset a.btn { width: 100%; }
+  /* Delete stands in the corner, so that the row keeps the full width. */
+  .spaces li { position: relative; }
+  .spaces li > button { position: absolute; top: var(--s1); right: var(--s1); margin: 0; }
+  .space h3 { max-width: calc(100% - var(--tap)); }
+  .space h3 + span { margin-right: var(--tap); }
+}
 @media (max-width: 48rem) {
   .signin { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
   /* The demo notice comes right after the title of the sign-in card, before the form. */
