@@ -342,7 +342,7 @@ Built (PLAN.md 16.9) and checked against Superset 6.1.0. The link form and the p
 
 ## How tables relate
 
-Planned, not built (PLAN.md 17).
+Built (PLAN.md 17); the browser checks of 17.7 are still to be done.
 
 **Table map**, a card at the top of "Your tables" that opens and closes.
 
@@ -372,3 +372,9 @@ Planned, not built (PLAN.md 17).
 - Hint: "Drag to move. Arrows move, + and - zoom, 0 fits."
 - Over the limit: "{n} tables. Choose a schema or search to show 100 or fewer."
 - Head of the tables without a join: "No joins".
+- Under the picture: "Solid line: foreign key or confirmed. Dashed: guess. Dotted: marked wrong. The arrow points at the table referred to."
+- Status: "{n} tables and {n} joins shown." after a filter; for a chosen table the counts of the table map, and "No table chosen." when it is let go (press it again, or Escape). No match: "No table matches."
+- A chosen table has its columns written over each table it joins to: the first pair, then "+{n}".
+- The list holds each shown table with its joins, "refers to" and "referred to by", with "(not shown)" or "(not stored)" where the far table is not drawn; 50 joins at most for a table, then "and {n} more joins".
+- A wide card has the picture and the list side by side. A narrow one has "Show diagram" above the list, and the picture opens between the two.
+- A join marked wrong is drawn but does not decide a column. Several joins between the same two tables are one line, dotted if any is marked wrong, else dashed if any is a guess.

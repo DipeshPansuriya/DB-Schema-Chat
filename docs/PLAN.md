@@ -3075,7 +3075,7 @@ The link is `<address>/sqllab/?dbid=<number>&sql=<SQL, percent-encoded>`, with `
 
 **Order.** E17 and E18 share no code file and can run side by side (both add lines to `docs/API.md` and `docs/DATABASE.md`: one writer). E19 after both, E20 last.
 
-## 17. A picture of how tables relate (built up to M5)
+## 17. A picture of how tables relate (built; browser checks M4 and M7 open)
 
 Screen texts are in [DESIGN.md](DESIGN.md), "How tables relate". Tests come first in every build task.
 
@@ -3167,7 +3167,7 @@ Size: S, M, L (relative). No task changes data or the API.
 | M3 | **Built.** Answer map (B) | screen | `web/answermap.js`, `web/answermap.css`, `web/names.js` (the call, the change key, redraw after a wrong mark), `tests/ui_answermap.rs` | every sentence of B.3 appears in its case; no unstored join is drawn; follows an edit and a wrong mark; old chats and saved answers show it | S | yes |
 | M4 | Browser check of step 1 (17.7, part 1) | check | - | every line written down as seen | S | no |
 | M5 | **Built.** Diagram layout and drawing, filters, limit, list (C.1 to C.3, C.5) | screen | new `web/diagram.js`, `web/map.css`, `web/tablemap.js` (the view switch), `dbsc-web/src/lib.rs` (one line), `tests/ui_assets.rs`, new `tests/ui_diagram.rs` | same input gives the same places; no two boxes overlap on `bigshop`; a circle of keys ends; 101 tables ask for a filter | M | yes |
-| M6 | Zoom, drag, touch, keys, 360 px (C.4, C.6) | screen | `web/diagram.js`, `web/map.css`, `tests/ui_diagram.rs` | mouse, touch and keyboard each reach every table; the page still scrolls | M | no |
+| M6 | **Built.** Zoom, drag, touch, keys, 360 px (C.4, C.6) | screen | `web/diagram.js`, `web/map.css`, `tests/ui_diagram.rs` | mouse, touch and keyboard each reach every table; the page still scrolls | M | no |
 | M7 | Browser check of step 2 (17.7, part 2), with one real phone | check | - | every line written down as seen | S | no |
 
 M5 and M6 together are the large part (17.3, C.7).

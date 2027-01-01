@@ -7,6 +7,8 @@ const diagramLimit = 100; // tables drawn at most
 const diagramListed = 50; // joins written under one table in the list
 const diagramBox = { w: 160, h: 28, across: 72, down: 20, edge: 24 };
 const diagramKinds = ['map-solid', 'map-guess', 'map-wrong'];
+const diagramClosest = 2; // screen pixels for one of the picture, at the most
+const diagramStep = 1.25; // one press of a zoom button or key
 
 // The tables the filters leave. `near` also shows the tables one join away from them. Only the joins of the tables
 // that are left are read, and none when there are too many of them to draw.
@@ -206,6 +208,63 @@ function diagramList(data, tables) {
 const diagramSay = (tables, joins) => `${tables} ${tables === 1 ? 'table' : 'tables'} and ${joins} `
   + `${joins === 1 ? 'join' : 'joins'} shown.`;
 const diagramOver = total => `${total} tables. Choose a schema or search to show ${diagramLimit} or fewer.`;
+// Zoom and drag change only the viewBox. A view is { x, y, w, h } of the picture, `area` the picture's { width, height }
+// and `frame` the size in screen pixels of the element it is shown in; the view keeps the shape of the frame.
+
+// The whole picture, in the middle, and never larger than it is drawn.
+function diagramFit(area, frame) {
+  const scale = Math.min(frame.width / area.width, frame.height / area.height, 1);
+  const [w, h] = [frame.width / scale, frame.height / scale];
+  return { x: (area.width - w) / 2, y: (area.height - h) / 2, w, h };
+}
+
+// The middle of the view stays on the picture, so that it cannot be dragged out of sight.
+function diagramHold({ x, y, w, h }, area) {
+  const held = (at, size, most) => Math.min(Math.max(at, -size / 2), most - size / 2);
+  return { x: held(x, w, area.width), y: held(y, h, area.height), w, h };
+}
+
+const diagramPan = (view, dx, dy, area) => diagramHold({ ...view, x: view.x + dx, y: view.y + dy }, area);
+
+// Closer by `factor` (below 1, further), with `at` (a point of the picture) staying under the finger or mouse.
+function diagramZoom(view, factor, area, frame, at = { x: view.x + view.w / 2, y: view.y + view.h / 2 }) {
+  const widest = diagramFit(area, frame).w * diagramStep;
+  const w = Math.min(Math.max(view.w / factor, frame.width / diagramClosest), widest);
+  const by = w / view.w;
+  return diagramHold({ x: at.x - (at.x - view.x) * by, y: at.y - (at.y - view.y) * by, w, h: view.h * by }, area);
+}
+
+// The view after a key, or null when the key is not one of the picture's.
+function diagramKey(view, key, area, frame) {
+  const step = view.w / 8;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[key]) return diagramPan(view, ...moves[key], area);
+  if (key === '+' || key === '=') return diagramZoom(view, diagramStep, area, frame);
+  if (key === '-') return diagramZoom(view, 1 / diagramStep, area, frame);
+  return key === '0' ? diagramFit(area, frame) : null;
+}
+
+// A turn of the wheel, or a pinch on a touch pad, as a zoom factor.
+const diagramWheel = delta => Math.exp(-Math.max(-25, Math.min(25, delta)) / 100);
+
+// One finger or the mouse drags; two fingers drag and zoom. `before` and `after` are their places in the frame.
+function diagramGesture(view, before, after, area, frame) {
+  const middle = points => ({ x: (points[0].x + points.at(-1).x) / 2, y: (points[0].y + points.at(-1).y) / 2 });
+  const apart = points => Math.hypot(points[0].x - points.at(-1).x, points[0].y - points.at(-1).y);
+  const [from, to] = [middle(before), middle(after)];
+  const scale = view.w / frame.width;
+  const moved = diagramPan(view, (from.x - to.x) * scale, (from.y - to.y) * scale, area);
+  if (before.length < 2 || !apart(before) || !apart(after)) return moved;
+  return diagramZoom(moved, apart(after) / apart(before), area, frame,
+    { x: moved.x + to.x * scale, y: moved.y + to.y * scale });
+}
+
+// The view with `box` in its middle, close enough to read the names.
+function diagramCentre(view, box, area, frame) {
+  const w = Math.min(view.w, frame.width);
+  const h = w * frame.height / frame.width;
+  return diagramHold({ x: box.x + box.w / 2 - w / 2, y: box.y + box.h / 2 - h / 2, w, h }, area);
+}
 // ---- end of diagram ----
 
 function diagram(data) {
@@ -214,6 +273,9 @@ function diagram(data) {
   let chosen = null; // a table
   let svg = null;
   let items = new Map(); // table -> its button in the list
+  let view = null; // the part of the picture in sight; null means the whole of it, fitted
+  let wide = false;
+  let open = false; // in a narrow card the picture is shown only when asked for
 
   const [schemaRow, schema] = select('Schema', [['', 'All schemas']], '');
   const [searchRow, search] = field('Search tables', { type: 'search', autocomplete: 'off', placeholder: 'Table name' });
@@ -222,14 +284,62 @@ function diagram(data) {
   const about = el('p', { className: 'muted', id: 'diagram-about' },
     'Solid line: foreign key or confirmed. Dashed: guess. Dotted: marked wrong. '
     + 'The arrow points at the table referred to.');
+  const hint = el('p', { className: 'muted', id: 'diagram-hint' },
+    'Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms.');
   const frame = el('div', { className: 'diagram-frame' });
-  const canvas = el('div', { className: 'diagram-canvas' }, frame, about);
+  // The buttons work from the view as it stands.
+  const tool = (label, key) => button(label, 'small', null, () => turn((now, area, size) => diagramKey(now, key, area, size)));
+  const tools = el('div', { className: 'diagram-tools', role: 'group', ariaLabel: 'Zoom' },
+    tool('Zoom in', '+'), tool('Zoom out', '-'), button('Fit', 'small', null, () => {
+      view = null;
+      look();
+    }));
+  const canvas = el('div', { className: 'diagram-canvas' }, tools, frame, hint, about);
+  const opener = button('Show diagram', 'small', null, () => {
+    open = !open;
+    place();
+  });
   const list = el('ul', { className: 'diagram-list', ariaLabel: 'Tables shown' });
-  const body = el('div', { className: 'diagram-body' }, list, canvas);
+  const body = el('div', { className: 'diagram-body' }, opener, canvas, list);
   const node = el('div', { className: 'diagram' },
     el('div', { className: 'diagram-filters' }, schemaRow, searchRow, nearRow), status, body);
 
   const chosenAt = () => picture.boxes.findIndex(b => b.table === chosen);
+  // The size of the picture's element, null while it is not on the screen.
+  const size = () => {
+    const rect = svg?.getBoundingClientRect();
+    return rect?.width && rect.height ? rect : null;
+  };
+
+  // Puts the view into the viewBox.
+  function look() {
+    const now = size();
+    if (!now) return;
+    const { x, y, w, h } = view ? { ...view, h: view.w * now.height / now.width } : diagramFit(picture, now);
+    svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+  }
+
+  function turn(change) {
+    const now = size();
+    if (!now) return;
+    const from = view ? { ...view, h: view.w * now.height / now.width } : diagramFit(picture, now);
+    view = change(from, picture, now) ?? view;
+    look();
+  }
+
+  const toChosen = () => {
+    const box = picture && chosen && picture.boxes[chosenAt()];
+    if (box) turn((now, area, frameSize) => diagramCentre(now, box, area, frameSize));
+  };
+
+  // Wide, the picture stands beside the list; narrow, it is opened with a button, and the page scrolls round it.
+  function place() {
+    opener.hidden = wide;
+    opener.textContent = open ? 'Hide diagram' : 'Show diagram';
+    opener.setAttribute('aria-expanded', String(open));
+    canvas.hidden = !wide && !open;
+    look();
+  }
 
   // The chosen table's lines and neighbours stand out and the rest fade.
   function mark() {
@@ -256,11 +366,68 @@ function diagram(data) {
     }
     const near = tableMapNear(data, chosen);
     status.textContent = tableMapSay(tableMapName(data, chosen), near.parents.length, near.children.length);
+    toChosen();
+  }
+
+  // Drag with the mouse or a finger, zoom with two fingers, the wheel with Ctrl or Command, and the keys.
+  function moves(target) {
+    const points = new Map(); // pointer -> its place in the frame
+    let dragged = false;
+    const at = event => {
+      const rect = target.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    const lift = event => points.delete(event.pointerId);
+    target.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || points.size > 1) return;
+      if (!points.size) dragged = false;
+      points.set(event.pointerId, at(event));
+    });
+    target.addEventListener('pointermove', event => {
+      const old = points.get(event.pointerId);
+      if (!old) return;
+      const now = at(event);
+      // A press that shakes a little is still a press.
+      if (!dragged && points.size === 1 && Math.hypot(now.x - old.x, now.y - old.y) < 5) return;
+      dragged = true;
+      target.setPointerCapture(event.pointerId);
+      const before = [...points.values()];
+      points.set(event.pointerId, now);
+      turn((from, area, frameSize) => diagramGesture(from, before, [...points.values()], area, frameSize));
+    });
+    target.addEventListener('pointerup', lift);
+    target.addEventListener('pointercancel', lift);
+    target.addEventListener('pointerleave', event => {
+      if (!target.hasPointerCapture(event.pointerId)) lift(event);
+    });
+    // The end of a drag over a box is not a choice.
+    target.addEventListener('click', event => {
+      if (dragged) event.stopPropagation();
+    }, true);
+    target.addEventListener('wheel', event => {
+      if (!event.ctrlKey && !event.metaKey) return; // the page scrolls
+      event.preventDefault();
+      const { x, y } = at(event);
+      turn((from, area, frameSize) => diagramZoom(from, diagramWheel(event.deltaY), area, frameSize,
+        { x: from.x + x * from.w / frameSize.width, y: from.y + y * from.h / frameSize.height }));
+    }, { passive: false });
+    target.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return; // the browser's own keys
+      if (event.key === 'Escape' && chosen) {
+        event.preventDefault();
+        choose(chosen);
+        return;
+      }
+      const now = size();
+      if (!now || !diagramKey(diagramFit(picture, now), event.key, picture, now)) return;
+      event.preventDefault();
+      turn((from, area, frameSize) => diagramKey(from, event.key, area, frameSize));
+    });
   }
 
   function draw() {
     svg = resultsSvg('svg', { viewBox: `0 0 ${picture.width} ${picture.height}`, role: 'application', tabindex: 0,
-      'aria-label': 'Diagram of all tables', 'aria-describedby': 'diagram-about' },
+      'aria-label': 'Diagram of all tables', 'aria-describedby': 'diagram-hint diagram-about' },
     ...picture.lines.map(l => mapLine(l.points, l.line)),
     ...picture.boxes.map(b => {
       const box = mapBox(b.x, b.y, b.w, b.h, [b.name], '');
@@ -273,6 +440,7 @@ function diagram(data) {
       return words;
     }),
     resultsSvg('g', { class: 'diagram-words' }));
+    moves(svg);
     frame.replaceChildren(svg);
   }
 
@@ -281,7 +449,7 @@ function diagram(data) {
     shown = diagramShown(data, { schema: schema.value, search: search.value, near: near.checked });
     body.hidden = shown.over || !shown.total;
     items = new Map();
-    svg = picture = null;
+    svg = picture = view = null;
     if (body.hidden) {
       frame.replaceChildren();
       list.replaceChildren();
@@ -300,6 +468,7 @@ function diagram(data) {
     }));
     status.textContent = diagramSay(shown.tables.length, picture.lines.reduce((sum, l) => sum + l.pairs.length, 0));
     mark();
+    look();
   }
 
   function fill() {
@@ -312,6 +481,15 @@ function diagram(data) {
   schema.addEventListener('change', show);
   search.addEventListener('input', show);
   near.addEventListener('change', show);
+  // Also called when the view is first shown, and when a phone is turned. A frame later: this changes the height.
+  new ResizeObserver(() => requestAnimationFrame(() => {
+    if (!node.clientWidth) return;
+    wide = node.clientWidth >= tableMapWide;
+    node.classList.toggle('diagram-wide', wide);
+    place();
+  })).observe(node);
+  // The frame has a size once it is shown.
+  new ResizeObserver(() => requestAnimationFrame(look)).observe(frame);
   fill();
   show();
 

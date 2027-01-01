@@ -266,3 +266,96 @@ fn the_card_has_both_views_and_the_words_of_the_design() {
         assert!(APP_CSS.contains(rule), "{rule}");
     }
 }
+
+/// A picture of 2,000 by 1,000 shown in an element of 800 by 600.
+const SIZES: &str = "const area = { width: 2000, height: 1000 }, frame = { width: 800, height: 600 };
+    const fit = diagramFit(area, frame), near = n => Math.round(n * 1000) / 1000;
+    const mid = v => [near(v.x + v.w / 2), near(v.y + v.h / 2)], size = v => [near(v.w), near(v.h)];";
+
+fn views(body: &str) -> Value {
+    run(&doc(&["a"], vec![]), &format!("{SIZES} {body}"))
+}
+
+#[test]
+fn fit_shows_the_whole_picture_and_never_larger_than_drawn() {
+    let got = views(
+        "const small = diagramFit({ width: 100, height: 50 }, frame);
+        return [fit, [small.x, small.y, small.w, small.h]];",
+    );
+    assert_eq!(got, json!([{ "x": 0, "y": -250, "w": 2000, "h": 1500 }, [-350, -275, 800, 600]]));
+}
+
+#[test]
+fn zoom_keeps_the_point_in_place_and_stops_at_both_ends() {
+    let got = views(
+        "const corner = diagramZoom(fit, 2, area, frame, { x: 0, y: -250 });
+        let closest = fit, furthest = fit;
+        for (let i = 0; i < 30; i++) { closest = diagramZoom(closest, 1.25, area, frame); furthest = diagramZoom(furthest, 0.8, area, frame); }
+        return [[corner.x, corner.y, corner.w, corner.h], size(closest), mid(closest), size(furthest)];",
+    );
+    assert_eq!(got, json!([[0, -250, 1000, 750], [400, 300], [1000, 500], [2500, 1875]]));
+}
+
+#[test]
+fn the_keys_move_zoom_and_fit_and_the_picture_cannot_be_lost() {
+    let got = views(
+        "let view = diagramKey(fit, '+', area, frame);
+        const closer = size(view), right = diagramKey(view, 'ArrowRight', area, frame);
+        const down = diagramKey(view, 'ArrowDown', area, frame);
+        for (let i = 0; i < 100; i++) view = diagramKey(view, 'ArrowLeft', area, frame);
+        return [closer, near(right.x - diagramKey(fit, '=', area, frame).x), near(down.y - diagramKey(fit, '+', area, frame).y),
+          mid(view)[0], diagramKey(view, '0', area, frame).w, diagramKey(view, '-', area, frame).w > view.w,
+          diagramKey(view, 'a', area, frame), diagramKey(view, 'Tab', area, frame)];",
+    );
+    assert_eq!(got, json!([[1600, 1200], 200, 200, 0, 2000, true, null, null]));
+}
+
+#[test]
+fn one_pointer_drags_and_two_zoom() {
+    let got = views(
+        "const start = { x: 500, y: 200, w: 800, h: 600 };
+        const dragged = diagramGesture(start, [{ x: 100, y: 100 }], [{ x: 90, y: 130 }], area, frame);
+        const pinched = diagramGesture(start, [{ x: 300, y: 300 }, { x: 500, y: 300 }], [{ x: 200, y: 300 }, { x: 600, y: 300 }],
+          area, frame);
+        return [[dragged.x, dragged.y], [pinched.x, pinched.y, pinched.w, pinched.h], diagramWheel(0),
+          diagramWheel(-100) > 1.2 && diagramWheel(-100) < 1.3, diagramWheel(100) < 1];",
+    );
+    // Two fingers twice as far apart halve the view, and the point between them stays there.
+    assert_eq!(got, json!([[510, 170], [700, 350, 400, 300], 1, true, true]));
+}
+
+#[test]
+fn the_view_moves_to_a_chosen_table_close_enough_to_read() {
+    let got = views(
+        "const box = { x: 1500, y: 700, w: 160, h: 28 };
+        const there = diagramCentre(fit, box, area, frame);
+        const closer = diagramCentre(diagramZoom(fit, 100, area, frame), box, area, frame);
+        return [mid(there), size(there), mid(closer), size(closer)];",
+    );
+    assert_eq!(got, json!([[1580, 714], [800, 600], [1580, 714], [400, 300]]));
+}
+
+#[test]
+fn mouse_touch_and_keys_reach_every_table_and_the_page_still_scrolls() {
+    // The list beside the picture holds a button for each shown table: the way by keyboard and screen reader.
+    assert_eq!(run(&bigshop(), "return diagramList(data, diagramShown(data, all).tables).map(e => e.name).length;"), 69);
+    for text in [
+        "'Zoom in'",
+        "'Zoom out'",
+        "'Fit'",
+        "'Show diagram'",
+        "'Hide diagram'",
+        "'Drag to move. Arrows move, + and - zoom, 0 fits. Ctrl or Command with the wheel zooms.'",
+        "if (!event.ctrlKey && !event.metaKey) return; // the page scrolls",
+        "{ passive: false }",
+        "'pointerdown'",
+        "'pointercancel'",
+        "setPointerCapture",
+    ] {
+        assert!(APP_JS.contains(text), "{text}");
+    }
+    // A finger on the picture moves the picture; the picture is less than the screen high, so the page can be scrolled.
+    for rule in ["height: 70vh", "touch-action: none"] {
+        assert!(APP_CSS.contains(rule), "{rule}");
+    }
+}
