@@ -1,0 +1,4340 @@
+{
+ "description": "",
+ "dialect": "postgres",
+ "glossary": [],
+ "joins": [
+  {
+   "confirmed": true,
+   "from": "public.att_log.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.bdgt.acct_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.gl_acct.acct_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.bdgt.dept_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.dept_mst.dept_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cat_mst.par_cat_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cat_mst.cat_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cr_note.inv_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.inv_hdr.inv_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.csat_rsp.tkt_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.tkt_hdr.tkt_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_addr.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_cntct.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_mst.acct_mgr_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_mst.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_mst.rgn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.rgn_mst.rgn_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_mst.seg_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_seg_lkp.seg_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_tag.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cust_tag.tag_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.tag_mst.tag_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cyc_cnt.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.cyc_cnt.whs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.dept_mst.par_dept_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.dept_mst.dept_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_mst.dept_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.dept_mst.dept_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_mst.grd_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.job_grd.grd_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_mst.mgr_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_mst.rgn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.rgn_mst.rgn_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_sal_hist.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_skl.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.emp_skl.skl_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.skl_mst.skl_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.exp_clm.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.exp_clm.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.fx_rt.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.gl_acct.par_acct_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.gl_acct.acct_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.gl_jrnl_ln.acct_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.gl_acct.acct_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.gl_jrnl_ln.dept_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.dept_mst.dept_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.gl_jrnl_ln.jrnl_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.gl_jrnl_hdr.jrnl_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.grn_hdr.po_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.po_hdr.po_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.grn_ln.grn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.grn_hdr.grn_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.grn_ln.ln_no",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.po_ln.ln_no"
+  },
+  {
+   "confirmed": true,
+   "from": "public.grn_ln.po_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.po_ln.po_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.inv_hdr.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.inv_hdr.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.inv_hdr.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.lv_req.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_hdr.chnl_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.chnl_lkp.chnl_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_hdr.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_hdr.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_hdr.sls_rep_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_ln.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_ln.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_promo.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_promo.promo_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.promo_mst.promo_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.ord_sts_hist.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.pay_alloc.inv_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.inv_hdr.inv_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.pay_alloc.rcpt_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.pay_rcpt.rcpt_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.pay_rcpt.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.pay_rcpt.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.perf_rvw.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.perf_rvw.rvwr_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_hdr.buyer_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_hdr.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_hdr.supp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.supp_mst.supp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_hdr.whs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_ln.po_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.po_hdr.po_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.po_ln.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.prd_mst.brnd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.brnd_mst.brnd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.prd_mst.cat_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cat_mst.cat_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.prd_prc_hist.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.prd_supp.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.prd_supp.supp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.supp_mst.supp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.qte_hdr.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.qte_hdr.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.qte_ln.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.qte_ln.qte_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.qte_hdr.qte_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.rgn_mst.cntry_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cntry_mst.cntry_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.rtn_hdr.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.rtn_ln.rtn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.rtn_hdr.rtn_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_hdr.carr_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.carr_mst.carr_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_hdr.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_hdr.whs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_ln.ln_no",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_ln.ln_no"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_ln.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.ord_ln.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.shp_ln.shp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.shp_hdr.shp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_bal.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_bal.whs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_mv.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_mv.whs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_trf_hdr.frm_whs",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_trf_hdr.to_whs",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.whs_mst.whs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_trf_ln.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.stk_trf_ln.trf_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.stk_trf_hdr.trf_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.supp_inv.po_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.po_hdr.po_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.supp_inv.supp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.supp_mst.supp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.supp_mst.cntry_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cntry_mst.cntry_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.supp_mst.cur_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cur_mst.cur_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.supp_pay.sinv_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.supp_inv.sinv_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_cmt.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_cmt.tkt_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.tkt_hdr.tkt_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_hdr.asgn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_hdr.cust_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.cust_mst.cust_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_hdr.prd_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.prd_mst.prd_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_hdr.prty_cd",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.sla_pol.prty_cd"
+  },
+  {
+   "confirmed": true,
+   "from": "public.tkt_sts_hist.tkt_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.tkt_hdr.tkt_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.trn_enr.crs_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.trn_crs.crs_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.trn_enr.emp_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.emp_mst.emp_id"
+  },
+  {
+   "confirmed": true,
+   "from": "public.whs_mst.rgn_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "public.rgn_mst.rgn_id"
+  }
+ ],
+ "tables": [
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "att_dt",
+     "origin": "",
+     "pk": true,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "in_tm",
+     "origin": "",
+     "pk": false,
+     "type": "time without time zone",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "out_tm",
+     "origin": "",
+     "pk": false,
+     "type": "time without time zone",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "att_log",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dept_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "bdgt_mth",
+     "origin": "",
+     "pk": true,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "bdgt",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "brnd_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "brnd_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "brnd_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "carr_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "carr_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "carr_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cat_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cat_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "par_cat_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cat_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "chnl_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "chnl_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "chnl_lkp",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntry_cd",
+     "origin": "",
+     "pk": true,
+     "type": "character(2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntry_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cntry_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "inv_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cn_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cn_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cr_note",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tkt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "scr",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rsp_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "csat_rsp",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": true,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cur_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "addr_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "addr_typ",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "city",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pin",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_prim",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_addr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntct_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntct_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "email",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ph",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_cntct",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "seg_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rgn_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_mgr_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cr_lmt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "crt_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "seg_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "seg_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_seg_lkp",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tag_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_tag",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cnt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cnt_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sys_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cnt_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cyc_cnt",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dept_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dept_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "par_dept_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "dept_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dept_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "mgr_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "grd_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rgn_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "hire_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "term_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "emp_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "eff_from",
+     "origin": "",
+     "pk": true,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "eff_to",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ann_sal",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "emp_sal_hist",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "skl_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lvl",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "emp_skl",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "clm_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "clm_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "exp_clm",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": true,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "eff_dt",
+     "origin": "",
+     "pk": true,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rt_inr",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,4)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "fx_rt",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "par_acct_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_typ",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "gl_acct",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "jrnl_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "jrnl_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "src_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "gl_jrnl_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "jrnl_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "acct_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dept_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dr_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cr_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "gl_jrnl_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "grn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcv_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "grn_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "grn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcv_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rej_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "grn_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "inv_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "inv_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "due_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "net_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tax_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "gross_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "inv_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "grd_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "grd_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "min_sal",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "max_sal",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "job_grd",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lkp_typ",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "descr",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "lkp_cd",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lv_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lv_typ",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "frm_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "to_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "days_cnt",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "lv_req",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ord_no",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sls_rep_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "chnl_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rqd_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "Order total incl. tax, order currency",
+     "name": "tot_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "Sales order header",
+   "name": "ord_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ord_no",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sls_rep_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tot_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_hdr_arch",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "unit_prc",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "disc_pct",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(5,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tax_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "unit_prc",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "disc_pct",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(5,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_ln_arch",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "promo_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_promo",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "hist_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "chg_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_sts_hist",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcpt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "inv_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "alloc_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "pay_alloc",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcpt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcpt_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rcpt_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "bnk_chg",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(10,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "mode_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "pay_rcpt",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rvw_yr",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rating",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rvwr_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "perf_rvw",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "supp_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "exp_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "buyer_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "po_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "unit_cost",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "po_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sku",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cat_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "brnd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "std_cost",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lnch_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dscn_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "prd_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "eff_from",
+     "origin": "",
+     "pk": true,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "eff_to",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lst_prc",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "prd_prc_hist",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "supp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "lead_days",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "unit_cost",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pref_flg",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "prd_supp",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "promo_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "promo_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "promo_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "strt_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "end_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "promo_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qte_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qte_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "vld_til",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "qte_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qte_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "quo_prc",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "qte_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rgn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rgn_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntry_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "rgn_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rtn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rtn_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rsn_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "rtn_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rtn_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rtn_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rfnd_amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(12,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "rtn_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "shp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "carr_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "shp_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "dlv_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "shp_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "shp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "shp_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "shp_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "skl_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "skl_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "skl_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prty_cd",
+     "origin": "",
+     "pk": true,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rsp_hrs",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rsl_hrs",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "sla_pol",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "on_hand",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rsvd_qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "reord_lvl",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "stk_bal",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "mv_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "mv_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "mv_typ",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ref_no",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "stk_mv",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "trf_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "frm_whs",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "to_whs",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "trf_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "stk_trf_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "trf_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ln_no",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "stk_trf_ln",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sinv_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "po_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "supp_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "inv_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "due_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "supp_inv",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "supp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "supp_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cntry_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cur_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(3)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rtg",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "supp_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "spay_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sinv_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pay_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "amt",
+     "origin": "",
+     "pk": false,
+     "type": "numeric(14,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "supp_pay",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tag_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tag_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "tag_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cmt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tkt_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cmt_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_intl",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "tkt_cmt",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tkt_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cust_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prd_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "asgn_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "prty_cd",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "opn_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cls_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_del",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "tkt_hdr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "hist_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "tkt_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "sts_cd",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "chg_at",
+     "origin": "",
+     "pk": false,
+     "type": "timestamp without time zone",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "tkt_sts_hist",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "crs_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "crs_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "hrs",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "trn_crs",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "emp_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "crs_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "enr_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "cmpl_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "trn_enr",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_id",
+     "origin": "",
+     "pk": true,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "whs_nm",
+     "origin": "",
+     "pk": false,
+     "type": "text",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rgn_id",
+     "origin": "",
+     "pk": false,
+     "type": "integer",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "is_actv",
+     "origin": "",
+     "pk": false,
+     "type": "character(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "whs_mst",
+   "origin": "",
+   "schema": "public",
+   "usage": ""
+  }
+ ]
+}

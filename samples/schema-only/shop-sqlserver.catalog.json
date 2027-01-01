@@ -1,0 +1,315 @@
+{
+ "description": "",
+ "dialect": "sqlserver",
+ "glossary": [],
+ "joins": [
+  {
+   "confirmed": true,
+   "from": "dbo.ord_hdr.c_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "dbo.cust_mst.c_id"
+  },
+  {
+   "confirmed": true,
+   "from": "dbo.ord_ln.o_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "dbo.ord_hdr.o_id"
+  },
+  {
+   "confirmed": true,
+   "from": "dbo.ord_ln.p_id",
+   "kind": "many-to-one",
+   "origin": "fk",
+   "to": "dbo.prd_mst.p_id"
+  }
+ ],
+ "tables": [
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "c_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "c_nm",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(60)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "c_city",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(40)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "c_seg",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(10)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "cust_mst",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "c_id",
+     "origin": "",
+     "pk": false,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "ship_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "N=New, S=Shipped, C=Cancelled, R=Returned",
+     "name": "sts",
+     "origin": "",
+     "pk": false,
+     "type": "char(1)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "Order header, one row per order",
+   "name": "ord_hdr",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "p_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "qty",
+     "origin": "",
+     "pk": false,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "rate",
+     "origin": "",
+     "pk": false,
+     "type": "decimal(10,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "disc_pct",
+     "origin": "",
+     "pk": false,
+     "type": "decimal(5,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "ord_ln",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pay_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pay_dt",
+     "origin": "",
+     "pk": false,
+     "type": "date",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "amt",
+     "origin": "",
+     "pk": false,
+     "type": "decimal(12,2)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "pay_mode",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(10)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "pay_txn",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "p_id",
+     "origin": "",
+     "pk": true,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "p_nm",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(60)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "p_cat",
+     "origin": "",
+     "pk": false,
+     "type": "varchar(30)",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "price",
+     "origin": "",
+     "pk": false,
+     "type": "decimal(10,2)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "prd_mst",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  },
+  {
+   "columns": [
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "o_id",
+     "origin": "",
+     "pk": false,
+     "type": "int",
+     "values": {}
+    },
+    {
+     "excluded": false,
+     "meaning": "",
+     "name": "total",
+     "origin": "",
+     "pk": false,
+     "type": "decimal(38,8)",
+     "values": {}
+    }
+   ],
+   "excluded": false,
+   "meaning": "",
+   "name": "v_order_total",
+   "origin": "",
+   "schema": "dbo",
+   "usage": ""
+  }
+ ]
+}
