@@ -185,8 +185,8 @@ fn the_top_bar_reaches_every_screen() {
         "'Your tables', 'schema'",
         "['upload', 'connect', 'saved', 'history', 'ai', 'settings']",
         "connect: ['Database', 'plug', connect]",
-        // Chat and Your tables take the workspace of the address, else the last one, else the only one.
-        "id ?? (list.some(w => String(w.id) === last) ? last : list.length === 1 ? String(list[0].id) : null)",
+        // Chat and Your tables take the workspace of the address, else the last one, else the one Home picks (ui_guide).
+        "barWorkspace(list, id, last, hosted)",
         // Without a workspace, More offers the look of the app.
         "'#/settings'",
         "place('#/admin', 'Admin',",
