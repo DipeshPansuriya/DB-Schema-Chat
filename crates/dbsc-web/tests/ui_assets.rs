@@ -37,6 +37,19 @@ fn theme_follows_the_system_and_can_be_overridden() {
     assert!(matches(r#"<script src="theme\.js"></script>[\s\S]*</head>"#, INDEX_HTML));
 }
 
+/// Two styles (docs/NEW-LOOK.md 3.2): Calm needs nothing, and the one stored word that is accepted is "friendly".
+#[test]
+fn the_style_is_applied_before_the_first_paint_and_only_a_known_name() {
+    assert!(
+        THEME_JS.contains(
+            "if (localStorage.getItem('dbsc-style') === 'friendly') document.documentElement.dataset.style = 'friendly';"
+        )
+    );
+    assert!(APP_CSS.contains(":root[data-style=\"friendly\"] {"));
+    // The security header allows no style written on an element.
+    assert!(!matches(r"\.style\.cssText|setAttribute\('style'", APP_JS));
+}
+
 #[test]
 fn keyboard_focus_stays_visible_and_motion_can_be_reduced() {
     assert!(APP_CSS.contains(":focus-visible"));

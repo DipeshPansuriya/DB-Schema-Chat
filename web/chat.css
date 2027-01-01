@@ -4,7 +4,7 @@
 .page.chat { display: flex; flex-direction: column; min-height: 100dvh; max-width: 56rem; padding-bottom: 0; }
 .chat-head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s5); }
 .chat-head h1 { margin-right: auto; }
-.chat-head select { width: auto; max-width: 20rem; min-width: 0; min-height: 2rem; padding-block: 0; font-size: var(--fs-s); border-color: var(--line); text-overflow: ellipsis; }
+.chat-head select { width: auto; max-width: 20rem; min-width: 0; min-height: var(--tap); padding-block: 0; font-size: var(--fs-s); border-color: var(--line); text-overflow: ellipsis; }
 .chat .steps { margin-bottom: var(--s5); }
 .welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s3); margin: auto; padding: var(--s6) 0; }
 .welcome p { margin: 0; }
@@ -12,13 +12,13 @@
 #log { flex: 1; }
 .welcome:not([hidden]) + #log { flex: 0; }
 #log article { margin-bottom: var(--s6); }
-.you { width: fit-content; max-width: 80%; margin: 0 0 var(--s4) auto; padding: var(--s2) var(--s4); background: var(--accent-soft); border-radius: var(--r3) var(--r3) var(--s1) var(--r3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.you { width: fit-content; max-width: 80%; margin: 0 0 var(--s4) auto; padding: var(--s2) var(--s4); background: var(--you); color: var(--you-text); border-radius: var(--r-you); white-space: pre-wrap; overflow-wrap: anywhere; }
 .composer { position: sticky; bottom: 0; padding: var(--s3) 0 var(--s3); background: var(--bg); }
-.box { display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r3); box-shadow: var(--shadow); }
+.box { display: flex; align-items: flex-end; gap: var(--s2); padding: var(--s2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-ask); box-shadow: var(--shadow); }
 .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .box textarea:not([hidden]) { border: 0; background: transparent; resize: none; }
 .box textarea:focus-visible { outline: 2px solid transparent; }
-.send { width: 2.5rem; padding: 0; border-radius: var(--r2); flex: none; }
+.send { width: var(--tap); padding: 0; flex: none; }
 .meta { font-size: .75rem; text-align: center; margin: var(--s2) 0 0; }
 /* Starter questions, table choice, thumbs, rename and pin. */
 
@@ -38,7 +38,7 @@
 .chat-head { flex-wrap: wrap; }
 .chat-tools { display: inline-flex; gap: var(--s2); }
 .chat-name { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
-.chat-name input:not([type=checkbox]) { width: 16rem; flex: 1 1 10rem; min-height: 2rem; padding-block: 0; }
+.chat-name input:not([type=checkbox]) { width: 16rem; flex: 1 1 10rem; min-height: var(--tap); padding-block: 0; }
 .chat-note { flex-basis: 100%; order: 2; margin: 0; font-size: var(--fs-s); }
 .chat-note:empty { display: none; }
 @media (max-width: 48rem) {

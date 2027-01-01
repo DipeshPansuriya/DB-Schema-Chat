@@ -1,5 +1,5 @@
 /* The answer card and what belongs to it. */
-.answer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); padding: var(--s5); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+.answer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-bubble); padding: var(--s4); box-shadow: var(--shadow); overflow-wrap: anywhere; }
 .answer > .badge { margin-bottom: var(--s3); }
 .answer.clarify { border-color: var(--accent); }
 .answer.blocked, .answer.failed { border-color: var(--bad); }
