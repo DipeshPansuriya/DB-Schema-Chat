@@ -5,7 +5,7 @@ The files are in `web/` and are built into the program. Plain HTML, one served s
 - script: `core.js`, `popup.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `superset.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `map.js`, `tablemap.js`, `diagram.js`, `answermap.js`, `example.js`, `main.js`
 - style: `app.css`, `shell.css`, `results.css`, `chat.css`, `guide.css`, `tables.css`, `pages.css`, `map.css`, `answermap.css`
 
-The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One filled button per screen is the rule; where each card of a list has its own main action (Saved, "Show the result" in Chat), there is one per card. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The screens follow the new look ([NEW-LOOK.md](NEW-LOOK.md); the redesign after the first review is in its section 11). The `path:line` notes in this file are as of commit `bc4d0ec`. The redesigned screens have not been checked in a browser for this file. The narrow-window layout of Admin and the message for a stopped app passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2), before the new look.
+The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One filled button per screen, with an exception: each card of Saved has its own filled "Run" (and in Chat each answer without its rows has "Show the result"). All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The screens follow the new look ([NEW-LOOK.md](NEW-LOOK.md); the redesign after the first review is in its section 11). The `path:line` notes in this file are as of commit `e87dbb3`. The redesigned screens have not been checked in a browser for this file. The narrow-window layout of Admin and the message for a stopped app passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2), before the new look.
 
 ## Look
 
@@ -21,7 +21,7 @@ The bar has no workspace box. The workspace is named by the page title, "Workspa
 
 | Screen | Shows | Main action |
 |---|---|---|
-| Sign in | one centred block: product line, three safety facts and a small picture of an answer beside a fixed-width email and password card; the create-account tick shows only while an account can be made, else "New accounts are closed on this computer." In public mode, one demo line with "More" (`web/workspaces.js:12-32`, `web/guide.css:4`) | Continue |
+| Sign in | one centred block: product line, three safety facts and a small picture of an answer beside a fixed-width email and password card; the create-account tick shows only while an account can be made, else "New accounts are closed on this computer." In public mode, the demo line "Demo for sample data only. Type nothing private: the owner of this server can see what you enter." with "More" (`web/workspaces.js:12-32`, `web/guide.css:4`) | Continue |
 | Home (`#/workspaces`) | see "Home" | Ask; with no ready workspace, try the sample or add the database |
 | Database and Files (`connect`, `upload`) | see "Database and Files" | Connect a database, Upload |
 | Your tables | see "Your tables" | changes are saved one popup or one press at a time |
@@ -44,8 +44,8 @@ Database, Files, Saved, History, Settings, AI setup and Admin use cards that sta
 
 ## Home
 
-- **With a ready workspace** (`web/guide.js:78-124`): one large box, "Ask your data a question", with a "!" beside the title. In it: the workspace (a list when more than one is ready, else its name), the question field and "Ask". Enter or "Ask" opens Chat and sends the question. Under it up to 4 starter tiles, saved questions first, then ones made from the tables; a press asks at once. A workspace filled from a file says "Tables from a file: you get the SQL, not the numbers."
-- **With no ready workspace** (`web/guide.js:128-146`): the three steps (not links), then with no workspace "Try the sample shop" and "Add my own database", and "The sample shop has made-up tables and no rows, so you see the SQL but no numbers."; with a workspace, "Next: read your tables." or "Next: add your database." with its button. A demo makes no sample.
+- **With a ready workspace** (`web/guide.js:78-136`): one large box, "Ask your data a question", with a "!" beside the title. In it: the workspace (a list when more than one is ready, else its name), the question field and "Ask". A line under the field says where the question goes, in the words of the line under Chat's box. Enter or "Ask" opens Chat and sends the question; until that line is known, it only takes the words to Chat's box. Under it up to 4 starter tiles, saved questions first, then ones made from the tables; a press asks in the same way. A workspace filled from a file says "Tables from a file: you get the SQL, not the numbers."
+- **With no ready workspace** (`web/guide.js:140-158`): the three steps (not links), then with no workspace "Try the sample shop" and "Add my own database", and "The sample shop has made-up tables and no rows, so you see the SQL but no numbers."; with a workspace, "Next: read your tables." or "Next: add your database." with its button. A demo makes no sample.
 - **Your workspaces** (`web/workspaces.js:49-71`): one card each: name, a state badge ("Sample", "From a file", "Not connected", "Not read yet" or "Ready"), number of tables, last question and when, a button with the next step ("Next: add the database", "Next: read the tables" or "Ask a question"), a "Your tables" link once usable, and a delete button.
 - **New workspace** card, once a workspace is ready (`web/workspaces.js:74-79`): "Add my own database" opens the name field in place ("A workspace is one database."), then goes to Database, or to AI setup when no AI is ready; and "Try the sample shop".
 - **Recent questions** (5) open that chat. **Saved questions** (4) have "Run again", which sends the question in Chat (`web/workspaces.js:165-177`).
@@ -68,7 +68,7 @@ A schema file can stand in for a connection ([ADR 0006](adr/0006-workspace-witho
 - **Database:** a line says where the stored schema came from (file name and date). The card "Add tables from a file" takes the database type and one SQL file ("Use this schema"). The result says how many tables, columns and joins were read; what was left out or not understood is in lists that open. A refused file says what to do next (`web/schema.js:37-102`).
 - **Adding a connection later:** the connection popup warns that the live read replaces the file's schema. What differs is listed after the read.
 - **Removing a connection:** "Remove the connection" asks first and says what is erased and what stays.
-- **Chat:** an answer has the badge "Draft: not run", its SQL on the card with "Copy SQL" and "Add my database", and "Not run: this workspace has no database connection."; "Check the SQL, then run it with an account that can only read." is behind the "!" beside it (`web/answer.js:340-351`). No result, no run, no save. History says "Checked, not run"; Saved says that saving works once a database is connected.
+- **Chat:** an answer has the badge "Draft: not run", its SQL on the card with "Copy SQL" and "Add my database", and "Not run: this workspace has no database connection."; "Check the SQL, then run it with an account that can only read." stands under the SQL in "Show SQL" (`web/answer.js:341-351`). No result, no run, no save. History says "Checked, not run"; Saved says that saving works once a database is connected.
 - **Public mode** offers the schema file to the owner only (128 KB), and the removal to nobody.
 - **An engine on another host** (not public mode): texts about the model say "another computer" in place of "this computer".
 
@@ -92,14 +92,14 @@ The delete button on a card of Home, "Delete" on a row of "My workspaces", or "D
 
 ## Chat screen
 
-Three columns from 80rem: earlier chats, the conversation, and "About this answer" (the third is not shown while there is no answer). Below 80rem the third is a drawer (from the bottom at 52rem and below); Escape closes it. At 66rem and below the chats fold out from one line, "Earlier chats" (`web/chat.js:1-4`, `web/chat.css:106-146`).
+Three columns from 80rem: earlier chats, the conversation, and "About this answer" (the third is not shown while there is no answer). Below 80rem the third is a drawer (from the bottom at 52rem and below); Escape closes it. At 66rem and below the chats fold out from one line, "Earlier chats" (`web/chat.js:1-4`, `web/chat.css:109-149`).
 
 - **Chat list:** "New chat", then Pinned and Recent. Each row has Rename and Pin (`web/chats.js:19-33`). The title of the conversation is the chat's name, or "New chat", with the workspace line. `#/w/{id}/ask?chat={number}` opens that chat.
-- **Conversation:** it stands at the foot of its column, so the newest answer is by the question box (`web/chat.js:314-318`). A reopened chat says "Earlier chat.", with "!" for why its rows are not there.
+- **Conversation:** once there is something to read it stands at the foot of its column, so the newest answer is by the question box (`web/chat.js:312-316`). A reopened chat says "Earlier chat.", with "!" for why its rows are not there.
 - **Draft note:** on a draft it is the first thing in "About this answer", outside any fold.
 - **Which answer:** the newest is selected. A press on an older one selects it, and "Show details" on it is seen on hover and focus (`web/chat.js:52-105`).
-- **Question box:** fixed at the bottom, with starter questions in one row above it. Under it "{model name} AI, on this computer" (or "AI not set up", "The AI is not running") and a "!" that says "Press Enter to ask. Shift+Enter starts a new line."; a phone leaves this line out for the model on this computer (`web/chat.js:144-158`). When new questions cannot be answered it says so: "New questions cannot be answered now. Saved questions still work."
-- **New chat:** "What do you want to know about {workspace}?", with "!" for how saved questions and drafts differ, and large starter tiles under "Try these". A tile says whether it is a checked answer and which table it reads. A press fills the box; it does not send. In a short chat the tiles stand over the conversation while the page needs no scroll for them (all, then three, then none) (`web/chat.js:290-340`, `web/starters.js:96-132`).
+- **Question box:** in a new chat right under the heading, with the large starter tiles under it; once there is something to read, fixed at the bottom with starter questions in one row above it. Under it "{model name} AI, on this computer" (or "AI not set up", "The AI is not running") and a "!" that says "Press Enter to ask. Shift+Enter starts a new line."; a phone leaves this line out for the model on this computer (`web/chat.js:143-154`). When new questions cannot be answered it says so: "New questions cannot be answered now. Saved questions still work."
+- **New chat:** "What do you want to know about {workspace}?", with "!" for how saved questions and drafts differ, and large starter tiles under "Try these". A tile says whether it is a checked answer and which table it reads. A press fills the box; it does not send. A conversation has no large tiles, only the row of small questions (`web/chat.js:288-336`, `web/starters.js:97-133`).
 - **Example answer:** the sample workspace has "See an example answer": a made-up chart, table and SQL marked "Example, not from your data". It sends nothing, stores nothing and has no Run and no thumbs. A workspace counts as the sample by its name, with no connection; a demo has none (`web/example.js:7-10`).
 
 States: working (spinner and skeleton, Cancel, and the stages under "Waiting"), running SQL (spinner, "Checking and running..." and Cancel; after Cancel "Cancelled." in place of the result), clarify (the question in bold, quick replies, "Pick one, or type your own answer below." and "Or choose the tables"), cannot answer, blocked and failed (reason in plain words), model or database unreachable (message above the question box, the typed question is kept). Saved conversations hold no rows, so with a connection the SQL of the latest answer is run once by itself when a chat is opened by a press in the app (the chat list, or a recent question on Home); a chat opened from its address alone, leaving the chat or sending a question stops that run; older answers, and a run that gives no rows, have "Show the result" on the card. A cut result says "Only the first N rows." on the card; the row count and time are under "Technical facts". The one line under a result is a sentence made from the checked SQL, and a column heading is the short description of a column the SQL shows as it is, from one table only, else the name in words.
@@ -172,7 +172,7 @@ On the card, from top:
 3. The refusal reason, or the result: a chart first when one fits, else the table. "Chart" and "Table" switch between them below 64rem; from 64rem they stand side by side.
 4. The explanation, one line.
 5. A draft that is not run: its SQL, the "Not run" note, "Copy SQL" and "Add my database".
-6. Where the card has no rows and the database can give them: the button "Show the result" (`web/answer.js:329-360`).
+6. Where the card has no rows and the database can give them: the button "Show the result" (`web/answer.js:330-360`).
 7. "See what was assumed" (drafts with assumptions), "Details and SQL" (below 80rem), and two thumbs.
 8. For a cloud answer: "Sent to {Provider}, {model}: {in} tokens in, {out} out", with the cost when reported.
 
@@ -227,31 +227,31 @@ Asking back by rule before the model is called (PLAN.md 11.3, step 3), a Review 
 
 ## Your tables
 
-A bar, the tables as cards, and the picked table beside them (`web/review.js:440-582`).
+A bar, the tables as cards, and the picked table beside them (`web/review.js:442-584`).
 
 - **Bar:** the title with the workspace line, "Find a table or column" (Enter opens the named table), "N need a description" (a press shows only those; "Show all tables" takes it back), "See all links", "Team words (n)", "About this database" and "Go to Chat". There is no "Save changes" button: every change is saved at once.
-- **Cards** (`web/review.js:418-437`): table name, number of columns or "Not used", the description with a pen to change it (or "Add a description"), the columns with an icon for key, link, date, number or text, and a chip for each link, for example "→ customers · many to one". With more than 12 tables a card shows no column rows, and one chip with the number of links.
-- **The picked table** (`web/review.js:372-415`): the table with the most links at first. Name, "Change" (or "Add"), description and where it came from, "Used for". Then "Links (n)": a picture that joins column to column, and one line in words for each link. Then "Columns (n)" with type, description, source and a pen. With more than 12 tables four links are listed, and "n more: see all links".
+- **Cards** (`web/review.js:420-439`): table name, number of columns or "Not used", the description with a pen to change it (or "Add a description"), the columns with an icon for key, link, date, number or text, and a chip for each link, for example "→ customers · many to one". With more than 12 tables a card shows no column rows, and one chip with the number of links.
+- **The picked table** (`web/review.js:374-417`): the table with the most links at first. Name, "Change" (or "Add"), description and where it came from, "Used for". Then "Links (n)": a picture that joins column to column, and one line in words for each link. Then "Columns (n)" with type, description, source and a pen. With more than 12 tables four links are listed, and "n more: see all links".
 - **Phone** (60rem and below): cards in one column, and a card opens the table as a sheet over the screen, with "← All tables".
-- **Popups** (`web/review.js:192-267`):
+- **Popups** (`web/review.js:193-268`):
   - A table: "What is in {table}?", "What is it used for? (optional)", "Do not use this table in questions", and "Save and do the next one" while another table has no description.
   - A column: "What is in this column?", its stored values, "Do not use this column in questions".
   - "Team words": "Word" and "Meaning" rows, "Add a word", "Remove".
   - "About this database": the description; for a connected workspace "Read the database again"; for a workspace from a file "Add tables from a file".
-- The text about "Do not use" is behind the "!" beside the tick and in the head of the picked table: "\"Do not use\" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account." (`web/review.js:53`, [ADR 0004](adr/0004-security-fix-round.md)).
-- **Saving** (`web/review.js:101-130`, `176-186`, `270-283`): a popup's "Save", or a press on a link button, saves at once and says "Saved. The next question uses it." (or what the press did) with "Undo". When someone saved meanwhile, nothing is saved: "This was changed somewhere else, so nothing was saved. What you typed is still here: copy it, reload the page and change it again."
+- Under each "Do not use" tick, always in sight: "Keeps it out of questions here. It does not protect the data." The full text is behind the "!" beside the tick and in the head of the picked table: "\"Do not use\" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account." (`web/review.js:53`, [ADR 0004](adr/0004-security-fix-round.md)).
+- **Saving** (`web/review.js:101-130`, `176-186`, `271-285`): a popup's "Save", or a press on a link button, saves at once and says "Saved. The next question uses it." (or what the press did) with "Undo". When someone saved meanwhile, nothing is saved: "This was changed somewhere else, so nothing was saved. What you typed is still here: copy it, reload the page and change it again."
 
 ### Links
 
-How a link is shown is worked out from the stored joins (`web/tablemap.js:222-241`).
+How a link is shown is worked out from the stored joins (`web/tablemap.js:224-253`).
 
-- **Grouped:** joins between the same two tables, in the same direction and with the same standing, are one link with all its column pairs. This is how a key of several columns shows as one link. Two separate links between the same two tables are shown as one in the same way.
+- **Grouped:** only a key of several columns is one link with all its column pairs: joins of the same two tables, direction and standing whose columns on both sides all differ and whose columns pointed at are the whole key of that table. Any other two joins (a billing and a shipping address, say) are two links, each with its own buttons.
 - **Kind:** "one to one" when a stored join says so, or when the columns the link starts from are the whole key of their table. Every other link is "many to one" (read from the other table: "one to many").
 - **Standing:** "From the database" (a foreign key), "You confirmed it", or "Guess" (every other join, whatever file or person it came from; the file name is shown beside it).
 - **Words:** for example "Many orders → one customer". The words for one row come from a description that says "one row per ...", else the table's name.
-- **Buttons** (`web/review.js:286-314`): "Yes it is right" on a guess; "This is wrong", after which the link reads "Marked wrong: not used" and has "Use it again"; "Remove" on a link that is not from the database. Each saves at once, with "Undo".
-- **Picture** (`web/tablemap.js:277-337`): the picked table's key and link columns; on a wide panel the tables it looks up stand left and those that point to it right, else above and below. A crow's foot marks the "many" end, one bar the other; a guess is dashed. At most four linked tables are drawn on a side; a press on a box picks that table. The same facts are in the lines under it.
-- **See all links:** a large dialog with the diagram of all tables (filters by schema and name, zoom, drag and keys) and every link with its buttons; on a phone the links come first (`web/review.js:530-565`, `web/diagram.js:277-305`).
+- **Buttons** (`web/review.js:287-316`): "Yes it is right" on a guess; "Not sure" on a confirmed link, which makes it a guess again; "This is wrong", after which the link reads "Marked wrong: not used" and has "Use it again"; "Remove" on a link that is not from the database. Each saves at once, with "Undo".
+- **Picture** (`web/tablemap.js:289-349`): the picked table's key and link columns; on a wide panel the tables it looks up stand left and those that point to it right, else above and below. A crow's foot marks the "many" end, one bar the other; a guess is dashed. At most four linked tables are drawn on a side; a press on a box picks that table. The same facts are in the lines under it.
+- **See all links:** a large dialog with the diagram of all tables (filters by schema and name, zoom, drag and keys) and every link with its buttons; on a phone the links come first (`web/review.js:532-567`, `web/diagram.js:277-305`).
 - A wrong join is no longer suggested to the model; SQL that uses it is not refused.
 
 ## Used in this answer
@@ -304,8 +304,8 @@ The plan is PLAN.md section 16. The rules at the top of this file hold: CSS vari
 
 ## Starter questions
 
-- One row above the question box of whole buttons; those that do not fit wait behind "More" ("Fewer" closes it), and a phone shows two at most before "More"; no chip is cut, and a first question longer than the row wraps inside its chip (`web/starters.js:43-94`). At most 6: up to 3 saved ones that still work, marked with a check (title "Checked question: ..."), then made ones. The headings "Checked questions" and "Try these" are for screen readers (`web/starters.js:118-127`). A press fills the box and puts the cursor there; it does not send.
-- A new or short chat shows the same questions as large tiles (see "Chat screen"); a phone shows three. Home has up to 4, which ask at once.
+- One row above the question box of whole buttons; at most three (two on a phone) show before "More" ("Fewer" closes it), and fewer when they do not fit; no chip is cut, and a first question longer than the row wraps inside its chip (`web/starters.js:43-95`). At most 6: up to 3 saved ones that still work, marked with a check (title "Checked question: ..."), then made ones. The headings "Checked questions" and "Try these" are for screen readers (`web/starters.js:119-128`). A press fills the box and puts the cursor there; it does not send.
+- A new chat shows the same questions as large tiles (see "Chat screen"); a phone shows three. Home has up to 4 (see "Home").
 - No usable table and nothing saved: no buttons.
 
 ## Picking tables

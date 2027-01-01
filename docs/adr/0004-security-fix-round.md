@@ -118,6 +118,8 @@ A table with hidden columns is printed as `(SELECT <visible columns> FROM schema
 
 > "Do not use" keeps a table or column out of questions in this workspace. It does not cover database views that read it, and it does not change what the database account can read. To protect data, do not grant it to that account.
 
+**Amended 2027-01-01 (form on the screen):** the sentences above stand word for word behind the "!" beside the "Do not use" tick. Under the tick one short line is always in sight: "Keeps it out of questions here. It does not protect the data."
+
 Residual: views; a column renamed in the database comes back without its mark after the next schema read; free text (descriptions, glossary) that mentions the column still reaches the model.
 
 ## M4: bytes per row
