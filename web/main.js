@@ -21,7 +21,7 @@ async function route() {
     }
     const inWorkspace = page === 'w' && /^\d+$/.test(id) && Object.hasOwn(tabs, tab);
     const me = await topBar(inWorkspace ? id : null, inWorkspace ? tab : null, page);
-    document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : page === 'settings' ? 'Settings' : 'Workspaces'} - DB Schema Chat`;
+    document.title = `${inWorkspace ? tabs[tab][0] : page === 'admin' ? 'Admin' : page === 'settings' ? 'Settings' : 'Home'} - DB Schema Chat`;
     if (inWorkspace) await tabs[tab][2](view, id);
     else if (page === 'settings') view.append(head('Settings', 'How the app looks in this browser.'), appearanceCard());
     else if (page !== 'admin') await workspaces(view);
