@@ -1,0 +1,57 @@
+/* The frame around every screen: side bar, page, setup steps, notices. */
+/* Shell */
+#shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); min-height: 100dvh; }
+body:not(.signed-out) #shell { background: linear-gradient(to right, var(--surface) calc(15.5rem - 1px), var(--line) calc(15.5rem - 1px), var(--line) 15.5rem, transparent 15.5rem); }
+.signed-out #shell { grid-template-columns: minmax(0, 1fr); }
+#side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s3); background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: var(--s2); font-weight: 650; color: var(--text); text-decoration: none; padding: 0 var(--s1); }
+#side nav { display: flex; flex-direction: column; gap: 2px; }
+#side nav a { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r1); color: var(--muted); text-decoration: none; font-weight: 500; white-space: nowrap; }
+#side nav a:hover { background: var(--sunken); color: var(--text); }
+#side nav a[aria-current] { background: var(--accent-soft); color: var(--accent); }
+.account { margin-top: auto; display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); align-items: center; }
+.who button { grid-column: 1 / -1; justify-content: flex-start; }
+.avatar { display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); }
+#view { min-width: 0; outline: 0; }
+.page { max-width: 54rem; margin: 0 auto; padding: var(--s6) var(--s5) var(--s7); }
+.page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); }
+.page-head p { margin-top: var(--s1); }
+.menu { display: none; }
+.short-notice { padding: var(--s2) var(--s3); margin-bottom: var(--s3); border-radius: var(--r1); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); }
+.short-notice p { margin-top: var(--s2); color: var(--text); }
+.short-notice .more { text-decoration: underline; font-weight: 600; }
+/* Setup steps */
+.steps { display: flex; gap: var(--s2); list-style: none; padding: 0; margin: 0 0 var(--s6); }
+.steps li { flex: 1; border-top: 3px solid var(--line); padding-top: var(--s2); }
+.steps li.done, .steps li:has([aria-current]) { border-color: var(--accent); }
+.steps a { display: flex; align-items: center; gap: var(--s2); color: var(--muted); text-decoration: none; font-size: var(--fs-s); font-weight: 500; }
+.steps a[aria-current] { color: var(--text); font-weight: 650; }
+.dot { display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--sunken); font-size: .75rem; flex: none; }
+.dot .icon { width: .875rem; height: .875rem; stroke-width: 2.4; }
+[aria-current] > .dot { background: var(--accent); color: var(--accent-text); }
+/* Where questions go, while the cloud is on. */
+.cloudline { margin: 0; padding: var(--s2) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  #shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  #side { position: static; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s3); }
+  #side nav { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .menu { display: inline-flex; justify-self: end; }
+  #side > select { grid-column: 1 / -1; }
+  #side:not(.open) > :is(select, nav, .account) { display: none; }
+  body:not(.signed-out) #shell { background: none; }
+  #side { background: var(--surface); }
+  #side nav:empty { display: none; }
+  .cloudline { grid-column: 1 / -1; }
+  #side nav a { gap: var(--s2); padding: var(--s2); }
+  .account { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; margin: 0; }
+  .who { display: flex; min-width: 0; }
+  .avatar, .email { display: none; }
+  .page { padding: var(--s5) var(--s4) var(--s6); }
+  /* Long names of tables, columns and files wrap, so that no screen scrolls sideways. */
+  .page { min-width: 0; overflow-wrap: anywhere; }
+  .page pre, .page code { overflow-wrap: anywhere; }
+  .steps li { min-width: 0; }
+  .steps a { flex-direction: column; gap: var(--s1); }
+}

@@ -292,7 +292,7 @@ fn settings_and_chat_use_the_part_and_only_the_checked_text() {
     for key in ["supersetUrl", "supersetDatabaseId", "supersetSchema"] {
         assert!(settings.contains(&format!("{key}: linked.{key},")), "{key}");
     }
-    let chat = from("async function ask(view, id)", "const status = el('div', { role: 'status' });");
+    let chat = from("function answerCard(", "return { turn, details: panel };");
     assert!(chat.contains("const link = supersetSlot(workspace.settings);"));
     assert!(chat.contains("link.put(answer.checkedSql, asShown);"));
     assert!(chat.contains("link.put(result.checkedSql, sql);"));

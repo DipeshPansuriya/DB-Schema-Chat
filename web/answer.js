@@ -102,3 +102,153 @@ function waitingFor(id, text, bubble, cancel, goesOut, far) {
   return [node, () => { clearInterval(timer); node.remove(); }];
 }
 
+
+// ---- the answer card ----
+// answerCard(context, question, answer) returns { turn, details }. It draws one question and its answer and changes
+// nothing else on the screen: the chat screen puts `turn` into the conversation and places `details` (the element for
+// what stands beside or behind the answer). `question` is the person's text, `answer` what the server gave.
+// `context`, made once by ask() in chat.js:
+//   id         the workspace number
+//   workspace  the workspace as read (hasConnection, schemaSource, settings)
+//   cloud      whereOf(ai, settings).cloud: where a question goes
+//   known      { doc }: the stored tables; doc is replaced when a description or a join is saved
+//   chat       { number, replyTo, before }: the open chat and its reply state; answerCard reads and writes it
+//   question   the question box (textarea)
+//   send       the question form (requestSubmit(), and its height keeps Cancel in view)
+//   askAgain   askAgain(text, tables): the same question in a new chat
+//   isFirst    () => true while the chat has no turn: only a first answer can be saved
+const youBubble = text => el('p', { className: 'you' }, text);
+
+function answerCard(context, userText, answer) {
+  const { id, workspace, cloud, known, chat, question, send, askAgain, isFirst } = context;
+  // Without a connection there is nothing to run SQL on.
+  const noRun = !workspace.hasConnection;
+  const sqlBlock = (answer, after, first, reread, ran, link) => {
+    // A draft that is not run shows the text the check printed, which is what the app would send to a database.
+    // Older answers have only the model's own text. An answer that ran shows that text, as before.
+    const shown = answer.status === 'not_run' ? answer.checkedSql ?? answer.sql : answer.sql;
+    const view = el('pre', {}, highlight(shown));
+    const editor = el('textarea', { rows: 6, value: shown, ariaLabel: 'SQL', hidden: true, spellcheck: false });
+    const asShown = editor.value; // a text box turns every line end into one kind
+    // Only the checked text goes to Superset, never what is typed here.
+    link.typed(asShown);
+    link.put(answer.checkedSql, asShown);
+    editor.addEventListener('input', () => link.typed(editor.value));
+    const toggle = button('Edit', 'ghost small', 'edit', () => {
+      editor.hidden = !editor.hidden;
+      view.hidden = !editor.hidden;
+      view.replaceChildren(highlight(editor.value));
+      toggle.querySelector('span').textContent = editor.hidden ? 'Edit' : 'Done';
+      if (!editor.hidden) editor.focus();
+      else reread();
+    });
+    // "Run this SQL" does not wait for "Done", so the list under the answer follows the typing.
+    editor.addEventListener('input', reread);
+    const run = button('Run this SQL', 'small', 'play', async () => {
+      run.disabled = true;
+      const cancel = new AbortController();
+      after.replaceChildren(el('p', { className: 'muted' }, el('span', { className: 'spinner' }), 'Checking and running...'),
+        button('Cancel', 'small', null, () => cancel.abort()));
+      after.style.scrollMarginBottom = `${send.offsetHeight}px`; // keeps Cancel above the fixed question box
+      after.scrollIntoView({ block: 'nearest' });
+      try {
+        const sql = editor.value;
+        ran(editor.value !== asShown);
+        link.put(null, sql);
+        const result = await api('POST', `/workspaces/${id}/run`, { messageId: answer.messageId, sql }, cancel.signal);
+        after.replaceChildren(outcome(result), correct(id, result, first, sql) ?? '');
+        link.put(result.checkedSql, sql);
+        after.append(link.node);
+      } catch (error) {
+        after.replaceChildren(cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error));
+        if (cancel.signal.aborted) question.focus();
+      } finally {
+        run.disabled = false;
+      }
+    });
+    return el('details', { className: 'sql' }, el('summary', {}, 'Show SQL'), view, editor,
+      el('div', { className: 'toolbar' }, !noRun && run, toggle, copyButton(() => editor.value)));
+  };
+
+  const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
+    askWith: tables => askAgain(asked, tables) }) ?? '';
+
+    const first = isFirst();
+    const { replyTo, before } = chat;
+    const asked = replyTo ? `${before} ${userText}` : userText;
+    chat.before = asked;
+    chat.replyTo = null;
+    // A free answer, one the AI wrote, is a draft until a person has checked and saved it.
+    const free = answer.model !== 'saved';
+    // The words under an answer follow the model that wrote it, not the state of today.
+    const from = sourceOf(answer.model, cloud);
+    const [label, tone] = free && answer.status === 'answered' ? ['Draft', 'warn']
+      : !free && answer.status === 'not_run' ? ['Not run', 'warn'] : statuses[answer.status] ?? [answer.status, ''];
+    // A saved answer that ran says one thing: it is the checked one.
+    const checked = !free && answer.status === 'answered';
+    const reply = el('div', { className: `answer ${answer.status}` }, !checked && badge(label, tone),
+      !free && !checked && ' ', !free && badge('Saved answer', checked ? 'good' : 'accent'));
+    if (answer.status === 'clarify') {
+      chat.replyTo = answer.messageId;
+      reply.append(el('p', { className: 'lead' }, answer.question),
+        el('div', { className: 'chips' }, ...answer.options.map(option =>
+          button(option, 'chip', null, () => { question.value = option; send.requestSubmit(); }))),
+        el('p', { className: 'muted' }, 'Pick one, or type your own answer.'));
+      reply.append(chooseTables(answer, free, asked));
+    } else {
+      const text = answer.explanation || (answer.status === 'cannot_answer' ? 'This cannot be answered from the schema.' : '');
+      const lead = text && el('p', { className: 'lead' }, text);
+      if (lead) reply.append(lead);
+      if (answer.assumptions?.length) {
+        // On a saved answer the lines are about the saved query: nothing was assumed.
+        reply.append(el('div', { className: 'assumed' }, free && el('strong', {}, 'Assumed'),
+          el('ul', {}, ...answer.assumptions.map(a => el('li', {}, a)))));
+      }
+      if (answer.sql) {
+        const after = el('div', {}, outcome(answer), correct(id, answer, first));
+        // Saved conversations keep no rows and no refusal reason.
+        if (answer.status === 'not_run') {
+          after.append(el('p', {}, noRun
+            ? 'Not run: this workspace has no database connection.'
+            : 'Not run: no database was connected when this was written.', ' Check the SQL, then run it with an account that can only read.'),
+            el('p', { className: 'muted' }, 'The row limit is applied when the app runs the SQL. It is not part of this text.'));
+        } else if (!answer.columns && !answer.reason) {
+          after.append(el('p', { className: 'muted' }, answer.status !== 'answered' ? 'History shows the reason.'
+            : noRun ? 'Results are not stored.' : 'Results are not stored. Run the SQL to see them again.'));
+        }
+        let redraw;
+        // "Read from" names the tables of this SQL only, and the answer of a run does not name them: the list under it does.
+        const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };
+        const link = supersetSlot(workspace.settings);
+        const block = sqlBlock(answer, after, first, () => redraw(), ran, link);
+        const editor = block.querySelector('textarea');
+        const [meaning, redrawMeaning] = sqlMeaning({ answer, sql: () => editor.value, known, workspace }) ?? [];
+        const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
+          ? button('Ask again', 'small', null, () => askAgain(asked))
+          : el('p', { className: 'muted' }, 'A saved answer does not change. To get a new one, delete it under Saved and ask again.')));
+        redraw = () => { draw(); redrawMeaning?.(); };
+        // Here the SQL is the answer.
+        block.open = answer.status === 'not_run';
+        const rating = thumbs({ id, conversationId: chat.number, answer, free, card: reply }) ?? '';
+        reply.append(meaning ?? '', block, link.node, after, rating, used, chooseTables(answer, free, asked));
+        if (free) reply.append(el('p', { className: 'muted' },
+          from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
+            : cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'
+            : here('Draft from a small AI on this computer. It is often wrong. Have the SQL checked before you use the numbers.')));
+      } else {
+        reply.append(outcome(answer));
+      }
+      if (free && hard.test(asked)) reply.append(callout('warn',
+        'Questions like this are usually answered wrongly here. Ask someone who knows the data.'));
+    }
+    const used = answer.details;
+    if (from && used?.promptTokens != null) {
+      reply.append(el('p', { className: 'muted' }, `Sent to ${from.to}, ${from.model}: ${used.promptTokens} tokens in, ${used.outputTokens ?? '?'} out` +
+        (used.costMicroUsd != null ? `, cost ${dollars(used.costMicroUsd)}` : '')));
+    }
+    reply.append(details(answer.details) ?? '');
+    const turn = el('article', {}, youBubble(userText), reply);
+    // Empty until the parts of an answer move into it; the chat screen places it.
+    const panel = el('div', { className: 'answer-details' });
+    return { turn, details: panel };
+}

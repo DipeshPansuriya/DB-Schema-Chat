@@ -1,0 +1,23 @@
+/* Your tables. */
+/* Schema knowledge */
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); margin: var(--s6) 0 var(--s3); }
+.section-head input[type=search] { max-width: 16rem; }
+.table-card { padding: 0; margin-bottom: var(--s2); }
+.table-card > :not(summary) { margin-inline: var(--s5); }
+.table-card > :last-child { margin-bottom: var(--s4); }
+.table-card summary { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s5); list-style: none; border-radius: var(--r2); }
+.table-card summary::-webkit-details-marker { display: none; }
+.table-card summary::before { content: ""; width: .45rem; height: .45rem; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; rotate: 45deg; flex: none; }
+.table-card[open] summary::before { rotate: 135deg; }
+.table-card[open] summary { margin-bottom: var(--s4); border-bottom: 1px solid var(--line); border-radius: var(--r2) var(--r2) 0 0; }
+.table-card summary small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term { display: grid; grid-template-columns: 1fr 2fr auto; gap: 0 var(--s3); align-items: start; margin-bottom: var(--s3); }
+.term .field { margin-bottom: 0; }
+.term > button { margin-top: 1.5rem; }
+.term > .source { grid-column: 1 / -1; }
+.sticky-save > .actions { position: sticky; bottom: 0; background: var(--bg); padding: var(--s3) 0; border-top: 1px solid var(--line); z-index: 2; }
+@media (max-width: 48rem) {
+  .table-card { padding: var(--s4); }
+  .section-head input[type=search] { max-width: none; }
+  .term { grid-template-columns: minmax(0, 1fr); }
+}

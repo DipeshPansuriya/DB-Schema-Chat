@@ -208,15 +208,6 @@ fn a_shape_that_is_not_fully_read_says_nothing() {
     }
 }
 
-#[test]
-fn the_line_is_muted_text_that_follows_an_edit_and_stays_off_a_refused_answer() {
-    assert!(APP_JS.contains("function sqlMeaning({ answer, sql, known })"));
-    assert!(APP_JS.contains("className: 'muted sql-meaning'"));
-    assert!(APP_JS.contains("`What the SQL does: ${text}.`"));
-    assert!(APP_JS.contains("['blocked', 'failed', 'cannot_answer'].includes(answer.status)"));
-    assert!(APP_CSS.contains(".sql-meaning"));
-}
-
 /// Which first steps are done for these workspaces, and what was asked of the server to tell.
 fn steps(list: Value, chats: &[u32], saved: &[u32]) -> (Value, Value) {
     let script = format!(

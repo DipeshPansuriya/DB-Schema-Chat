@@ -63,13 +63,17 @@ pub const APP_JS: &str = concat!(
     include_str!("../../../web/tablemap.js"),
     include_str!("../../../web/diagram.js"),
     include_str!("../../../web/answermap.js"),
+    include_str!("../../../web/example.js"),
     include_str!("../../../web/main.js"),
 );
 pub const APP_CSS: &str = concat!(
     include_str!("../../../web/app.css"),
+    include_str!("../../../web/shell.css"),
     include_str!("../../../web/results.css"),
     include_str!("../../../web/chat.css"),
     include_str!("../../../web/guide.css"),
+    include_str!("../../../web/tables.css"),
+    include_str!("../../../web/pages.css"),
     include_str!("../../../web/map.css"),
     include_str!("../../../web/answermap.css"),
 );

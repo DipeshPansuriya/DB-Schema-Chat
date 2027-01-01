@@ -1,0 +1,51 @@
+/* Files, Database, Saved, History, Settings, AI setup and Admin. */
+/* Files */
+.drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); border: 1.5px dashed var(--line-strong); border-radius: var(--r2); background: var(--sunken); cursor: pointer; overflow-wrap: anywhere; }
+.drop > .icon { width: 1.75rem; height: 1.75rem; color: var(--accent); }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); background: var(--accent-soft); }
+.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.files { list-style: none; padding: 0; margin: 0; }
+.files li { display: flex; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.files li:first-child { border-top: 0; padding-top: 0; }
+.files .icon { color: var(--good); margin-top: .15rem; }
+.files strong, .files span { display: block; }
+/* AI models */
+.models { list-style: none; padding: 0; margin: 0 0 var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
+.model:where(li) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 12rem); gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); border: 1px solid var(--line-strong); border-radius: var(--r2); }
+.model.chosen { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.model.blocked { border-style: dashed; background: var(--sunken); }
+.model > input { margin: 0; accent-color: var(--accent); width: 1rem; height: 1rem; }
+.model label { cursor: pointer; }
+.model > input:disabled + .about label { cursor: default; }
+.model .state { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); text-align: right; }
+.model progress { width: 100%; height: .5rem; accent-color: var(--accent); }
+.why.bad { color: var(--bad); }
+.machine { font-size: var(--fs-s); }
+.engine { font-size: var(--fs-s); }
+.actions.end { justify-content: flex-end; }
+/* Settings */
+.field.slider input[type=range] { width: 100%; margin: var(--s1) 0 var(--s2); }
+.field.slider input[type=number] { max-width: 8rem; }
+.advanced > summary { font-weight: 600; }
+.advanced[open] > summary { margin-bottom: var(--s4); }
+/* History */
+.entry { padding: var(--s4); overflow-wrap: anywhere; }
+.entry .model { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.entry-head button { margin-left: auto; }
+.entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s2); font-size: var(--fs-s); }
+/* Admin */
+.secret { font-size: var(--fs-l); user-select: all; }
+.cell-label { display: none; }
+@media (max-width: 48rem) {
+  .model { grid-template-columns: auto minmax(0, 1fr); }
+  .model .state { grid-column: 2; align-items: flex-start; text-align: left; }
+  /* One block for each person, so the email is beside the button. */
+  .people thead { display: none; }
+  .people, .people tbody, .people tr, .people td { display: block; }
+  .people tr { padding-block: var(--s2); border-bottom: 1px solid var(--line); }
+  .people tr:last-child { border-bottom: 0; }
+  .people td { border: 0; padding-block: var(--s1); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .people td:empty { display: none; }
+  .people .cell-label { display: inline; }
+}

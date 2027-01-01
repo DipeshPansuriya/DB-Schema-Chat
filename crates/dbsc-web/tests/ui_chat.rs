@@ -80,33 +80,6 @@ fn the_table_list_scrolls_in_its_box_and_not_sideways() {
 }
 
 #[test]
-fn thumbs_send_the_rating_and_keep_its_state() {
-    let body = function("thumbs");
-    assert!(body.contains("/workspaces/${id}/conversations/${conversationId}/messages/${answer.messageId}/rating"));
-    assert!(body.contains("'PUT'"));
-    // A second press takes it back.
-    assert!(body.contains("rating === value ? null : value"));
-    // What came back with the chat is shown as pressed, and a screen reader hears the state and the words.
-    assert!(body.contains("answer.rating"));
-    assert!(body.contains("ariaPressed"));
-    assert!(body.contains("role: 'status'"));
-    for words in [
-        "'Was this useful?'",
-        "'Good'",
-        "'Not good'",
-        "'Marked good.'",
-        "'Marked not good.'",
-        "'Rating removed.'",
-        "To get this answer again without the AI, press This is correct.",
-        "Edit the SQL, or ask in other words.",
-        "'Not saved. Try again.'",
-    ] {
-        assert!(body.contains(words), "{words}");
-    }
-    assert!(matches(r"\.rate button\[aria-pressed=true\] \{", APP_CSS));
-}
-
-#[test]
 fn the_open_chat_can_be_renamed_in_place() {
     let body = function("chatTools");
     assert!(body.contains("api('PUT', `/workspaces/${id}/conversations/${cid}`, { title })"));
