@@ -70,3 +70,12 @@ fn a_column_heading_is_the_short_description_or_the_name_in_words() {
         "const names = answer.columns.map(c => c.name);",
     ]);
 }
+
+#[test]
+fn the_row_count_and_the_time_stand_under_technical_facts_and_a_cut_result_stays_on_the_card() {
+    let table = part("function resultTable(", "function outcome(");
+    assert!(table.contains("figure.rowsSaid = count + (answer.ms ? ` in ${answer.ms} ms` : '');"), "{table}");
+    assert!(table.contains("answer.truncated ? badge(`Only the first ${answer.rows.length} rows.`, 'warn')"));
+    assert!(table.contains("'No rows.'"));
+    has(&["facts.rows(figure?.rowsSaid ?? '');", "el('summary', {}, 'Technical facts')"]);
+}

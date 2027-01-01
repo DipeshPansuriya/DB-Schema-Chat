@@ -25,9 +25,11 @@ function resultTable(answer) {
     el('div', { className: 'scroll', tabIndex: 0, role: 'region', ariaLabel: 'Query result' }, el('table', {},
       el('thead', {}, el('tr', {}, ...answer.columns.map((c, i) => el('th', { className: right[i] ? 'num' : '',
         ...(title(i) === c.name ? {} : { title: c.name }) }, title(i))))),
-      el('tbody', {}, ...answer.rows.map(r => el('tr', {}, ...r.map((v, i) => cell('td', i, v))))))),
-    el('figcaption', {}, count + (answer.ms ? ` in ${answer.ms} ms` : ''),
-      answer.truncated && badge(`Only the first ${answer.rows.length} rows.`, 'warn')));
+      el('tbody', {}, ...answer.rows.map(r => el('tr', {}, ...r.map((v, i) => cell('td', i, v))))))));
+  // The card says only what changes how the rows are read; the count and the time are in Details (Technical facts).
+  const note = answer.truncated ? badge(`Only the first ${answer.rows.length} rows.`, 'warn') : !answer.rows.length && 'No rows.';
+  if (note) figure.append(el('figcaption', {}, note));
+  figure.rowsSaid = count + (answer.ms ? ` in ${answer.ms} ms` : '');
   resultTools(figure, answer);
   return figure;
 }
@@ -38,11 +40,10 @@ function outcome(answer) {
     resultTable(answer));
 }
 
-// What the model was sent and how long it took.
+// What the model was sent and how long it took, and what `rows(text)` says of the result on the card.
 function modelFacts(d) {
-  if (!d) return null;
   const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
-  const facts = [
+  const facts = !d ? [] : [
     ['Sent to the model', `${d.promptChars.toLocaleString()} characters`],
     [`Tables sent (${d.tableCount})`, d.tables.join(', ')],
     d.promptTokens != null && ['Tokens', `${d.promptTokens} in, ${d.outputTokens ?? '?'} out`],
@@ -50,8 +51,17 @@ function modelFacts(d) {
     d.promptMs != null && ['Of which', `loading ${seconds(d.loadMs ?? 0)}, reading ${seconds(d.promptMs)}, writing ${seconds(d.outputMs ?? 0)}`],
     d.dbMs != null && ['Database time', seconds(d.dbMs)],
   ].filter(Boolean);
-  return el('details', { className: 'sql' }, el('summary', {}, 'Technical facts'),
-    el('dl', { className: 'facts' }, ...facts.flatMap(([name, value]) => [el('dt', {}, name), el('dd', {}, value)])));
+  const name = el('dt', {}, 'Result');
+  const said = el('dd', {});
+  const node = el('details', { className: 'sql' }, el('summary', {}, 'Technical facts'),
+    el('dl', { className: 'facts' }, name, said, ...facts.flatMap(([term, value]) => [el('dt', {}, term), el('dd', {}, value)])));
+  node.rows = text => {
+    name.hidden = said.hidden = !text;
+    said.textContent = text;
+    node.hidden = !text && !d;
+  };
+  node.rows('');
+  return node;
 }
 
 // The answers saved from this page, by workspace and message: a stored chat does not say which were saved.
@@ -301,6 +311,7 @@ function answerCard(context, userText, answer) {
       // The chart tabs go to the card and the buttons for the rows to Details, each time rows are drawn.
       const results = (drawn, result, sql) => {
         const figure = drawn?.querySelector('figure');
+        facts.rows(figure?.rowsSaid ?? '');
         tabs.replaceChildren(figure?.resultsTabs ?? '');
         keepRows.replaceChildren(figure?.resultsKeep ?? '', (result && correct(id, result, first, sql)) ?? '');
         keepRows.hidden = !keepRows.textContent;
@@ -361,7 +372,7 @@ function answerCard(context, userText, answer) {
       reply.append(el('div', { className: 'links' }, tabs, opener, rating));
     }
   }
-  if (facts) panel.append(el('section', {}, facts));
+  if (answer.sql || answer.details) panel.append(el('section', {}, facts));
   if (answer.status !== 'clarify' && !answer.sql && panel.childElementCount) reply.append(el('div', { className: 'links links-open' }, opener));
   const used = answer.details;
   if (from && used?.promptTokens != null) {
