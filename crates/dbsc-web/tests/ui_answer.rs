@@ -324,3 +324,9 @@ fn the_sql_is_folded_under_show_sql() {
     );
     assert!(!block.contains("showsql.open"));
 }
+
+#[test]
+fn the_shown_sql_says_in_sight_to_run_it_with_an_account_that_can_only_read() {
+    has(&["el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.'), status)"]);
+    assert!(!APP_JS.contains("info('Check the SQL, then run it"));
+}

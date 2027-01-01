@@ -239,7 +239,8 @@ function answerCard(context, userText, answer) {
       }
     };
     const links = el('div', { className: 'links' }, sqlCopy(() => editor.value), toggle, !noRun && run);
-    return { node: el('section', { className: 'sql' }, el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links, status)), editor, onCard, go };
+    return { node: el('section', { className: 'sql' }, el('details', { className: 'showsql' }, el('summary', {}, 'Show SQL'), view, editor, links,
+      el('p', { className: 'muted small' }, 'Check the SQL, then run it with an account that can only read.'), status)), editor, onCard, go };
   };
 
   const chooseTables = (answer, free, asked) => tableChoice({ id, answer, free, question: asked, known, workspace,
@@ -340,8 +341,7 @@ function answerCard(context, userText, answer) {
       if (answer.status === 'not_run') {
         reply.append(el('p', { className: 'muted small' }, noRun
           ? 'Not run: this workspace has no database connection.'
-          : 'Not run: no database was connected when this was written.',
-        info('Check the SQL, then run it with an account that can only read.')));
+          : 'Not run: no database was connected when this was written.'));
         if (!noRun) {
           runSlot.append(showResult());
           reply.append(runSlot);
