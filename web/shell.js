@@ -72,6 +72,11 @@ function moreMenu(current, ...entries) {
   return box;
 }
 
+// The workspace of a screen, named under its title. To switch, the link goes to Home.
+const workspaceLine = workspace => el('p', { className: 'small muted' }, 'Workspace: ', el('a', { href: '#/workspaces' }, workspace.name), ' (change)');
+// A title with that line beside it; head() takes it in place of the words.
+const titleRow = (title, workspace) => el('div', { className: 'title' }, el('h1', {}, title), workspaceLine(workspace));
+
 // `id` and `tab` are those of the address, null outside a workspace; `page` is its first part.
 async function topBar(id, tab, page) {
   // One after the other: a sign-in that has ended is found by the first call alone.
@@ -82,10 +87,6 @@ async function topBar(id, tab, page) {
   if (id && list.some(w => String(w.id) === id)) localStorage.setItem('dbsc-workspace', String(Number(id)));
   const last = localStorage.getItem('dbsc-workspace');
   const chosen = id ?? (list.some(w => String(w.id) === last) ? last : list.length === 1 ? String(list[0].id) : null);
-  const picker = el('select', { ariaLabel: 'Workspace' },
-    el('option', { value: '' }, 'All workspaces'), ...list.map(w => el('option', { value: String(w.id) }, w.name)));
-  picker.value = id ?? '';
-  picker.addEventListener('change', () => { location.hash = picker.value ? `#/w/${picker.value}/${tab ?? 'ask'}` : '#/workspaces'; });
   const signout = button('Sign out', 'ghost small', null, async () => {
     if (!mayLeave()) return;
     editState.unsaved = null;
@@ -113,7 +114,7 @@ async function topBar(id, tab, page) {
       place(to('ask'), 'Chat', 'chat', tab === 'ask'),
       place(to('review'), 'Your tables', 'schema', tab === 'review'),
       moreMenu(page === 'admin' || page === 'settings' || inMore.includes(tab), ...entries)),
-    line, el('div', { className: 'picker' }, picker));
+    line);
   return me;
 }
 

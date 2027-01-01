@@ -143,7 +143,7 @@ function button(label, kind, iconName, onClick) {
 const badge = (text, tone = '') => el('span', { className: `badge ${tone}` }, text);
 const card = (title, ...children) => el('section', { className: 'card' }, title && el('h2', {}, title), ...children);
 const head = (title, lead, ...actions) => el('div', { className: 'page-head' },
-  el('div', {}, el('h1', {}, title), lead && el('p', { className: 'muted' }, lead)), ...actions);
+  el('div', {}, title.nodeType ? title : el('h1', {}, title), lead && el('p', { className: 'muted' }, lead)), ...actions);
 
 function callout(tone, title, ...children) {
   return el('div', { className: `callout ${tone}` }, icon(tone === 'good' ? 'check' : 'alert'),

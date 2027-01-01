@@ -15,8 +15,6 @@
 .account { display: grid; gap: var(--s1); margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
 .account button { justify-content: flex-start; }
 .email { max-width: 16rem; padding: 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-s); color: var(--muted); }
-.picker { display: flex; flex: 1 1 8rem; justify-content: flex-end; min-width: 0; }
-.picker select { max-width: 16rem; padding-block: 0; font-size: var(--fs-s); text-overflow: ellipsis; }
 /* Where questions go, while the cloud is on. */
 .cloudline { flex: 1 1 14rem; min-width: 0; margin: 0; padding: var(--s1) var(--s3); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); border-radius: var(--r1); overflow-wrap: anywhere; }
 #view { flex: 1; min-width: 0; outline: 0; }
@@ -25,6 +23,10 @@
 .page p:not([class]), .page p.muted, .page p.lead { max-width: 75ch; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s3); }
 .page-head p { margin-top: var(--s1); }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); margin-bottom: var(--s3); }
+.title > h1, .title > p { margin: 0; min-width: 0; }
+.page-head .title { margin-bottom: 0; }
+p.small { font-size: var(--fs-s); }
 .look { display: grid; grid-template-columns: auto minmax(0, 18rem); justify-content: start; gap: var(--s2) var(--s4); align-items: center; }
 .short-notice { padding: var(--s1) var(--s3); margin-bottom: var(--s3); border-radius: var(--r1); font-size: var(--fs-s); background: var(--warn-soft); color: var(--warn); }
 .short-notice p { margin-top: var(--s2); color: var(--text); }
@@ -50,7 +52,6 @@
   .menu { left: auto; right: 0; top: auto; bottom: 100%; max-height: calc(100dvh - 8rem); }
   .menu > a { min-height: 2.75rem; font-size: var(--fs-s); }
   .cloudline { order: 1; flex-basis: 100%; }
-  .picker { flex-basis: 0; }
 }
 @media (max-width: 40rem) {
   .page { padding-inline: var(--s3); }

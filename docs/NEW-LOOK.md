@@ -55,7 +55,7 @@ Five-part setup steps (AI, Connection, Files, Check, Ask) are shown today on set
 
 ### 3.1 One layout
 
-Top bar, from left: brand, Home, Chat, Your tables, More, and the workspace name with a way to change it. Below 48rem the four links move to a bar at the bottom, and the brand and workspace stay at the top.
+Top bar, from left: brand, Home, Chat, Your tables, More. The workspace is named under the page title, as in the sample, and its link goes to Home to switch. On a narrow window the four links move to a bar at the bottom, and the brand stays at the top.
 
 "More" holds: Files, Database (today "Connection"), Saved, History, AI setup, Settings, Admin, and the signed-in email with Sign out. It closes on Escape, on a press outside and on a change of screen.
 
@@ -455,7 +455,8 @@ Frozen: `lib.rs`, `core.js`, `shell.js`, `main.js`, `app.css`, `shell.css`, `ind
 
 ### The shell
 
-- Bar: `.topbar` (id `side`), `.brand`, `.mark`, `.nav`, `.more`, `.more-button`, `.menu`, `.account`, `.email`, `.picker`, `.cloudline`.
+- Bar: `.topbar` (id `side`), `.brand`, `.mark`, `.nav`, `.more`, `.more-button`, `.menu`, `.account`, `.email`, `.cloudline`. The bar has no workspace box.
+- Workspace: `workspaceLine(workspace)` gives the line "Workspace: NAME (change)"; `titleRow(title, workspace)` gives the title with that line beside it, and `head()` takes it in place of the words: `head(titleRow('Your tables', workspace), lead)`. `workspace` is what `GET /workspaces/{id}` answers. Lane B calls it on Chat, lane D on Your tables, lane E on Database, Files, Saved, History, Settings and AI setup of a workspace. Lane A needs none.
 - Page: `#view` holds `.page`; Chat adds `.chat`. The page uses the whole width; `.page.chat` still has its old limit in `chat.css`.
 - Titles: `head(title, lead, ...actions)` gives `.page-head`.
 - Steps: `stepList(hrefs, current, done)` gives `ol.steps`; `STEPS` holds the words. Home uses it.

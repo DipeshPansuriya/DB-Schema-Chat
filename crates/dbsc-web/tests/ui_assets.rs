@@ -157,6 +157,18 @@ fn v10_a_phone_has_a_bottom_bar_and_a_short_demo_notice() {
     assert!(APP_CSS.contains("repeat(auto-fill, minmax(min(14rem, 100%), 1fr))"));
 }
 
+/// docs/NEW-LOOK.md 3.1: the bar holds no workspace box; a screen names its workspace under its title, and the link
+/// goes to Home to switch.
+#[test]
+fn the_workspace_is_named_under_the_title_and_not_in_the_bar() {
+    assert!(!APP_JS.contains("ariaLabel: 'Workspace'") && !APP_CSS.contains(".picker"));
+    has(&[
+        "el('p', { className: 'small muted' }, 'Workspace: ', el('a', { href: '#/workspaces' }, workspace.name), ' (change)')",
+        "el('div', { className: 'title' }, el('h1', {}, title), workspaceLine(workspace))",
+        "title.nodeType ? title : el('h1', {}, title)",
+    ]);
+}
+
 /// docs/NEW-LOOK.md 3.1: the top bar keeps every screen in reach.
 #[test]
 fn the_top_bar_reaches_every_screen() {

@@ -41,8 +41,6 @@ window.addEventListener('hashchange', () => {
     // A sign-in that has ended leaves without asking.
     if (location.hash !== '#/login' && !mayLeave()) {
       location.hash = shownHash;
-      const picker = side.querySelector('select');
-      if (picker) picker.value = shownHash.split('/')[2] ?? '';
       return;
     }
   }
