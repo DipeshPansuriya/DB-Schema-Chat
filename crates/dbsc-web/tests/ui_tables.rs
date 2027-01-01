@@ -3,8 +3,11 @@
 #[path = "common/screen.rs"]
 mod screen;
 
+use std::io::Write;
+use std::process::{Command, Stdio};
+
 use dbsc_web::APP_JS;
-use screen::{has, matches, part};
+use screen::{has, part};
 
 #[test]
 fn saving_schema_knowledge_removes_only_the_ticked_joins() {
@@ -15,9 +18,12 @@ fn saving_schema_knowledge_removes_only_the_ticked_joins() {
 
 #[test]
 fn schema_knowledge_shows_what_was_saved() {
-    // D7: removed joins leave the list; excluded tables and columns are marked.
-    assert!(APP_JS.contains("row.remove()"));
-    assert!(matches(r"mark\.hidden = !target\.excluded", APP_JS));
+    // D7: after a save the screen is drawn from the stored document; excluded tables and columns are marked.
+    let review = part("async function review(", "// ---- AI on this computer ----");
+    assert!(review.contains("doc = next;"));
+    assert!(review.contains("saidAfter(await commit(change), text);"));
+    assert!(review.contains("t.excluded ? 'Not used'"));
+    assert!(review.contains("c.excluded && el('span', { className: 'yt-chip guess' }, 'Not used')"));
 }
 
 /// ADR 0004, M3, "Views": the schema screen says what "Do not use" does not do, word for word.
@@ -31,8 +37,28 @@ fn the_schema_screen_says_what_do_not_use_covers() {
 
 #[test]
 fn an_emptied_glossary_term_leaves_the_screen_once_saved() {
-    // N2
-    assert!(APP_JS.contains("if (!term.term) group.remove();"));
+    // N2: an emptied or removed word is not stored; the screen is drawn from what was stored.
+    let from = APP_JS.find("// ---- team words ----").unwrap();
+    let to = APP_JS.find("// ---- end of team words ----").unwrap();
+    let script = format!(
+        "{}\nconst old = {{ term: 'a', meaning: 'b', origin: 'file', file: 'f.csv' }};\n\
+         process.stdout.write(JSON.stringify(knowledgeWords([{{ was: old, term: 'a', meaning: 'b' }}, {{ was: old, term: ' ', meaning: 'b' }},\n\
+         {{ term: 'gone', meaning: '', removed: true }}, {{ was: old, term: 'a', meaning: 'c' }}, {{ term: ' new ', meaning: '' }}])));",
+        &APP_JS[from..to]
+    );
+    let mut node = Command::new("node").arg("-").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("node is needed");
+    node.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+    let out = node.wait_with_output().unwrap();
+    assert!(out.status.success(), "node failed");
+    let got: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        got,
+        serde_json::json!([
+            { "term": "a", "meaning": "b", "origin": "file", "file": "f.csv" },
+            { "term": "a", "meaning": "c", "origin": "user", "file": "f.csv" },
+            { "term": "new", "meaning": "", "origin": "user" },
+        ])
+    );
 }
 
 #[test]
@@ -47,7 +73,7 @@ fn v2_the_knowledge_screen_says_where_each_text_came_from() {
         "'Set in the database'",
         "'Guess from a diagram'",
         // Only the tables without a description.
-        "`Show tables without a description (${bare})`",
+        "`Show tables without a description (${count})`",
         // A glossary word has its own Remove.
         "button('Remove', 'small', null",
         // New tables of a connected database.
@@ -61,32 +87,28 @@ fn v2_the_knowledge_screen_says_where_each_text_came_from() {
 
 #[test]
 fn v9_the_screen_of_tables_says_what_to_do_and_what_a_save_means() {
-    has(&["head(titleRow('Your tables', workspace), 'Read each short description. Change what is wrong, then press Save. \
-           Then ask your question.')"]);
-    assert!(
-        part("async function review(", "// ---- AI on this computer ----")
-            .contains("return 'Saved. The next question uses it.';")
-    );
+    has(&["titleRow('Your tables', workspace)", "'Add a description'", "`${count} need a description`"]);
+    has(&["const savedNote = 'Saved. The next question uses it.';"]);
+    assert!(part("async function review(", "// ---- AI on this computer ----").contains("toast(text, undo);"));
 }
 
-/// docs/NEW-LOOK.md 3.8 and the approved sample: one dense list, the picked table's columns, the map beside, one save bar.
+/// The approved concept: cards, the picked table beside them (a sheet on a phone), popups, and one request at a time.
 #[test]
 fn your_tables_is_arranged_as_the_approved_sample() {
     has(&[
-        "'Find a table'",
-        "'Table'",
-        "'What is in it'",
-        "'Text came from'",
-        "'Open to change'",
-        "'Needs a description'",
-        "`Columns of ${",
-        "'Do not use this table in questions'",
-        "'Saving is safe. Your database is not changed.'",
+        "'Find a table or column'",
+        "'See all links'",
+        "`Team words (${doc.glossary.length})`",
+        "'About this database'",
         "'Go to Chat'",
+        "'Do not use this table in questions'",
+        "'Do not use this column in questions'",
+        "'Save and do the next one'",
         "'No table with that name.'",
         "'No table matches.'",
+        "const done = queue.then(",
     ]);
-    for rule in [".yt .tsplit", "minmax(0, 11fr) minmax(0, 9fr)", ".yt .tlist", ".yt .colpanel"] {
+    for rule in [".yt-split", ".yt-cards", ".yt-card", ".yt-side", "dialog.yt-sheet", "dialog.yt-all"] {
         assert!(dbsc_web::APP_CSS.contains(rule), "{rule}");
     }
 }
@@ -97,25 +119,30 @@ fn v6_a_source_names_its_file_when_one_is_kept() {
         "function sourceLabel(origin, meaning, workspace, file)",
         "if (file) return `From the file ${file}`;",
         "function joinLabel(origin, file)",
+        "function tableSource(origin, meaning, workspace, file)",
         "file ? `${kind}, from the file ${file}` : kind",
-        "sourceLabel(target.origin, target[key], workspace, target.file)",
+        "sourceLabel(item.origin, meaning, workspace, item.file)",
+        "sourceLabel(t.origin, t.meaning, workspace, t.file)",
         "sourceLabel(c.origin, c.meaning, workspace, c.file)",
         "sourceLabel(term.origin, term.meaning, workspace, term.file)",
-        "badge(joinLabel(j.origin, j.file))",
+        "joinLabel(join.origin, join.file)",
+        "`From the file ${files.join(', ')}`",
     ]);
 }
 
 #[test]
 fn v7_a_join_can_be_marked_wrong_and_ticked_back() {
     has(&[
-        "'This join is wrong'",
+        "'This is wrong'",
         "'A wrong join is no longer suggested to the model. SQL that uses it is not refused.'",
-        "j.excluded = wrong.checked;",
+        "mark('This is wrong', { excluded: true }",
+        "mark('Use it again', { excluded: false }",
+        "mark('Yes it is right', { confirmed: true }",
     ]);
-    // Your tables: every join has the box, a foreign key too; only a guess has Remove.
+    // Your tables: every link can be marked wrong, a foreign key too; only a link that is not one has Remove.
     let review = part("async function review(", "// ---- AI on this computer ----");
-    assert!(review.contains("check('This join is wrong', j.excluded)"));
-    assert!(review.contains("wrongRow, confirmRow, j.origin !== 'fk' && removeRow"));
+    assert!(review.contains("const remove = join.origin !== 'fk' && button('Remove'"));
+    assert!(review.contains("wrongJoinNote"));
     assert!(review.contains("error.code === 'STALE'"));
 }
 
@@ -127,13 +154,12 @@ fn v8_tables_can_be_added_from_your_tables() {
     assert!(review.contains("'Add tables from a file'"));
 }
 
-/// The sample's search takes the whole width: the filter is the count in the save bar, not a button of its own row.
+/// The count of tables without a description is also the filter that shows only those.
 #[test]
-fn the_filter_of_bare_tables_is_the_count_of_the_save_bar() {
+fn the_count_of_bare_tables_is_their_filter() {
     let review = part("async function review(", "// ---- AI on this computer ----");
-    assert!(review.contains("el('div', { className: 'tfind' }, el('label', { className: 'field' }, find)),"));
-    assert!(review.contains("button('', 'bare-only', null"));
-    assert!(review.contains("actions.prepend(el('p', {}, bareOnly, left,"));
+    assert!(review.contains("button('', 'yt-bare', null"));
+    assert!(review.contains("cards[i].hidden = (onlyBare && !!t.meaning)"));
 }
 
 /// The sample shows the three steps on Home only, and on an empty new chat.

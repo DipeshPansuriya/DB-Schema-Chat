@@ -1,8 +1,5 @@
-// The table map on "Your tables". review() in review.js calls tableMap(doc, workspace, openTable, onPick).
-// `doc` is the knowledge document, edited in place just before a save: redraw() is called only after a save went through.
-// openTable({ schema, name }) opens that table's description in the list and moves the focus to it; onPick(table) says
-// which table stands in the middle after a press on the map. Returns nothing while there is no map, else
-// { node: the card, show(table) for "Show on map", pick(table), find(text), current(), redraw() }.
+// How the tables relate, for "Your tables" (review.js draws it) and the picture of an answer (answermap.js). Only
+// working out is here, so that it can be run without a page.
 
 // ---- table map ----
 // The functions from here to tableMap() only work things out, so that they can be run without a page.
@@ -214,200 +211,132 @@ function tableMapMove(boxes, at, key, wide) {
 }
 // ---- end of table map ----
 
-function tableMap(doc, workspace, openTable, onPick) {
-  if (!doc.tables.length) return null;
-  let data = tableMapData(doc);
-  let current = tableMapStart(data);
-  let trail = []; // the tables before this one, for "Back"
-  const pages = { parents: 0, children: 0 };
-  let drawn = null; // { model, nodes } as last drawn
 
-  const status = el('p', { role: 'status', className: 'sr' });
-  const picture = el('div', { className: 'map', role: 'group' });
-  const note = el('p', { className: 'muted small' }, 'A dashed box is a guess from a diagram. Confirm or remove it under How tables connect.');
-  const below = el('div', { className: 'map-lists' });
-  const same = (list, t) => list.tables.find(x => x.schema === t.schema && x.name === t.name);
+// ---- link words ----
+// A link as a person reads it, and the picture of the picked table's links: column to column.
+const linkProof = { fk: 'From the database', confirmed: 'You confirmed it', guess: 'Guess' };
+const linkShown = 4; // linked tables drawn on one side
 
-  // Off, but still able to keep the focus: a disabled button would drop it.
-  const off = (node, is) => node.setAttribute('aria-disabled', String(is));
-  const back = button('Back', 'small', null, () => {
-    if (!trail.length) return;
-    current = trail.pop();
-    changed();
-    onPick?.(current);
-    if (!trail.length) focusMiddle();
+// Links between the same two tables with the same standing are one: the columns of a composite key arrive one by one.
+// `joins` of a group are the places of its links in the document.
+function linkGroups(tables, joins) {
+  const groups = new Map();
+  for (const { join, at, from, to } of mapResolve(joins, tables).all) {
+    const proof = join.origin === 'fk' ? 'fk' : join.confirmed ? 'confirmed' : 'guess';
+    const excluded = !!join.excluded;
+    const key = JSON.stringify([from.schema, from.name, to.schema, to.name, proof, excluded]);
+    if (!groups.has(key)) groups.set(key, { from, to, proof, excluded, pairs: [], joins: [], said: false });
+    const group = groups.get(key);
+    group.pairs.push({ from: from.column, to: to.column });
+    group.joins.push(at);
+    group.said ||= join.kind === 'one-to-one';
+  }
+  return [...groups.values()].map(({ said, ...group }) => {
+    // The link says so, or its columns are the whole key of their table.
+    const key = group.from.table?.columns.filter(c => c.pk).map(c => c.name) ?? [];
+    const whole = key.length === group.pairs.length && group.pairs.every(p => key.includes(p.from))
+      && new Set(group.pairs.map(p => p.to)).size === group.pairs.length;
+    return { ...group, kind: said || whole ? 'one-to-one' : 'many-to-one' };
   });
-  const pager = side => {
-    const count = el('span', {});
-    const turn = (label, step) => button(label, 'small', null, () => {
-      const { page, pages: of } = drawn.model.more[side];
-      if (page + step < 0 || page + step >= of) return;
-      pages[side] = page + step;
-      draw();
-    });
-    const previous = turn('Previous', -1);
-    const next = turn('Next', 1);
-    const row = el('div', { className: 'map-more', role: 'group' }, count, previous, next);
-    return { row, count, previous, next };
-  };
-  const more = { parents: pager('parents'), children: pager('children') };
-
-  // The middle box gets the focus, so that the keys go on from where the person was.
-  const focusMiddle = () => drawn?.nodes[drawn.model.boxes.findIndex(b => b.side === 'middle')]?.focus();
-  // The picture is one Tab stop: the box the focus was on last.
-  const tabStop = at => drawn.nodes.forEach((node, i) => { node.tabIndex = i === at ? 0 : -1; });
-
-  const choose = table => {
-    if (table === current) return false;
-    trail.push(current);
-    current = table;
-    changed();
-    return true;
-  };
-  const press = table => {
-    if (choose(table)) onPick?.(table);
-    focusMiddle();
-  };
-
-  function draw() {
-    const held = drawn?.nodes.indexOf(document.activeElement) ?? -1;
-    // The boxes, their words and the pages; the style sheet places them.
-    const model = tableMapLayout(data, current, 0, pages);
-    const name = tableMapName(data, current);
-    const below = model.texts.filter(t => t.anchor === 'middle').map(t => t.text);
-    const nodes = model.boxes.map((b, i) => {
-      const middle = b.side === 'middle';
-      const words = middle ? ['the table you picked', ...(current.excluded ? ['Left out'] : []), ...below] : b.how;
-      const node = el(b.press ? 'button' : 'div', { className: `node${middle ? ' mid' : ''}${b.guess ? ' guess' : ''}`, ariaLabel: b.label },
-        el('code', {}, b.name), ...words.map(text => el('small', {}, text)));
-      if (!b.press) return node;
-      node.type = 'button';
-      node.addEventListener('focus', () => tabStop(i));
-      if (!middle) node.addEventListener('click', () => press(b.table));
-      return node;
-    });
-    drawn = { model, nodes };
-    const side = which => {
-      const list = model.boxes.flatMap((b, i) => (b.side === which ? [el('li', {}, nodes[i])] : []));
-      return el('div', {}, el('h3', {}, tableMapHeads(name)[which]),
-        el('ul', {}, ...(list.length ? list : [el('li', { className: 'muted small' }, 'None')])), more[which].row);
-    };
-    const wire = () => el('span', { className: 'wire', ariaHidden: 'true' });
-    picture.ariaLabel = `Map of ${name}`;
-    picture.replaceChildren(side('parents'), wire(), nodes[model.boxes.findIndex(b => b.side === 'middle')], wire(), side('children'));
-    tabStop(model.boxes.findIndex(b => b.side === 'middle'));
-    note.hidden = !model.boxes.some(b => b.guess);
-    for (const [which, { row, count, previous, next }] of Object.entries(more)) {
-      const { page, pages: of, hidden } = model.more[which];
-      row.hidden = of < 2;
-      row.ariaLabel = tableMapHeads(name)[which];
-      count.textContent = `and ${hidden} more`;
-      off(previous, page === 0);
-      off(next, page === of - 1);
-    }
-    // Drawn anew under the focus: it stays on the box in the same place, else on the middle one.
-    if (held < 0) return;
-    if (model.boxes[held]?.press) nodes[held].focus();
-    else focusMiddle();
-  }
-
-  picture.addEventListener('keydown', event => {
-    const at = drawn.nodes.indexOf(event.target);
-    if (at < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    // Between 40rem and 80rem the three parts stand side by side; else one above the other.
-    const beside = matchMedia('(min-width: 40.01rem) and (max-width: 79.99rem)').matches;
-    drawn.nodes[tableMapMove(drawn.model.boxes, at, event.key, beside)]?.focus();
-  });
-
-  // The same facts as the picture, every join on every page, for reading and for a screen reader.
-  function lists() {
-    const near = tableMapNear(data, current);
-    const name = tableMapName(data, current);
-    const said = pairs => pairs.map(p => `${p.text}, ${p.word}`).join('; ');
-    const group = (title, neighbours) => neighbours.length > 0 && el('div', {}, el('h3', {}, title), el('ul', {}, ...neighbours.map(nb => {
-      const far = tableMapName(data, nb);
-      return el('li', {}, nb.table ? button(far, 'small', null, () => press(nb.table)) : `${far} (not stored)`,
-        ` ${said(nb.pairs)}${nb.table?.excluded ? ', Left out' : ''}`);
-    })));
-    const none = !near.self.length && !near.parents.length && !near.children.length;
-    below.replaceChildren(...[
-      el('p', {}, el('strong', {}, name), current.excluded && ' (Left out)', ': ', current.meaning || 'No description yet'),
-      button('Edit description', 'small', 'edit', () => openTable({ schema: current.schema, name: current.name })),
-      none && el('p', {}, 'This table has no stored joins.'),
-      near.self.length > 0 && el('p', {}, `Refers to itself: ${said(near.self)}`),
-      group(tableMapHeads(name).parents, near.parents),
-      group(tableMapHeads(name).children, near.children),
-    ].filter(Boolean));
-  }
-
-  function render() {
-    back.hidden = !trail.length;
-    draw();
-    lists();
-  }
-
-  function changed() {
-    pages.parents = pages.children = 0;
-    const near = tableMapNear(data, current);
-    status.textContent = tableMapSay(tableMapName(data, current), near.parents.length, near.children.length);
-    render();
-  }
-
-  const one = el('div', { className: 'map-one' }, picture, note, el('details', { className: 'map-list' }, el('summary', {}, 'As a list'), below));
-  let all = null; // the diagram of all tables, made when it is first asked for
-  const showView = whole => {
-    if (whole && !all) {
-      all = diagram(data, () => current);
-      one.after(all.node);
-    }
-    one.hidden = whole;
-    if (all) all.node.hidden = !whole;
-    oneButton.setAttribute('aria-pressed', String(!whole));
-    allButton.setAttribute('aria-pressed', String(whole));
-  };
-  const oneButton = button('One table', 'chip', null, () => showView(false));
-  const allButton = button('All tables', 'chip', null, () => showView(true));
-  const wide = matchMedia('(min-width: 80rem)');
-  const node = el('details', { className: 'card fold tmap', open: wide.matches },
-    el('summary', {}, 'How your tables connect'),
-    el('div', { className: 'map-views', role: 'group', ariaLabel: 'View' }, back, oneButton, allButton), status, one);
-  wide.addEventListener('change', () => { node.open = wide.matches; });
-  // Enter in a field of the map is for the map: it must not save the screen it stands in.
-  node.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault(); });
-  showView(false);
-  render();
-
-  // A table picked in the list: the same in the middle here, without moving the focus.
-  const pick = table => {
-    const found = same(data, table);
-    if (!found) return;
-    choose(found);
-    all?.show(found);
-  };
-
-  return {
-    node,
-    pick,
-    find: text => tableMapFind(data, text),
-    current: () => current,
-    show(table) {
-      const found = same(data, table);
-      if (!found) return;
-      node.open = true;
-      showView(false);
-      choose(found);
-      onPick?.(found);
-      focusMiddle();
-      node.scrollIntoView({ block: 'nearest' });
-    },
-    redraw() {
-      const before = data;
-      data = tableMapData(doc);
-      current = same(data, current) ?? tableMapStart(data);
-      trail = trail.map(t => same(data, same(before, t) ?? t)).filter(Boolean);
-      render();
-      all?.redraw(data);
-    },
-  };
 }
+
+// The links of one table: 'up' where it looks the other up, 'down' where the other points to it, 'self' to itself.
+const linksOf = (groups, table) => groups.flatMap(group => {
+  const [out, into] = [group.from.table === table, group.to.table === table];
+  if (!out && !into) return [];
+  return [{ group, side: out && into ? 'self' : out ? 'up' : 'down', far: out ? group.to : group.from }];
+});
+
+// One and many rows of a table in words, from a description that says "one row per ..."; else its name.
+function linkNoun(end, nameOf) {
+  const said = /one row per ([a-z]+(?: line)?)\b/i.exec(end.table?.meaning ?? '')?.[1].toLowerCase();
+  const name = nameOf(end);
+  if (!said) return { one: `${name} row`, many: `${name} rows` };
+  const many = /[^aeiou]y$/.test(said) ? `${said.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(said) ? `${said}es` : `${said}s`;
+  return { one: said, many };
+}
+
+function linkSentence({ group, side }, nameOf) {
+  const [from, to] = [linkNoun(group.from, nameOf), linkNoun(group.to, nameOf)];
+  const [first, second] = side === 'down' ? [to, from] : [from, to];
+  if (group.kind === 'one-to-one') return `One ${first.one} → one ${second.one}`;
+  return side === 'down' ? `One ${first.one} → many ${second.many}` : `Many ${first.many} → one ${second.one}`;
+}
+
+function linkChip({ group, side, far }, nameOf) {
+  const kind = group.kind === 'one-to-one' ? 'one to one' : side === 'down' ? 'one to many' : 'many to one';
+  const note = group.excluded ? ' · not used' : group.proof === 'guess' ? ' · guess' : '';
+  return `${side === 'down' ? '←' : '→'} ${nameOf(far)} · ${kind}${note}`;
+}
+
+const columnKind = (column, linked) => (column.pk ? 'key' : linked ? 'link' : /^(date|time)/i.test(column.type) ? 'date'
+  : /^(?!interval)(tiny|small|medium|big)?(int|serial|numeric|number|decimal|float|double|real|money)/i.test(column.type) ? 'number' : 'text');
+
+// The picture of `table` in `width` pixels. Wide, the tables it looks up stand left and those that point to it right;
+// narrow, above and below, with the lines down the edges. At the "many" end a line has a crow's foot, else one bar.
+function linkPicture(groups, table, width, nameOf) {
+  const all = linksOf(groups, table).filter(l => !l.group.excluded && l.side !== 'self');
+  const shown = { parents: all.filter(l => l.side === 'up').slice(0, linkShown), children: all.filter(l => l.side === 'down').slice(0, linkShown) };
+  const own = l => l.group.pairs.map(p => (l.side === 'up' ? p.from : p.to));
+  const theirs = l => l.group.pairs.map(p => (l.side === 'up' ? p.to : p.from));
+  const mine = [...new Set([...shown.parents, ...shown.children].flatMap(own))];
+  if (!mine.length && table.columns.length) mine.push(table.columns[0].name);
+  const head = 28;
+  const line = 28;
+  const between = 10;
+  const label = (of, name) => (of?.columns.find(c => c.name === name)?.pk ? `${name} (key)` : name);
+  const tallOf = rows => head + rows * line;
+  const wide = width >= 440;
+  const side = wide ? Math.min(190, Math.floor((width - 2 * 44) / 3)) : width - 72;
+  const middle = wide ? Math.min(190, width - 2 * side - 2 * 44) : width - 72;
+  const out = { width, height: 0, boxes: [], lines: [], marks: [], captions: [], more: all.length - shown.parents.length - shown.children.length };
+  const heights = list => list.reduce((sum, l) => sum + tallOf(theirs(l).length) + between, -between);
+  const centreHeight = tallOf(mine.length);
+  const both = Math.max(centreHeight, heights(shown.parents), heights(shown.children));
+  const name = nameOf({ schema: table.schema, name: table.name });
+  const top = wide ? (both - centreHeight) / 2 : shown.parents.length ? heights(shown.parents) + 30 : 0;
+  const centre = { x: wide ? (width - middle) / 2 : 36, y: top, w: middle, h: centreHeight, side: 'middle', name,
+    rows: mine.map(c => label(table, c)), press: true, table };
+  out.boxes.push(centre);
+  const rowAt = (box, i) => box.y + head + i * line + line / 2;
+  for (const which of ['parents', 'children']) {
+    const list = shown[which];
+    if (!list.length) continue;
+    const parents = which === 'parents';
+    let y = wide ? (both - heights(list)) / 2 : parents ? 0 : centre.y + centre.h + 30;
+    for (const l of list) {
+      const columns = theirs(l);
+      const box = { x: !wide ? 36 : parents ? 0 : width - side, y, w: side, h: tallOf(columns.length), side: which,
+        name: nameOf(l.far), rows: columns.map(c => label(l.far.table, c)), press: !!l.far.table, table: l.far.table };
+      out.boxes.push(box);
+      y += box.h + between;
+      const one = l.group.kind === 'one-to-one';
+      own(l).forEach((column, i) => {
+        const a = { x: wide && !parents ? centre.x + centre.w : centre.x, y: rowAt(centre, mine.indexOf(column)), dir: wide && !parents ? 1 : -1 };
+        const b = { x: wide && parents ? box.x + box.w : box.x, y: rowAt(box, i), dir: wide && parents ? 1 : -1 };
+        if (!wide && !parents) [a.x, a.dir, b.x, b.dir] = [centre.x + centre.w, 1, box.x + box.w, 1];
+        const [p, q] = [a.x + 16 * a.dir, b.x + 16 * b.dir];
+        // Narrow, the line runs down the free edge of its side.
+        const edge = parents ? 8 : width - 8;
+        const d = wide ? `M${p} ${a.y}C${(p + q) / 2} ${a.y} ${(p + q) / 2} ${b.y} ${q} ${b.y}`
+          : `M${p} ${a.y}H${edge + (parents ? 8 : -8)}Q${edge} ${a.y} ${edge} ${a.y + (b.y > a.y ? 8 : -8)}`
+            + `V${b.y - (b.y > a.y ? 8 : -8)}Q${edge} ${b.y} ${edge + (parents ? 8 : -8)} ${b.y}H${q}`;
+        out.lines.push({ d, guess: l.group.proof === 'guess' });
+        // The "many" end is the end of the table that holds the key, unless one to one.
+        out.marks.push({ ...a, many: !one && parents }, { ...b, many: !one && !parents });
+      });
+    }
+  }
+  const bottom = Math.max(...out.boxes.map(b => b.y + b.h));
+  if (wide) {
+    if (shown.parents.length) out.captions.push({ x: 0, y: bottom + 20, anchor: 'start', text: `${name} looks up` });
+    if (shown.children.length) out.captions.push({ x: width, y: bottom + 20, anchor: 'end', text: `point to ${name}` });
+    out.height = bottom + (out.captions.length ? 28 : 2);
+  } else out.height = bottom + 2;
+  return out;
+}
+
+// The end of a line on a box: a crow's foot for "many", else one bar.
+const linkMark = ({ x, y, dir, many }) => (many ? `M${x} ${y - 7}L${x + 16 * dir} ${y}L${x} ${y + 7}M${x} ${y}h${16 * dir}`
+  : `M${x + 7 * dir} ${y - 7}v14M${x + 12 * dir} ${y - 7}v14M${x} ${y}h${16 * dir}`);
+// ---- end of link words ----

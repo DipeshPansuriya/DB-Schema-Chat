@@ -312,21 +312,150 @@ fn the_status_and_the_card_are_said_in_words() {
             "a: refers to 0 tables, 0 refer to it.",
         ])
     );
+    // The picked table's links: a picture of the exact columns, and each link as a sentence.
     for text in [
-        "'How your tables connect'",
-        "'As a list'",
-        "'Back'",
-        "'Previous'",
-        "'Next'",
+        "'See all links'",
+        "'No links to other tables.'",
         "'No table with that name.'",
-        "'Edit description'",
         "'No description yet'",
-        "role: 'status'",
+        "role: 'button'",
         "role: 'group'",
     ] {
         assert!(APP_JS.contains(text), "{text}");
     }
-    for rule in [".yt .map", ".yt .node"] {
+    for rule in [".yt-picture svg", ".yt-box rect", ".yt-edge.guess", ".yt-link"] {
         assert!(APP_CSS.contains(rule), "{rule}");
     }
+}
+
+/// What `body` returns, with the map helpers, the table map's working out and the words of a link.
+fn words_of(body: &str) -> Value {
+    let script = format!(
+        "{}\n{}\n{}\nconst col = (name, pk) => ({{ name, pk: !!pk, type: 'int', meaning: '' }});\n\
+         const tbl = (name, meaning, ...columns) => ({{ schema: 's', name, meaning, columns }});\n\
+         const link = (from, to, more) => ({{ from: 's.' + from, to: 's.' + to, origin: 'fk', confirmed: true, excluded: false, ...more }});\n\
+         const plain = t => t.name;\n\
+         process.stdout.write(JSON.stringify((() => {{ {body} }})()));\n",
+        between("// ---- map ----", "// ---- end of map ----"),
+        between("// ---- table map ----", "// ---- end of table map ----"),
+        between("// ---- link words ----", "// ---- end of link words ----"),
+    );
+    let mut node = Command::new("node")
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("node is needed to run the screen's script");
+    node.stdin.take().expect("stdin").write_all(script.as_bytes()).expect("script sent");
+    let out = node.wait_with_output().expect("node ran");
+    assert!(out.status.success(), "node failed");
+    serde_json::from_slice(&out.stdout).expect("JSON")
+}
+
+const SHOP: &str = "const tables = [tbl('cust', 'One row per customer', col('c_id', true), col('nm')),
+      tbl('ord', 'Order header, one row per order', col('o_id', true), col('c_id')),
+      tbl('ord_ln', '', col('o_id', true), col('ln', true)),
+      tbl('ship', '', col('o_id', true), col('ln', true), col('dt'))];";
+
+#[test]
+fn a_link_is_said_as_a_sentence_from_either_end() {
+    let got = words_of(&format!(
+        "{SHOP} const groups = linkGroups(tables, [link('ord.c_id', 'cust.c_id'), link('ord_ln.o_id', 'ord.o_id')]);
+        const [ord, cust, ln] = [tables[1], tables[0], tables[2]];
+        return [linksOf(groups, ord).map(l => linkSentence(l, plain)), linksOf(groups, cust).map(l => linkSentence(l, plain)),
+          linksOf(groups, ord).map(l => linkChip(l, plain)), linksOf(groups, ln).map(l => linkChip(l, plain))];"
+    ));
+    assert_eq!(
+        got,
+        json!([
+            ["Many orders → one customer", "One order → many ord_ln rows"],
+            ["One customer → many orders"],
+            ["→ cust · many to one", "← ord_ln · one to many"],
+            ["→ ord · many to one"],
+        ])
+    );
+}
+
+#[test]
+fn one_to_one_only_when_the_link_says_so_or_its_columns_are_the_whole_key() {
+    let got = words_of(&format!(
+        "{SHOP} const kind = j => linkGroups(tables, j)[0].kind;
+        return [kind([link('ord.c_id', 'cust.c_id')]), kind([link('ord.c_id', 'cust.c_id', {{ kind: 'one-to-one' }})]),
+          kind([link('ord.o_id', 'cust.c_id')]), kind([link('ord_ln.o_id', 'ord.o_id')]),
+          kind([link('ship.o_id', 'ord_ln.o_id'), link('ship.ln', 'ord_ln.ln')]),
+          kind([link('ship.o_id', 'cust.c_id'), link('ship.ln', 'cust.c_id')])];"
+    ));
+    assert_eq!(got, json!(["many-to-one", "one-to-one", "one-to-one", "many-to-one", "one-to-one", "many-to-one"]));
+}
+
+#[test]
+fn a_composite_key_is_one_link_and_a_guess_or_a_wrong_link_says_so() {
+    let got = words_of(&format!(
+        "{SHOP} const groups = linkGroups(tables, [link('ship.o_id', 'ord_ln.o_id'), link('ship.ln', 'ord_ln.ln'),
+          link('ord.c_id', 'cust.c_id', {{ origin: 'diagram', confirmed: false }}),
+          link('ord_ln.o_id', 'ord.o_id', {{ origin: 'diagram', confirmed: true }}),
+          link('ship.dt', 'ord.o_id', {{ excluded: true }})]);
+        return [groups.map(g => [g.pairs.length, g.joins, g.proof]), linkProof.fk, linkProof.confirmed, linkProof.guess,
+          linkChip(linksOf(groups, tables[0])[0], plain), linkChip(linksOf(groups, tables[3]).at(-1), plain)];"
+    ));
+    assert_eq!(
+        got,
+        json!([
+            [[2, [0, 1], "fk"], [1, [2], "guess"], [1, [3], "confirmed"], [1, [4], "fk"]],
+            "From the database",
+            "You confirmed it",
+            "Guess",
+            "← ord · one to many · guess",
+            "→ ord · many to one · not used",
+        ])
+    );
+}
+
+/// The picture joins the exact columns, marks the "many" and the "1" end, and fits the room it has.
+#[test]
+fn the_link_picture_joins_the_columns_and_stays_inside_its_room() {
+    let got = words_of(&format!(
+        "{SHOP} const joins = [link('ord.c_id', 'cust.c_id'), link('ord_ln.o_id', 'ord.o_id'), link('ship.o_id', 'ord.o_id', {{ origin: 'diagram', confirmed: false }}),
+          link('ship.dt', 'ord.c_id', {{ excluded: true }})];
+        const groups = linkGroups(tables, joins);
+        const out = [560, 300].map(width => linkPicture(groups, tables[1], width, plain));
+        const bad = out.flatMap(p => p.boxes.flatMap(a => [...(a.x < 0 || a.x + a.w > p.width || a.y < 0 || a.y + a.h > p.height ? ['out ' + a.name] : []),
+          ...p.boxes.filter(b => b !== a && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).map(b => 'over ' + b.name)]));
+        return [bad, out[0].boxes.map(b => [b.side, b.name, b.rows]), out[0].lines.map(l => l.guess), out[0].marks.filter(m => m.many).length];"
+    ));
+    assert_eq!(
+        got,
+        json!([
+            [],
+            [
+                ["middle", "ord", ["c_id", "o_id (key)"]],
+                ["parents", "cust", ["c_id (key)"]],
+                ["children", "ord_ln", ["o_id (key)"]],
+                ["children", "ship", ["o_id (key)"]],
+            ],
+            [false, false, true],
+            3,
+        ])
+    );
+}
+
+#[test]
+fn four_links_a_side_are_drawn_and_the_rest_counted() {
+    let got = words_of(
+        "const tables = [tbl('hub', '', col('id', true)), ...Array.from({ length: 7 }, (_, i) => tbl('t' + i, '', col('id', true), col('hub')))];
+        const groups = linkGroups(tables, tables.slice(1).map(t => link(t.name + '.hub', 'hub.id')));
+        const p = linkPicture(groups, tables[0], 560, plain);
+        return [p.boxes.length, p.more];",
+    );
+    assert_eq!(got, json!([5, 3]));
+}
+
+#[test]
+fn a_column_has_the_icon_of_its_part() {
+    let got = words_of(
+        "const kind = (type, pk, linked) => columnKind({ type, pk }, linked);
+        return [kind('integer', true, true), kind('integer', false, true), kind('timestamp with time zone'), kind('numeric(10,2)'),
+          kind('character varying'), kind('interval')];",
+    );
+    assert_eq!(got, json!(["key", "link", "date", "number", "text", "text"]));
 }

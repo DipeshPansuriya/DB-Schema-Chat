@@ -249,8 +249,8 @@ fn a_filtered_big_document_is_worked_out_from_the_joins_of_the_shown_tables_only
 #[test]
 fn the_card_has_both_views_and_the_words_of_the_design() {
     for text in [
-        "'One table'",
-        "'All tables'",
+        "'See all links'",
+        "`All links (${groups.length})`",
         "'Schema'",
         "'All schemas'",
         "'Search tables'",

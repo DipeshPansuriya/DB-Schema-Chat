@@ -1,165 +1,126 @@
-/* Your tables, as the approved sample: search and a dense list at the left with the picked table's columns under it,
-   the map beside them, one save bar at the foot. Everything is under .yt, the form of this screen. */
-.page:has(> .yt) { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h) - var(--bottom)); }
-.page:has(> .yt) .page-head { margin-bottom: var(--s4); }
-.page:has(> .yt) .page-head .title { margin-bottom: var(--s1); }
-.yt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.yt .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.yt .tsplit { min-width: 0; }
-.yt .tleft { min-width: 0; }
-.yt .tfind { margin-bottom: var(--s3); }
-.yt .tfind .field { margin: 0; }
-.yt .tfind + p { margin-bottom: var(--s2); }
+/* Your tables (review.js): a bar, the tables as cards, the picked one beside them (a sheet on a phone), and its popups.
+   Everything is under .yt, the screen itself. Values come from app.css. */
+.page.yt { display: flex; flex-direction: column; gap: var(--s3); height: calc(100dvh - var(--bar-h) - var(--bottom)); min-height: 30rem; padding: var(--s3); }
+.yt > .callout, .yt > .notice { margin: 0; }
+.yt small, .yt code, .yt .small, .yt button.small, .yt button.ghost, .yt .field > span { font-size: var(--fs-m); }
+.yt .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.yt .thead { display: none; }
-.yt .tlist { list-style: none; margin: 0 0 var(--s4); padding: 0; border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface);
-  /* Fifteen rows in sight, the rest of a long list scrolls in place, so that the columns under it stay near. */
-  position: relative; max-height: calc(15 * (var(--tap) + 1px) + 2px); overflow-y: auto; }
-.yt .tlist > li + li { border-top: 1px solid var(--line); }
-.yt .tlist > li[data-picked] { background: var(--accent-soft); }
-.yt .tlist summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s4); align-items: center; min-height: var(--tap); padding: var(--s1) var(--s4); list-style: none; cursor: pointer; }
-.yt .tlist summary::-webkit-details-marker { display: none; }
-.yt .tlist summary:hover { background: var(--sunken); }
-.yt .tlist > li[data-picked] summary:hover { background: transparent; }
-.yt .tlist summary:focus-visible { outline-offset: calc(-1 * var(--focus)); }
-.yt .tlist summary > * { min-width: 0; overflow-wrap: anywhere; }
-.yt .tlist summary code { font-weight: 700; }
-.yt .tlist summary code, .yt .tlist .desc { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.yt .tlist [open] summary code, .yt .tlist [open] .desc { white-space: normal; overflow-wrap: anywhere; }
-.yt .tlist .desc { grid-column: 1 / -1; font-size: var(--fs-s); }
-.yt .tlist .desc .badge { margin-left: var(--s2); }
-.yt .tlist .need { grid-column: 1 / -1; }
-.yt .tlist .src, .yt .tlist .cols, .yt .tlist .edit { display: none; }
-.yt .inner { padding: var(--s2) var(--s4) var(--s3); }
-.yt .inner .check { font-size: var(--fs-s); }
-.yt .inner p { font-size: var(--fs-s); margin-bottom: var(--s2); }
+/* The bar. */
+.yt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.yt-bar .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); margin: 0; }
+.yt-bar .title p { margin: 0; }
+.yt-bar > input { width: 16rem; }
+.yt-bare { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.yt-bare:hover { background: var(--warn-soft); border-color: var(--warn); }
+.yt-bare[aria-pressed=true] { border-color: var(--warn); }
+.yt-go { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--tap); padding: var(--s1) var(--s4); border-radius: var(--r-btn); background: var(--accent); color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.yt-nothing { margin: 0; }
 
-/* The columns of the picked table */
-.yt .colpanel { display: none; }
-.yt .colhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
-.yt .colhead h2 { min-width: 0; overflow-wrap: anywhere; }
-.yt .colhead button { min-height: 0; padding-block: 0; }
-.yt .colpanel .scroll { border: 0; border-radius: 0; max-height: 24rem; }
-.yt .colpanel table, .yt .holder table { border-collapse: collapse; }
-.yt .colpanel th:nth-child(1) { width: 16%; }
-.yt .colpanel th:nth-child(2) { width: 13%; }
-.yt .colpanel th:nth-child(3) { width: 41%; }
-.yt .colpanel th:nth-child(4) { width: 30%; }
-.yt .colpanel tbody tr:last-child td { border-bottom: 1px solid var(--line); }
-.yt .colpanel td, .yt .holder td { white-space: normal; overflow-wrap: anywhere; }
-.yt .colpanel code, .yt .holder code { font-weight: 700; margin-right: var(--s2); }
-.yt td .badge + .badge { margin-left: var(--s1); }
-.yt td .source { display: block; margin: 0; }
-/* Text until it is pointed at or typed in: the field's edge then shows. */
-.yt td input:not([type=checkbox]) { min-height: 0; padding: 0; border-color: transparent; background: transparent; font-size: var(--fs-s); text-overflow: ellipsis; }
-.yt td input:not([type=checkbox]):hover, .yt td input:not([type=checkbox]):focus { border-color: var(--line-strong); background: var(--surface); }
-.yt .colpanel .xcol { display: none; }
-.yt .colpanel.leaving .xcol { display: table-cell; }
-.yt .colpanel.leaving th:nth-child(3) { width: 31%; }
-.yt .xcol .check { margin: 0; min-height: var(--row); white-space: nowrap; }
+.yt-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(23rem, 26rem); grid-template-rows: minmax(0, 1fr); gap: var(--s3); }
 
-/* The folds */
-.yt .fold { margin: 0 0 var(--s3); padding: var(--s2) var(--s4); }
-.yt .fold > summary { font-weight: 600; min-height: var(--tap); line-height: var(--tap); }
-.yt .tleft .colpanel + .morefolds { margin-top: var(--s3); }
-/* From a small tablet up the three folds stand as they are; on a phone one closed fold holds them. */
-.yt .morefolds > summary { display: none; }
-/* A type such as "character(1)" is one word to a reader. */
-.yt .colpanel td:nth-child(2) { white-space: nowrap; }
-.yt .fold .card { border: 0; box-shadow: none; padding: 0; margin: 0 0 var(--s3); }
-.yt .term { display: grid; grid-template-columns: 1fr 2fr auto; gap: 0 var(--s3); align-items: start; margin-bottom: var(--s3); }
-.yt .term .field { margin-bottom: 0; }
-.yt .term > button { margin-top: 1.5rem; }
-.yt .term > .source { grid-column: 1 / -1; }
+/* The cards. */
+.yt-cards { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); align-content: start; gap: var(--s3); min-height: 0; overflow: auto; }
+.yt-cards.many { grid-auto-rows: max-content; }
+.yt-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); box-shadow: var(--shadow); cursor: pointer; scroll-margin: var(--s3); }
+.yt-card:hover { border-color: var(--accent); }
+.yt-card[aria-current=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.yt-card-head { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.yt button.yt-name { font: 700 var(--fs-l) var(--mono); background: none; border: 0; padding: 0; min-height: var(--tap); min-width: 0; text-align: left; overflow-wrap: anywhere; justify-content: flex-start; }
+.yt-card.off .yt-name, .yt-card.off .yt-about > span, .yt li.off code, .yt li.off .yt-column-text { text-decoration: line-through; }
+.yt-card-head .yt-chip { margin-left: auto; background: var(--surface); flex: none; }
+.yt-about { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-height: calc(var(--tap) + 2 * var(--s2)); }
+.yt-about > span { overflow-wrap: anywhere; }
+.yt button.yt-pen { width: var(--tap); padding: 0; flex: none; color: var(--muted); }
+.yt button.yt-add { border: 1px dashed var(--accent); background: transparent; color: var(--accent); }
+.yt button.yt-add:hover { background: var(--accent-soft); }
+.yt-cols { list-style: none; margin: 0; padding: 0 var(--s3); flex: 1; display: flex; flex-direction: column; }
+.yt-cols li { display: flex; align-items: center; gap: var(--s2); flex: 1; min-height: 1.75rem; max-height: 2.75rem; border-top: 1px solid var(--line); }
+.yt-cols code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-cols li > span:last-child { margin-left: auto; white-space: nowrap; }
+.yt-kind { position: relative; display: inline-flex; flex: none; color: var(--muted); }
+.yt-kind .yt-k-key, .yt-kind .yt-k-link { color: var(--accent); }
+.yt-kind .icon { width: 1rem; height: 1rem; }
+.yt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); padding: var(--s2) var(--s3); border-top: 1px solid var(--line); margin-top: auto; }
+.yt-chip { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; padding: .1rem var(--s2); border-radius: var(--r-btn); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-m); overflow-wrap: anywhere; }
+.yt-chip .icon { width: 1rem; height: 1rem; }
+.yt-chip.count { background: var(--sunken); color: var(--muted); }
+.yt-chip.guess { background: var(--warn-soft); color: var(--warn); }
+.yt-chip.off { background: var(--sunken); color: var(--muted); text-decoration: line-through; }
 
-/* The map: as in the sample, the three parts stand side by side and one above the other in a column or on a phone */
-.yt .tmap { position: relative; padding: var(--s4); min-width: 0; }
-.yt .map-views { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
-.yt .map { display: grid; grid-template-columns: minmax(0, 1fr) .75rem minmax(0, 1fr) .75rem minmax(0, 1fr); gap: var(--s1); align-items: center; margin-top: var(--s3); }
-.yt .map ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-.yt .map h3 { margin: 0 0 var(--s2); font-size: var(--fs-s); color: var(--muted); overflow-wrap: anywhere; }
-.yt .node { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100%; min-width: 0; min-height: var(--tap); margin: 0; padding: var(--s2) var(--s1); border: 1px solid var(--line-strong); border-radius: var(--r2); font-weight: 600; text-align: center; }
-.yt .node code { max-width: 100%; overflow-wrap: anywhere; }
-.yt .node small { font-weight: 500; overflow-wrap: anywhere; }
-.yt div.node { border-style: dotted; }
-.yt .node.mid, .yt .node.mid:hover { background: var(--accent-soft); border: 2px solid var(--accent); }
-.yt .node.guess { border-style: dashed; }
-.yt .wire { border-top: 2px solid var(--line-strong); }
-.yt .map-more { margin-top: var(--s2); justify-content: center; }
-.yt .map-one > p { margin-top: var(--s2); }
-.yt .map-list { margin-top: var(--s2); }
-.yt .map-list > summary { font-size: var(--fs-s); color: var(--muted); min-height: var(--tap); line-height: var(--tap); }
+/* The picked table. */
+.yt-side { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3); box-shadow: var(--shadow); }
+.yt-side-head { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.yt-side-head p { margin: var(--s2) 0 0; }
+.yt-row { display: flex; align-items: center; gap: var(--s2); }
+.yt-row h2 { font: 700 var(--fs-xl) var(--mono); min-width: 0; overflow-wrap: anywhere; }
+.yt-source::before { content: ' · '; }
+.yt-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--s4) var(--s4); }
+.yt-scroll h3 { display: flex; align-items: center; gap: var(--s2); margin: var(--s3) 0 var(--s2); }
+.yt-picture { min-width: 0; }
+.yt-picture svg { display: block; margin: 0 auto var(--s3); overflow: visible; }
+.yt-box rect { fill: var(--surface); stroke: var(--line-strong); }
+.yt-box path { stroke: var(--line); }
+.yt-box text { fill: var(--text); font: var(--fs-m) var(--mono); }
+.yt-box text:first-of-type { font-weight: 700; }
+.yt-box.mid rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.yt-box[role=button] { cursor: pointer; }
+.yt-box[role=button]:hover rect, .yt-box[role=button]:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.yt-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.yt-edge.guess { stroke-dasharray: 5 4; }
+.yt-caption { fill: var(--muted); font-size: var(--fs-m); }
+.yt-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.yt-link { display: flex; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r2); }
+.yt-link > div { flex: 1; min-width: 0; }
+.yt-link-icon { color: var(--accent); }
+.yt-link strong { overflow-wrap: anywhere; }
+.yt-link-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.yt-link-line > span:first-child { display: flex; flex-direction: column; min-width: 0; margin-right: var(--s1); }
+.yt-link-line code { color: var(--muted); overflow-wrap: anywhere; }
+.yt-link-line small { margin: 0; overflow-wrap: anywhere; }
+.yt-columns { list-style: none; margin: 0; padding: 0; }
+.yt-columns li { display: grid; grid-template-columns: 1.25rem minmax(0, 9rem) minmax(0, 1fr) var(--tap); gap: var(--s2); align-items: center; padding: var(--s1) 0; border-top: 1px solid var(--line); }
+.yt-column-name { min-width: 0; overflow-wrap: anywhere; }
+.yt-column-name small { margin: 0; }
+.yt-column-text { min-width: 0; overflow-wrap: anywhere; }
 
-/* The save bar */
-.yt > .actions { position: sticky; bottom: var(--bottom); z-index: 3; margin-top: auto; padding: var(--s2) var(--s4); gap: var(--s3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r3); box-shadow: var(--shadow); }
-.yt > .actions > p { flex: 1 1 12rem; margin: 0; max-width: none; }
-.yt > .actions .golink { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r-btn); color: var(--muted); font-size: var(--fs-s); font-weight: 500; text-decoration: none; }
-.yt > .actions .golink:hover { background: var(--sunken); color: var(--text); }
-.yt > .actions .status { flex: 1 0 100%; }
-.yt > .actions .status .callout { margin: 0; }
-/* The count reads as the words of the bar and is pressed to show only those tables. */
-.yt > .actions .bare-only { min-height: 0; padding: 0; border: 0; background: none; font-size: var(--fs-m); font-weight: 700; text-align: left; text-decoration: underline; }
-.yt > .actions .bare-only[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+/* The popups. */
+.yt .edit-popup .source, .yt .edit-popup .popup-body > p { margin: 0 0 var(--s3); }
+.yt-use { display: flex; align-items: center; gap: var(--s1); }
+.yt-use .check { margin: 0; }
+.yt-use .info-pop p { margin: 0; }
+.yt-term { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 0 var(--s3); align-items: end; margin-bottom: var(--s3); }
+.yt-term .field { margin: 0; }
+.yt-term .source { grid-column: 1 / -1; margin: var(--s1) 0 0; }
+.yt .edit-popup .popup-body .card { box-shadow: none; }
 
-@media (min-width: 40.01rem) {
-  .yt .thead, .yt .tlist summary { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 9rem 4.5rem; gap: 0 var(--s4); align-items: center; }
-  .yt .thead { padding: 0 var(--s4) var(--s1); font-size: var(--fs-s); font-weight: 600; color: var(--muted); border-inline: 1px solid transparent; }
-  .yt .tlist .desc { grid-column: auto; }
-  .yt .tlist .src, .yt .tlist .cols { display: block; }
-  .yt .tlist .need { grid-column: 3; grid-row: 1; justify-self: start; }
-  .yt .tlist .need:not([hidden]) ~ .cols { grid-column: 4; grid-row: 1; }
-  .yt .colpanel { display: block; margin-top: var(--s3); padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
+/* All links: the diagram and every link, in a large dialog. */
+dialog.yt-all { width: min(90rem, calc(100% - 2rem)); height: calc(100dvh - 2rem); max-height: calc(100dvh - 2rem); padding: 0; }
+dialog.yt-all[open] { display: flex; flex-direction: column; }
+.yt-all-body { flex: 1; min-height: 0; overflow: auto; padding: var(--s4); }
+.yt-all .diagram-frame svg { height: 52vh; }
+.yt-all-body .yt-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr)); margin-top: var(--s4); }
+
+/* The picked table on a phone. */
+dialog.yt-sheet { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.yt-sheet-top { position: sticky; top: 0; z-index: 1; padding: var(--s2) var(--s3); background: var(--surface); border-bottom: 1px solid var(--line); }
+.yt-sheet .yt-scroll { overflow: visible; }
+
+@media (min-width: 85rem) {
+  .yt-split { grid-template-columns: minmax(0, 1.75fr) minmax(30rem, 1fr); }
+  .yt-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .yt-cards.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-/* A taller window: fewer rows, so that the columns under the list are in sight too. */
-@media (min-width: 80rem) and (min-height: 56rem) {
-  .yt .tlist { max-height: calc(12 * (var(--tap) + 1px) + 2px); }
-}
-@media (min-width: 80rem) {
-  .yt .tsplit { flex: 1; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: var(--s4); align-items: stretch; margin-bottom: var(--s4); }
-  .yt .thead, .yt .tlist summary { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 9rem 4.5rem; }
-  .yt .tleft > :last-child { margin-bottom: 0; }
-  /* The map reads top to bottom, takes the whole height and stays in view. */
-  .yt .tmap { position: sticky; top: calc(var(--bar-h) + var(--s2)); display: flex; flex-direction: column; margin: 0; max-height: calc(100dvh - var(--bar-h) - var(--bar-h) - var(--s7)); overflow-y: auto; }
-  .yt .tmap::details-content { flex: 1 0 auto; display: flex; flex-direction: column; }
-  .yt .map-views { position: absolute; top: var(--s4); right: var(--s4); }
-  .yt .map-one:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
-  .yt .map { flex: 1; display: flex; flex-direction: column; align-items: center; }
-  .yt .map > div { width: min(100%, 20rem); text-align: center; }
-  .yt .map .node { min-height: 3.5rem; }
-  .yt .map .node.mid { width: min(100%, 20rem); flex: none; }
-  .yt .wire { flex: 1; min-height: 1rem; width: 0; border: 0; border-left: 2px solid var(--line-strong); }
-  .yt .diagram-frame svg { height: 55vh; }
+@media (max-width: 60rem) {
+  .page.yt { height: auto; min-height: 0; }
+  .yt-split { display: block; }
+  .yt-side { display: none; }
+  .yt-cards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow: visible; }
+  .yt-cols, .yt-card .yt-chips { display: none; }
+  .yt-bar > input { order: 1; flex: 1 1 100%; }
+  .yt-bar > .grow { display: none; }
 }
 @media (max-width: 40rem) {
-  /* An opened row is read with the page: no scrolling inside scrolling. */
-  .yt .tlist:has(details[open]) { max-height: none; }
-  .yt .xcol .check { min-height: var(--tap); }
-  .yt .map { grid-template-columns: minmax(0, 1fr); }
-  .yt .wire { width: 0; height: 1rem; border: 0; border-left: 2px solid var(--line-strong); justify-self: center; }
-  .yt .holder table, .yt .holder tbody, .yt .holder tr, .yt .holder td { display: block; width: 100%; height: auto; }
-  .yt .holder thead { display: none; }
-  .yt .holder tr { padding: var(--s2) 0; border-top: 1px solid var(--line); }
-  .yt .holder td { padding: 0; border: 0; white-space: normal; }
-  .yt .holder td input:not([type=checkbox]) { min-height: var(--tap); padding: var(--s2) var(--s3); border-color: var(--line); font-size: 1rem; }
-  .yt .colhead button { min-height: var(--tap); }
-  .page:has(> .yt) { padding-bottom: var(--s2); }
-  .yt .morefolds > summary { display: list-item; min-height: var(--tap); line-height: var(--tap); padding: 0 var(--s4); font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); }
-  .yt .morefolds[open] > summary { margin-bottom: var(--s2); }
-  /* A finger's height that does not push the lines of the bar apart. */
-  .yt > .actions .bare-only { min-height: var(--tap); margin-block: calc((1lh - var(--tap)) / 2); }
-}
-@media (max-width: 48rem) {
-  .yt .term { grid-template-columns: minmax(0, 1fr); }
-}
-/* One column: the map follows the columns, as in the sample, and the other folds follow the map. */
-@media (max-width: 79.99rem) {
-  .yt .tsplit { display: flex; flex-direction: column; margin-bottom: var(--s4); }
-  .yt .tleft { display: contents; }
-  .yt .tleft > .morefolds { order: 1; }
-  .yt .colpanel { margin-bottom: var(--s3); }
-  /* The folds that the sample does not have stand together as one short list under the map. */
-  .yt .morefolds > .fold { margin: 0; padding-block: 0; border-radius: 0; }
-  .yt .morefolds > .fold ~ .fold { border-top: 0; }
-  .yt .morefolds > .fold:first-of-type { border-radius: var(--r2) var(--r2) 0 0; }
-  .yt .morefolds > .fold:last-child { border-radius: 0 0 var(--r2) var(--r2); }
+  .yt-term { grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+  .yt-columns li { grid-template-columns: 1.25rem minmax(0, 1fr) var(--tap); }
+  .yt-columns li > .yt-column-text { grid-column: 2 / -1; grid-row: 2; }
 }
