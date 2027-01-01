@@ -361,9 +361,24 @@ function tableMap(doc, workspace, openTable) {
     if (found) choose(found);
   });
 
+  const one = el('div', {}, el('div', { className: 'map-search' }, searchRow, names, back), status, canvas, pagers, below);
+  let all = null; // the diagram of all tables, made when it is first asked for
+  const showView = whole => {
+    if (whole && !all) {
+      all = diagram(data);
+      one.after(all.node);
+    }
+    one.hidden = whole;
+    if (all) all.node.hidden = !whole;
+    oneButton.setAttribute('aria-pressed', String(!whole));
+    allButton.setAttribute('aria-pressed', String(whole));
+  };
+  const oneButton = button('One table', 'chip', null, () => showView(false));
+  const allButton = button('All tables', 'chip', null, () => showView(true));
   const node = el('details', { className: 'card map-card', open: matchMedia('(min-width: 40rem)').matches },
     el('summary', {}, el('h2', {}, 'Table map')),
-    el('div', { className: 'map-search' }, searchRow, names, back), status, canvas, pagers, below);
+    el('div', { className: 'map-views', role: 'group', ariaLabel: 'View' }, oneButton, allButton), one);
+  showView(false);
 
   const measure = () => {
     const now = canvas.clientWidth;
@@ -383,6 +398,7 @@ function tableMap(doc, workspace, openTable) {
       const found = same(data, table);
       if (!found) return;
       node.open = true;
+      showView(false);
       measure();
       choose(found);
       focusMiddle();
@@ -395,6 +411,7 @@ function tableMap(doc, workspace, openTable) {
       trail = trail.map(t => same(data, same(before, t) ?? t)).filter(Boolean);
       fill();
       render();
+      all?.redraw(data);
     },
   };
 }

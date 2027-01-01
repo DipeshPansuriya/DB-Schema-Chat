@@ -61,6 +61,7 @@ pub const APP_JS: &str = concat!(
     include_str!("../../../web/feedback.js"),
     include_str!("../../../web/map.js"),
     include_str!("../../../web/tablemap.js"),
+    include_str!("../../../web/diagram.js"),
     include_str!("../../../web/answermap.js"),
     include_str!("../../../web/main.js"),
 );

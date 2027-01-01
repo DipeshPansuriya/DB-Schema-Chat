@@ -1095,6 +1095,7 @@ const SCRIPTS: &[&str] = &[
     "feedback.js",
     "map.js",
     "tablemap.js",
+    "diagram.js",
     "answermap.js",
     "main.js",
 ];
