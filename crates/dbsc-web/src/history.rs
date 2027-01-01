@@ -9,6 +9,7 @@ use axum::http::request::Parts;
 use axum::response::IntoResponse;
 use dbsc_core::Store;
 use dbsc_core::rusqlite::{OptionalExtension, TransactionBehavior, params_from_iter};
+use dbsc_knowledge::hidden_in_name;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -77,13 +78,27 @@ fn name(given: &str) -> Result<String, Fail> {
     if name.is_empty() {
         return Err(Fail::invalid("Type a name."));
     }
-    if name.chars().any(char::is_control) {
+    if name.chars().any(hidden_in_name) {
         return Err(Fail::invalid("A name cannot hold line breaks or other control characters."));
+    }
+    if name.chars().all(shows_nothing) {
+        return Err(Fail::invalid("Type a name."));
     }
     if name.chars().count() > NAME {
         return Err(Fail::invalid(format!("A name is at most {NAME} characters.")));
     }
     Ok(name.to_string())
+}
+
+/// Space, and the characters that are drawn as nothing or as a blank and are not refused outright.
+fn shows_nothing(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(
+            c,
+            '\u{ad}' | '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}'
+                | '\u{2061}'..='\u{2064}' | '\u{206a}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}'
+                | '\u{ffa0}' | '\u{e0000}'..='\u{e0fff}'
+        )
 }
 
 /// The `{cid}` of the path.

@@ -89,12 +89,21 @@ pub fn import(
 /// Characters kept of a file's name.
 const MAX_FILE_NAME: usize = 200;
 
-/// The name of a file as it is kept and shown: the last part of a path, written with `/` or `\`, without control
-/// characters or characters that change the direction of text, at most 200 characters. Empty when nothing is left.
+/// A character a one-line name must not hold: a control character, a line or paragraph separator, a character that
+/// changes the direction of text, or one of no width. The names of files and of chats follow this one rule.
+pub fn hidden_in_name(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
+        )
+}
+
+/// The name of a file as it is kept and shown: the last part of a path, written with `/` or `\`, without the
+/// characters of [`hidden_in_name`], at most 200 characters. Empty when nothing is left.
 pub fn clean_file_name(name: &str) -> String {
-    let turns = |c| matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
     let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    last.chars().filter(|&c| !c.is_control() && !turns(c)).take(MAX_FILE_NAME).collect()
+    last.chars().filter(|&c| !hidden_in_name(c)).take(MAX_FILE_NAME).collect()
 }
 
 /// Names `file` on each text the upload wrote. An upload adds no table or column, so both documents list them in the
