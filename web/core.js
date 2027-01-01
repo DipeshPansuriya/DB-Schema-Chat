@@ -69,6 +69,8 @@ function icon(name) {
 }
 
 async function api(method, path, body, signal) {
+  // The request stays under /api of this app. %2e is a dot to the browser.
+  if (!/^(?!.*(?:\.\.|\/\/|%2e))\/[^\\#@\x00-\x20\x7f]*$/i.test(path)) throw new Error('Request failed.');
   const isFile = body instanceof FormData;
   // The second half of the sign-in: localStorage is apart for each port, the cookie is not.
   const key = localStorage.getItem('dbsc-key');
