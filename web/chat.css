@@ -1,1 +1,4 @@
 /* Starter questions, table choice, thumbs, rename and pin. */
+
+/* Starter questions: the second heading takes its own line among the buttons. */
+.try-heading { flex-basis: 100%; margin: var(--s2) 0 0; }
