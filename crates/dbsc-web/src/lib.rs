@@ -45,6 +45,7 @@ pub const APP_JS: &str = concat!(
     include_str!("../../../web/schema.js"),
     include_str!("../../../web/review.js"),
     include_str!("../../../web/models.js"),
+    include_str!("../../../web/superset.js"),
     include_str!("../../../web/settings.js"),
     include_str!("../../../web/answer.js"),
     include_str!("../../../web/names.js"),

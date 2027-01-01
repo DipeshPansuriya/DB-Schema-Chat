@@ -25,13 +25,17 @@ async function ask(view, id) {
   const bubble = text => el('p', { className: 'you' }, text);
   // Without a connection there is nothing to run SQL on.
   const noRun = !workspace.hasConnection;
-  const sqlBlock = (answer, after, first, reread, ran) => {
+  const sqlBlock = (answer, after, first, reread, ran, link) => {
     // A draft that is not run shows the text the check printed, which is what the app would send to a database.
     // Older answers have only the model's own text. An answer that ran shows that text, as before.
     const shown = answer.status === 'not_run' ? answer.checkedSql ?? answer.sql : answer.sql;
     const view = el('pre', {}, highlight(shown));
     const editor = el('textarea', { rows: 6, value: shown, ariaLabel: 'SQL', hidden: true, spellcheck: false });
     const asShown = editor.value; // a text box turns every line end into one kind
+    // Only the checked text goes to Superset, never what is typed here.
+    link.typed(asShown);
+    link.put(answer.checkedSql, asShown);
+    editor.addEventListener('input', () => link.typed(editor.value));
     const toggle = button('Edit', 'ghost small', 'edit', () => {
       editor.hidden = !editor.hidden;
       view.hidden = !editor.hidden;
@@ -52,8 +56,11 @@ async function ask(view, id) {
       try {
         const sql = editor.value;
         ran(editor.value !== asShown);
+        link.put(null, sql);
         const result = await api('POST', `/workspaces/${id}/run`, { messageId: answer.messageId, sql }, cancel.signal);
         after.replaceChildren(outcome(result), correct(id, result, first, sql) ?? '');
+        link.put(result.checkedSql, sql);
+        after.append(link.node);
       } catch (error) {
         after.replaceChildren(cancel.signal.aborted ? el('p', { className: 'muted' }, 'Cancelled.') : formError(error));
         if (cancel.signal.aborted) question.focus();
@@ -115,7 +122,8 @@ async function ask(view, id) {
         let redraw;
         // "Read from" names the tables of this SQL only, and the answer of a run does not name them: the list under it does.
         const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };
-        const block = sqlBlock(answer, after, first, () => redraw(), ran);
+        const link = supersetSlot(workspace.settings);
+        const block = sqlBlock(answer, after, first, () => redraw(), ran, link);
         const editor = block.querySelector('textarea');
         const [meaning, redrawMeaning] = sqlMeaning({ answer, sql: () => editor.value, known, workspace }) ?? [];
         const [used, draw] = usedInAnswer(id, () => editor.value, workspace, known, () => (free
@@ -125,7 +133,7 @@ async function ask(view, id) {
         // Here the SQL is the answer.
         block.open = answer.status === 'not_run';
         const rating = thumbs({ id, conversationId, answer, free, card: reply }) ?? '';
-        reply.append(meaning ?? '', block, after, rating, used, chooseTables(answer, free, asked));
+        reply.append(meaning ?? '', block, link.node, after, rating, used, chooseTables(answer, free, asked));
         if (free) reply.append(el('p', { className: 'muted' },
           from ? `Written by ${from.model} at ${from.to}. Check the SQL and the numbers before using them.`
             : where.cloud.far ? 'Draft from a small AI on another computer. It is often wrong. Have the SQL checked before you use the numbers.'

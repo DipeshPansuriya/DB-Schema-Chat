@@ -2,7 +2,7 @@
 
 The files are in `web/` and are built into the program. Plain HTML, one served style sheet (`/app.css`), two served scripts (`/app.js` with hash routes, `theme.js`), one SVG favicon. `/app.js` and `/app.css` are each joined from several files when the program is built (`crates/dbsc-web/src/lib.rs`, in this order):
 
-- script: `core.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `main.js`
+- script: `core.js`, `cloud.js`, `shell.js`, `workspaces.js`, `schema.js`, `review.js`, `models.js`, `superset.js`, `settings.js`, `answer.js`, `names.js`, `chat.js`, `saved.js`, `admin.js`, `starters.js`, `clarify.js`, `chats.js`, `results.js`, `guide.js`, `explain.js`, `feedback.js`, `main.js`
 - style: `app.css`, `results.css`, `chat.css`, `guide.css`
 
 The files are one script, not modules: a name is unique across them, and each ends with a new line. No framework, web font, icon library or CDN. One main action per screen. All database and model text is inserted with `textContent`, never `innerHTML`. The CSP is `default-src 'self'; frame-ancestors 'none'`, so no inline script or style. `crates/dbsc-web/tests/ui_assets.rs` holds these rules. The narrow-window layout of Admin and the message for a stopped app (`0a4af0e`) passed in a browser at `b1433ed` ([report](analysis/e2e-cloud.md), rows I1 and I2). The one badge of a saved answer (`0a4af0e`) is covered by those tests only (UNVERIFIED on screen).
@@ -329,10 +329,10 @@ It is a list that opens and closes, and is gone when all are done. Under the sam
 
 ## Open in Superset
 
-Planned, not built (PLAN.md 16.9).
+Built (PLAN.md 16.9); not yet tried with a real Superset.
 
 - Settings, card "Superset", saved with the same "Save": "Superset address" (hint: "https://, or http:// for localhost only."), "Database number in Superset", "Schema (optional)". Empty address and number: off. Not shown in public mode.
-- Help text in the card: "Your database must be added in your Superset first; its number is in the address of its page there." (Where the number is read is to be confirmed with a real Superset before release.)
+- Help text in the card: "Your database must be added in your Superset first. Then fill in the number Superset shows for that database." (Where Superset shows it is to be confirmed with a real Superset before release.)
 - Second line in the card: "The SQL runs in Superset under your Superset sign-in and rights. This app's check does not apply there."
 - A wrong value: the server's message by the form, nothing saved.
 - On an answer, under the SQL: the link "Open in Superset", opening a new tab. The same under the result of "Run this SQL". Hidden when the setting is off, on a refused or failed answer, and while the SQL is edited and not run.

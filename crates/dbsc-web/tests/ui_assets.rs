@@ -1061,7 +1061,7 @@ fn the_read_from_line_is_not_shown_over_the_run_of_an_edited_sql() {
     let show = part("const show = (userText", "const status = el(");
     assert!(show.contains("const lead = text && el('p', { className: 'lead' }, text);"));
     assert!(show.contains("const ran = edited => { if (text.startsWith('Read from:')) lead.hidden = edited; };"));
-    assert!(show.contains("sqlBlock(answer, after, first, () => redraw(), ran)"));
+    assert!(show.contains("sqlBlock(answer, after, first, () => redraw(), ran, link)"));
     // Told before the request, so that the old line is not left over an error or the new rows.
     let block = part("const sqlBlock = ", "const show = ");
     assert!(block.contains("const asShown = editor.value;"));
@@ -1079,6 +1079,7 @@ const SCRIPTS: &[&str] = &[
     "schema.js",
     "review.js",
     "models.js",
+    "superset.js",
     "settings.js",
     "answer.js",
     "names.js",

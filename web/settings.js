@@ -115,6 +115,7 @@ async function settings(view, id) {
     if (where.kept) about.append(' ', cloud.far ? 'Workspaces that do not use the cloud use the model chosen below.' : here('Workspaces kept on this computer use the model chosen below.'));
   };
   say();
+  const superset = supersetCard(s);
 
   view.append(head('Settings', 'The AI, and how far a query may go.'), form('Save', async () => {
     const options = Object.fromEntries(numbers.map(n => [n.key, n.input.value === '' ? null : Number(n.input.value)]));
@@ -126,10 +127,14 @@ async function settings(view, id) {
           throw Object.assign(new Error('The cloud settings changed. Reload this page, then save.'), { code: 'STALE' });
         }
       }
+      const linked = superset.read();
       // First the save that can be refused: a refused one changes nothing, also not the AI options.
       shown = await api('PUT', `/workspaces/${id}/settings`, {
         maxRows: Number(maxRows.value), timeoutSeconds: Number(timeout.value), shareDataValues: share.checked,
         shareDataValuesCloud: cloudValues.checked, localOnly: localOnly.checked,
+        supersetUrl: linked.supersetUrl,
+        supersetDatabaseId: linked.supersetDatabaseId,
+        supersetSchema: linked.supersetSchema,
         // The notice and the stored switches this screen showed: the server refuses to let data out under any other.
         notice: cloud.notice,
         shown,
@@ -151,7 +156,7 @@ async function settings(view, id) {
     await draw();
     return 'Saved.';
   }, ...[goes, card('AI', about, el('p', {}, aiLink(id)), models),
-    card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), advanced].filter(Boolean)), deleteCard(id, workspace));
+    card('Limits', el('div', { className: 'grid' }, rowsRow, timeoutRow)), superset.card, advanced].filter(Boolean)), deleteCard(id, workspace));
   await draw();
 }
 
